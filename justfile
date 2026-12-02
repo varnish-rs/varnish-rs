@@ -104,7 +104,7 @@ check-vrt-abi:
     # vrt-only behavior: a non-empty string return fails once the workspace overflowed (with
     # `full` it succeeds, see varnish/tests/vmod_test/tests/test18.vtc). Kept out of `tests/` so
     # the example's `run_vtc_tests!` doesn't pick it up in `full` builds.
-    varnishtest -Dvmod="$PWD/target/debug/libvmod_error.so" examples/vmod_error/tests-vrt/*.vtc
+    varnishtest -Dvmod="${CARGO_TARGET_DIR:-$PWD/target}/debug/libvmod_error.so" examples/vmod_error/tests-vrt/*.vtc
     # Must run before the next line, which rebuilds some examples in other modes.
     just check-vrt-symbols
     just check-single-varnish-sys-build
@@ -119,7 +119,7 @@ check-vrt-symbols:
     incdir=$(pkg-config --variable=pkgincludedir varnishapi)
     rc=0
     for pkg in {{replace(vrt_compatible_examples, '-p ', '')}}; do
-        so="target/debug/lib$pkg.so"
+        so="${CARGO_TARGET_DIR:-target}/debug/lib$pkg.so"
         if [ ! -f "$so" ]; then
             echo "ERROR: $so not found, build it with --no-default-features first"
             exit 1
