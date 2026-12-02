@@ -16,7 +16,7 @@ Crate name `varnish_sys`, `links = "varnishapi"`. Bottom layer: raw bindgen bind
 ## Hard rules
 
 - **Never hand-edit `OUT_DIR/bindings.rs`, `bindings.for-docs` or `bindings-vrt.for-docs`.** All generated. Regen: real build against installed libvarnish, once with default features (→ `bindings.for-docs`) and once with `--no-default-features` (→ `bindings-vrt.for-docs`), `cp` each → bump `BINDINGS_FILE_VER` in build.rs if version changed (shared by both files, so always regen both). Build script warns you when stale.
-- `c_code/wrapper.h` is the *only* vendored C file — just `#include`s real system headers. Always `vrt_obj.h`, `vcl.h`, `vmod_abi.h`. Without `full` (`VARNISH_RS_FULL_ABI` undefined) adds only `stdarg.h`, `vdef.h`, `vrt.h`; with `full` adds `cache_varnishd.h` (`cache_int.h` on newer versions), `cache_backend.h`, `cache_director.h`, `cache_filter.h`, `vsb.h`, `vsa.h`, `vapi/vsm.h`, `vapi/vsc.h` + one manual `VFP_Push` forward decl. No vendored `.c` sources.
+- `c_code/wrapper.h` is the *only* vendored C file — just `#include`s real system headers. Always `vrt_obj.h`, `vcl.h`, `vmod_abi.h`. `vcl.h` constants (`VCL_MET_*`, `VCL_EVENT_*`) are covered by the VRT API version, so vrt vmods may bake them in. Without `full` (`VARNISH_RS_FULL_ABI` undefined) adds only `stdarg.h`, `vdef.h`, `vrt.h`; with `full` adds `cache_varnishd.h` (`cache_int.h` on newer versions), `cache_backend.h`, `cache_director.h`, `cache_filter.h`, `vsb.h`, `vsa.h`, `vapi/vsm.h`, `vapi/vsc.h` + one manual `VFP_Push` forward decl. No vendored `.c` sources.
 - Requires `clang`/`llvm` toolchain locally for bindgen (see `docker/Dockerfile`).
 - Crate must compile clean against oldest supported (8.0, no `varnishsys_*` cfgs) and newest (all applicable cfgs).
 

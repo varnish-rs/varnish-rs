@@ -60,6 +60,9 @@
 /// logging, etc.), and the vmod is built as `$ABI vrt`: it loads into any `varnishd` with the same
 /// VRT major version and an equal or newer VRT minor version.
 ///
+/// A vmod built without `full` can take `BLOB` arguments (`&[u8]`), but has no safe way to
+/// return one: `Workspace::copy_blob` and `Workspace::vcl_blob_builder` need `full`.
+///
 /// Cargo unifies features: if another crate in the dependency graph, or another member of the
 /// same workspace built by the same `cargo` command, enables `full`, the vmod is silently built
 /// as `$ABI strict` again. To turn that into a compile error, add

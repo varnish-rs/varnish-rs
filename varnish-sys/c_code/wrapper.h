@@ -37,6 +37,8 @@ struct vfp_entry *VFP_Push(struct vfp_ctx *, const struct vfp *);
 // vrt.h is visible (guaranteed by both branches above) — but it's otherwise identical either
 // way, so it only needs to be listed once here. vcl.h similarly needs vrt.h first, and *does*
 // have a guard (so it must not be included twice) — same reasoning applies.
+// vcl.h's constants (VCL_MET_*, VCL_EVENT_*) end up baked into `$ABI vrt` vmods too. That is
+// fine: they are covered by the VRT API version, like vrt.h itself.
 #include "vrt_obj.h"
 #include "vcl.h"
 #include "vmod_abi.h"
