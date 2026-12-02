@@ -104,7 +104,7 @@ check-vrt-abi:
     # vrt-only behavior: a non-empty string return fails once the workspace overflowed (with
     # `full` it succeeds, see varnish/tests/vmod_test/tests/test18.vtc). Kept out of `tests/` so
     # the example's `run_vtc_tests!` doesn't pick it up in `full` builds.
-    varnishtest -Dvmod="${CARGO_TARGET_DIR:-$PWD/target}/debug/libvmod_error.so" examples/vmod_error/tests-vrt/*.vtc
+    varnishtest -Dvmod="$(realpath "${CARGO_TARGET_DIR:-target}")/debug/libvmod_error.so" examples/vmod_error/tests-vrt/*.vtc
     # Must run before the next line, which rebuilds some examples in other modes.
     just check-vrt-symbols
     just check-single-varnish-sys-build
