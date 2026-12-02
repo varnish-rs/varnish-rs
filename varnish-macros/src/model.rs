@@ -255,6 +255,42 @@ impl ParamTy {
         }
     }
 
+    /// Rust name of the types whose conversions only exist with the `full` feature of `varnish`,
+    /// `None` for the types available in every build.
+    pub fn full_only_rust_name(self) -> Option<&'static str> {
+        match self {
+            Self::BackendRef => Some("BackendRef"),
+            Self::Probe => Some("Probe"),
+            Self::ProbeCow => Some("CowProbe"),
+            Self::SocketAddr => Some("SocketAddr"),
+            // No wildcard: a new type must be classified here.
+            Self::Acl
+            | Self::Bool
+            | Self::Blob
+            | Self::Duration
+            | Self::F64
+            | Self::I64
+            | Self::SystemTime
+            | Self::Str
+            | Self::CStr
+            | Self::Sub
+            | Self::VclType(_) => None,
+        }
+    }
+
+    /// Compile error message if this type can't be used in the current (`full` or vrt-only) build.
+    pub fn unavailable_reason(self) -> Option<String> {
+        if cfg!(feature = "full") {
+            return None;
+        }
+        self.full_only_rust_name().map(|rust_ty| {
+            format!(
+                "`{rust_ty}` (VCL `{}`) requires the `full` feature of the `varnish` crate",
+                self.to_vcc_type()
+            )
+        })
+    }
+
     /// Some VCL->Rust conversions require `TryFrom` instead of `From`,
     /// e.g. if `&CStr` contains invalid UTF-8 characters and cannot be converted to `&str`.
     pub fn use_try_from(self) -> bool {

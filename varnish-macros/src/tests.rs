@@ -9,7 +9,7 @@ use regex::{Captures, Regex};
 use syn::{Data, DeriveInput, ItemMod, ItemStruct};
 
 use crate::gen_docs::gen_doc_content;
-use crate::generator::render_model;
+use crate::generator::render_model_abi;
 use crate::metrics::derive_vsc_metric;
 use crate::parser::tokens_to_model;
 use crate::parser_utils::remove_attr;
@@ -20,6 +20,31 @@ static RE_VARNISH_VER: LazyLock<Regex> = LazyLock::new(|| {
     // Also removes any pre-builds and other versions because we assume a double-quote at the end.
     Regex::new(r"Varnish (\d+\.|trunk )[-+. 0-9a-z]+").expect("Varnish version regex must be valid")
 });
+
+static RE_VRT_VER_CODE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(vrt_major: |vrt_minor: |VRT_MAJOR_VERSION == |VRT_MINOR_VERSION == )\d+")
+        .expect("VRT version code regex must be valid")
+});
+
+static RE_VRT_VER_MSG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"version \d+\.\d+ \(from").expect("VRT version message regex must be valid")
+});
+
+static RE_VRT_VER_JSON: LazyLock<Regex> = LazyLock::new(|| {
+    // The `$VMOD` JSON header: major and minor follow the (already redacted) Varnish version.
+    Regex::new(r#"("Varnish \(version\) \(hash\)",\s*)"\d+",(\s*)"\d+""#)
+        .expect("VRT version JSON regex must be valid")
+});
+
+/// Replace the VRT major/minor numbers of a `$ABI vrt` rendering with `N`.
+/// Must run after the [`RE_VARNISH_VER`] replacement, which the JSON case anchors on.
+fn redact_vrt_version(s: &str) -> String {
+    let s = RE_VRT_VER_CODE.replace_all(s, "${1}N");
+    let s = RE_VRT_VER_MSG.replace_all(&s, "version N.N (from");
+    RE_VRT_VER_JSON
+        .replace_all(&s, r#"${1}"N",${2}"N""#)
+        .into_owned()
+}
 
 static RE_GLOB_POS: LazyLock<Regex> = LazyLock::new(|| {
     // Glob pattern error positions are absolute (include CARGO_MANIFEST_DIR length), so they
@@ -38,6 +63,13 @@ static RE_STR_BLOB: LazyLock<Regex> = LazyLock::new(|| {
 #[test]
 fn parse_pass_tests() {
     run_parse_tests("../varnish/tests/pass/*.rs");
+}
+
+/// `pass_full` fixtures use types the parser rejects without `full` (probes, `SocketAddr`, filters).
+#[cfg(feature = "full")]
+#[test]
+fn parse_pass_full_tests() {
+    run_parse_tests("../varnish/tests/pass_full/*.rs");
 }
 
 #[test]
@@ -83,6 +115,29 @@ fn render_tokens(src: &str) -> String {
     }
 }
 
+/// `$ABI vrt` rendering, i.e. what a vmod built without the `full` feature gets.
+/// `vrt_major`/`vrt_minor` are deliberately not redacted on releases, where they're stable. On
+/// trunk they move without notice, so they are redacted there (see [`redact_vrt_version`]).
+#[test]
+fn parse_vrt_abi() {
+    let version = env!("VARNISHAPI_VERSION_NUMBER");
+    let snapshot_path = format!("../../varnish/snapshots{version}");
+    with_settings!({ snapshot_path => snapshot_path, omit_expression => true, prepend_module_to_snapshot => false }, {
+        let item: ItemMod = syn::parse_quote! {
+            mod abi_vrt {
+                pub fn scalar_fn(x: i64) -> i64 {
+                    x
+                }
+
+                pub fn echo(s: &str) -> String {
+                    s.to_string()
+                }
+            }
+        };
+        test("abi_vrt", quote! {}, item, true);
+    });
+}
+
 fn run_parse_tests(path: &str) {
     let version = env!("VARNISHAPI_VERSION_NUMBER");
     let snapshot_path = format!("../../varnish/snapshots{version}");
@@ -107,9 +162,14 @@ fn test_file(filepath: &Path) {
         if let syn::Item::Mod(mut item) = item {
             assert!(!has_vmod, "Multiple vmod modules found in {file}");
             has_vmod = true;
-            // FIXME: use this attribute as an arg for the test
-            let _arg =
-                remove_attr(&mut item.attrs, "vmod").expect("vmod attribute must be present");
+            let arg = remove_attr(&mut item.attrs, "vmod").expect("vmod attribute must be present");
+            // `args` here must mirror exactly what `#[proc_macro_attribute] fn vmod(args, ...)`
+            // receives for real: just the tokens inside `#[vmod(...)]`'s parens (empty for a
+            // bare `#[vmod]`), not the attribute itself.
+            let args = match &arg.meta {
+                syn::Meta::List(list) => list.tokens.clone(),
+                _ => TokenStream::new(),
+            };
             let name = format!(
                 "{}_{}",
                 filepath
@@ -118,9 +178,7 @@ fn test_file(filepath: &Path) {
                     .to_string_lossy(),
                 item.ident
             );
-            test(&name, quote! {}, item);
-            // FIXME: pass proper attribute info
-            // test(&name, quote! { #arg }, item);
+            test(&name, args, item, false);
         } else if let syn::Item::Struct(item) = item {
             // Check if this has #[derive(VscMetric)]
             for attr in &item.attrs {
@@ -187,7 +245,9 @@ fn test_metric(name: &str, item: ItemStruct) {
     with_settings!({ snapshot_suffix => "code" }, { assert_snapshot!(name, code) });
 }
 
-fn test(name: &str, args: TokenStream, mut item_mod: ItemMod) {
+/// Render with `vrt == false` (`$ABI strict`, the `full` build) unless testing `$ABI vrt` explicitly,
+/// so snapshots don't depend on which features the test itself is built with.
+fn test(name: &str, args: TokenStream, mut item_mod: ItemMod, vrt: bool) {
     let Ok(info) = tokens_to_model(args, &mut item_mod).map_err(|err| {
         // On error, save the error output as a snapshot and return early.
         let err = err.into_compile_error();
@@ -199,12 +259,14 @@ fn test(name: &str, args: TokenStream, mut item_mod: ItemMod) {
     with_settings!({ snapshot_suffix => "model" }, { assert_snapshot!(name, format!("{info:#?}")) });
     with_settings!({ snapshot_suffix => "docs" }, { assert_snapshot!(name, gen_doc_content(&info)) });
 
-    let file = render_model(item_mod, &info).to_string();
+    let file = render_model_abi(item_mod, &info, vrt).to_string();
     let generated = parse_gen_code(name, &file);
 
     let mut code = RE_VARNISH_VER
         .replace_all(&generated, "Varnish (version) (hash)")
         .to_string();
+    // trunk's VRT version moves without notice, a release's doesn't
+    let redact_vrt = vrt && env!("VARNISHAPI_VERSION_NUMBER") == "trunk";
 
     // Extract a JSON and cproto strings, and remove them from the original to avoid recording it twice
     let replacement = |caps: &Captures| -> String {
@@ -226,6 +288,11 @@ fn test(name: &str, args: TokenStream, mut item_mod: ItemMod) {
             .replace("\\\\", "\\")
             // this is a bit of a hack because the double-escaping gets somewhat incorrectly parsed
             .replace("\\n", "\n");
+        let value = &if redact_vrt {
+            redact_vrt_version(value)
+        } else {
+            value.clone()
+        };
 
         let func_lower = func.to_lowercase();
         with_settings!({ snapshot_suffix => &func_lower }, { assert_snapshot!(name, value) });
@@ -236,6 +303,9 @@ fn test(name: &str, args: TokenStream, mut item_mod: ItemMod) {
     code = RE_STR_BLOB
         .replace_all(code.as_str(), &replacement)
         .to_string();
+    if redact_vrt {
+        code = redact_vrt_version(&code);
+    }
 
     with_settings!({ snapshot_suffix => "code" }, { assert_snapshot!(name, code) });
 }
@@ -251,4 +321,20 @@ fn parse_gen_code(name: &str, file: &str) -> String {
     };
 
     prettyplease::unparse(&parsed)
+}
+
+#[test]
+fn redact_vrt_version_cases() {
+    let code = "vrt_major: 22,\nvrt_minor: 2,\nvarnish::ffi::VRT_MAJOR_VERSION == 22\n&& varnish::ffi::VRT_MINOR_VERSION == 2,\n\"`$ABI vrt` version 22.2 (from the varnish-macros build)";
+    assert_eq!(
+        redact_vrt_version(code),
+        "vrt_major: N,\nvrt_minor: N,\nvarnish::ffi::VRT_MAJOR_VERSION == N\n&& varnish::ffi::VRT_MINOR_VERSION == N,\n\"`$ABI vrt` version N.N (from the varnish-macros build)"
+    );
+    let json = "    \"Varnish (version) (hash)\",\n    \"22\",\n    \"2\"\n  ],";
+    assert_eq!(
+        redact_vrt_version(json),
+        "    \"Varnish (version) (hash)\",\n    \"N\",\n    \"N\"\n  ],"
+    );
+    // No special case for 0: `$ABI strict` output is kept intact by never calling this on it
+    assert_eq!(redact_vrt_version("vrt_major: 0,"), "vrt_major: N,");
 }

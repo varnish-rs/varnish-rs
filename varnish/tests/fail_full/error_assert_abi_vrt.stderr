@@ -1,0 +1,7 @@
+error: this crate requires `$ABI vrt`, but `varnish` was built with its `full` feature: a dependency or another workspace member enables it (try `cargo tree -e features -i varnish`)
+ --> tests/fail_full/error_assert_abi_vrt.rs:5:1
+  |
+5 | varnish::assert_abi_vrt!();
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `varnish::assert_abi_vrt` (in Nightly builds, run with -Z macro-backtrace for more info)
