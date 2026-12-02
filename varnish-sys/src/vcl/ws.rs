@@ -109,6 +109,13 @@ impl Workspace<'_> {
         // retains the descriptor itself, only copies the string data into the workspace —
         // so the descriptor can live on the Rust stack instead of costing a permanent
         // `VRT_AllocStrandsWS` workspace allocation.
+        // An empty string needs no workspace: hand out a static, like Varnish does itself.
+        // Asking `VRT_StrandsWS` isn't an option, as what it does with an empty result depends
+        // on the version: 9.1 returns `h`, 9.0 copies it to the workspace, which fails once the
+        // workspace overflowed.
+        if cstr.is_empty() {
+            return Ok(txt::from_cstr(c""));
+        }
         let mut p: *const c_char = cstr.as_ptr();
         let strands = ffi::strands {
             magic: ffi::STRANDS_MAGIC,
@@ -119,8 +126,7 @@ impl Workspace<'_> {
         // `VRT_StrandsWS` may return that strand's pointer as-is instead of copying it
         // (Varnish 9.1 does so unconditionally; 8.0/9.0 only when it is already in the
         // workspace), leaving the caller with a pointer into Rust-owned memory. An empty
-        // `h` adds nothing to the result but always forces a copy of a non-empty string;
-        // an empty one yields `h` itself (a static) or a workspace copy, both valid.
+        // `h` adds nothing to the result but always forces a copy of a non-empty string.
         unsafe {
             let vcl_str =
                 ffi::VRT_StrandsWS(self.raw, c"".as_ptr(), VCL_STRANDS(&raw const strands));
