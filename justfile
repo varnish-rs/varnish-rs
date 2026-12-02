@@ -105,7 +105,34 @@ check-vrt-abi:
     # `full` it succeeds, see varnish/tests/vmod_test/tests/test18.vtc). Kept out of `tests/` so
     # the example's `run_vtc_tests!` doesn't pick it up in `full` builds.
     varnishtest -Dvmod="$PWD/target/debug/libvmod_error.so" examples/vmod_error/tests-vrt/*.vtc
+    # Must run before the next line, which rebuilds some examples in other modes.
+    just check-vrt-symbols
     just check-single-varnish-sys-build
+
+# Fail if a vrt-compatible example imports a Varnish symbol that is not part of the vrt.h API.
+# Expects the `.so` files to be already built without `full` (see `check-vrt-abi`), it doesn't
+# build anything. Varnish exports all start with an uppercase letter (`VRT_`, `WS_`, `VSL`,
+# `VSB_`, `HTTP_`, `Obj...`); libc and Rust runtime imports don't, so they are skipped.
+check-vrt-symbols:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    incdir=$(pkg-config --variable=pkgincludedir varnishapi)
+    rc=0
+    for pkg in {{replace(vrt_compatible_examples, '-p ', '')}}; do
+        so="target/debug/lib$pkg.so"
+        if [ ! -f "$so" ]; then
+            echo "ERROR: $so not found, build it with --no-default-features first"
+            exit 1
+        fi
+        for sym in $(nm -D --undefined-only "$so" | awk '{print $NF}' | sed 's/@.*//' | grep '^[A-Z]' || true); do
+            if ! grep -qw -- "$sym" "$incdir/vrt.h" "$incdir/vrt_obj.h"; then
+                echo "ERROR: lib$pkg.so imports $sym, which is not in vrt.h/vrt_obj.h"
+                rc=1
+            fi
+        done
+    done
+    [ "$rc" = 0 ] && echo "vrt-compatible examples only import vrt.h symbols"
+    exit $rc
 
 # Fail if a vmod build compiles `varnish-sys` more than once. The proc-macro (host) side and the
 # vmod (target) side must resolve to the same `varnish-sys` features, see `full` in varnish/Cargo.toml.

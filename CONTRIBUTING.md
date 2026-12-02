@@ -8,7 +8,8 @@ their own, since they don't run with `-D warnings` or build docs.
 
 If your change touches code that also builds without the `full` feature (anything
 not behind `#[cfg(feature = "full")]`), also run `just check-vrt-abi`: it is a
-separate CI job, not part of `ci-test-latest`.
+separate CI job, not part of `ci-test-latest`. It also checks that the vrt examples
+only import symbols declared in `vrt.h`/`vrt_obj.h` (`just check-vrt-symbols`).
 
 If your change touches anything behind a version-gated
 `#[cfg(varnishsys_*)]`, also run `just ci-test-all-versions` (requires
