@@ -28,6 +28,21 @@ fn compile_valid_full() {
     compile_pass("tests/pass_full/*.rs");
 }
 
+// `assert_abi_vrt!` compiles in a vrt-only build...
+#[cfg(not(feature = "full"))]
+#[test]
+fn compile_valid_vrt() {
+    compile_pass("tests/pass_vrt/*.rs");
+}
+
+// ...and is a compile error as soon as `full` is on.
+#[cfg(feature = "full")]
+#[test]
+fn compile_expected_failures_full() {
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/fail_full/*.rs");
+}
+
 #[cfg(feature = "ffi")]
 #[test]
 fn compile_valid_ffi_code() {

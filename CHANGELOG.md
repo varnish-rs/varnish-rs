@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
+- `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
 
 ## [0.8.0](https://github.com/gquintard/varnish-rs-fork/compare/varnish-sys-v0.7.2...varnish-sys-v0.8.0) - 2026-09-21
 

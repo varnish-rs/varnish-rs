@@ -60,6 +60,15 @@
 /// logging, etc.), and the vmod is built as `$ABI vrt`: it loads into any `varnishd` with the same
 /// VRT major version and an equal or newer VRT minor version.
 ///
+/// Cargo unifies features: if another crate in the dependency graph, or another member of the
+/// same workspace built by the same `cargo` command, enables `full`, the vmod is silently built
+/// as `$ABI strict` again. To turn that into a compile error, add
+/// [`assert_abi_vrt!`](crate::assert_abi_vrt) to the vmod crate:
+///
+/// ```rust,ignore
+/// varnish::assert_abi_vrt!();
+/// ```
+///
 /// ## src/lib.rs
 ///
 /// Next, we need to actually write the code. For this example, we are going to create two functions:
@@ -504,6 +513,69 @@ pub mod ffi {
 pub use varnish_sys::ffi;
 
 pub mod varnishtest;
+
+/// Fail the build unless this crate is built as `$ABI vrt`, i.e. without the `full` feature.
+///
+/// `$ABI` follows the `full` feature of `varnish`, and cargo unifies features across the
+/// dependency graph: a dependency, or another workspace member built by the same `cargo`
+/// command, that enables `full` silently turns a vrt vmod into an `$ABI strict` one. Put this
+/// at the top level of a vmod crate that must stay portable across Varnish versions:
+///
+/// ```rust,ignore
+/// varnish::assert_abi_vrt!();
+/// ```
+///
+/// As a consequence, such a crate can't be built in the same `cargo` invocation as a crate
+/// that needs `full` (select it with `-p` instead of building the whole workspace).
+// Two definitions, so that the common failure (`varnish/full` unified in) is a plain
+// `compile_error!`, whose rendering doesn't change between compiler versions.
+/// Fail the build unless this crate is built as `$ABI vrt`, i.e. without the `full` feature.
+///
+/// `$ABI` follows the `full` feature of `varnish`, and cargo unifies features across the
+/// dependency graph: a dependency, or another workspace member built by the same `cargo`
+/// command, that enables `full` silently turns a vrt vmod into an `$ABI strict` one. Put this
+/// at the top level of a vmod crate that must stay portable across Varnish versions:
+///
+/// ```rust,ignore
+/// varnish::assert_abi_vrt!();
+/// ```
+///
+/// As a consequence, such a crate can't be built in the same `cargo` invocation as a crate
+/// that needs `full` (select it with `-p` instead of building the whole workspace).
+#[cfg(feature = "full")]
+#[macro_export]
+macro_rules! assert_abi_vrt {
+    () => {
+        ::core::compile_error!(
+            "this crate requires `$ABI vrt`, but `varnish` was built with its `full` feature: a dependency or another workspace member enables it (try `cargo tree -e features -i varnish`)"
+        );
+    };
+}
+
+/// Fail the build unless this crate is built as `$ABI vrt`, i.e. without the `full` feature.
+///
+/// `$ABI` follows the `full` feature of `varnish`, and cargo unifies features across the
+/// dependency graph: a dependency, or another workspace member built by the same `cargo`
+/// command, that enables `full` silently turns a vrt vmod into an `$ABI strict` one. Put this
+/// at the top level of a vmod crate that must stay portable across Varnish versions:
+///
+/// ```rust,ignore
+/// varnish::assert_abi_vrt!();
+/// ```
+///
+/// As a consequence, such a crate can't be built in the same `cargo` invocation as a crate
+/// that needs `full` (select it with `-p` instead of building the whole workspace).
+#[cfg(not(feature = "full"))]
+#[macro_export]
+macro_rules! assert_abi_vrt {
+    () => {
+        // `varnish-sys/full` enabled directly, without `varnish/full`
+        const _: () = ::core::assert!(
+            !$crate::ffi::VARNISH_RS_FULL_ABI,
+            "this crate requires `$ABI vrt`, but `varnish-sys` was built with its `full` feature"
+        );
+    };
+}
 
 // `MetricsReader` reads stats from a running varnishd via `vapi/vsm.h`+`vapi/vsc.h` — an
 // external, non-vrt API surface unrelated to in-VCL runtime.
