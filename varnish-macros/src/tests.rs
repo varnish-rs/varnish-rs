@@ -335,6 +335,6 @@ fn redact_vrt_version_cases() {
         redact_vrt_version(json),
         "    \"Varnish (version) (hash)\",\n    \"N\",\n    \"N\"\n  ],"
     );
-    // `$ABI strict` output has nothing to redact
+    // No special case for 0: `$ABI strict` output is kept intact by never calling this on it
     assert_eq!(redact_vrt_version("vrt_major: 0,"), "vrt_major: N,");
 }

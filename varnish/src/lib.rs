@@ -517,19 +517,6 @@ pub use varnish_sys::ffi;
 
 pub mod varnishtest;
 
-/// Fail the build unless this crate is built as `$ABI vrt`, i.e. without the `full` feature.
-///
-/// `$ABI` follows the `full` feature of `varnish`, and cargo unifies features across the
-/// dependency graph: a dependency, or another workspace member built by the same `cargo`
-/// command, that enables `full` silently turns a vrt vmod into an `$ABI strict` one. Put this
-/// at the top level of a vmod crate that must stay portable across Varnish versions:
-///
-/// ```rust,ignore
-/// varnish::assert_abi_vrt!();
-/// ```
-///
-/// As a consequence, such a crate can't be built in the same `cargo` invocation as a crate
-/// that needs `full` (select it with `-p` instead of building the whole workspace).
 // Two definitions, so that the common failure (`varnish/full` unified in) is a plain
 // `compile_error!`, whose rendering doesn't change between compiler versions.
 /// Fail the build unless this crate is built as `$ABI vrt`, i.e. without the `full` feature.

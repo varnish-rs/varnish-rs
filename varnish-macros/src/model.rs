@@ -263,7 +263,18 @@ impl ParamTy {
             Self::Probe => Some("Probe"),
             Self::ProbeCow => Some("CowProbe"),
             Self::SocketAddr => Some("SocketAddr"),
-            _ => None,
+            // No wildcard: a new type must be classified here.
+            Self::Acl
+            | Self::Bool
+            | Self::Blob
+            | Self::Duration
+            | Self::F64
+            | Self::I64
+            | Self::SystemTime
+            | Self::Str
+            | Self::CStr
+            | Self::Sub
+            | Self::VclType(_) => None,
         }
     }
 

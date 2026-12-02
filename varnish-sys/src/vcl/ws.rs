@@ -65,7 +65,8 @@ impl Workspace<'_> {
     /// Copy any `AsRef<CStr>` into a new [`txt`] stored in the workspace
     ///
     /// Without the `full` feature, this fails once the workspace has overflowed (e.g. after a
-    /// failed allocation), even if enough space is left.
+    /// failed allocation), even if enough space is left. An empty string is the exception: it
+    /// never needs the workspace.
     pub fn copy_txt(&mut self, value: impl AsRef<CStr>) -> Result<txt, VclError> {
         #[cfg(feature = "full")]
         return self.copy_cstr_ws_alloc(value.as_ref());
