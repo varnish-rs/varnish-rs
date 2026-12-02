@@ -31,5 +31,5 @@ client c1 {
     txreq
     rxresp
     expect resp.http.props == "url:foo-0-1-2-3-4"
-    expect resp.http.props2 ~ "^url:/-0-"
+    expect resp.http.props2 == "url:/-0-0-0-4294967295-1"
 } -run

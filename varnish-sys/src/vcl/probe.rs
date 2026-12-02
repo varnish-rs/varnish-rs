@@ -22,6 +22,9 @@ use crate::vcl::{IntoVCL, VclError, Workspace};
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub enum Request<T> {
     /// Send an HTTP `GET` request to this URL path (e.g. `"/health"`).
+    ///
+    /// A VCL probe that sets neither `.url` nor `.request` is read as `Url("/")`, which is
+    /// what Varnish sends for it.
     Url(T),
     /// Send a raw request string verbatim (e.g. a full HTTP request or a custom protocol message).
     Text(T),
@@ -31,21 +34,30 @@ pub enum Request<T> {
 ///
 /// Describes how frequently Varnish polls a backend and what constitutes a healthy response.
 /// Pass this to the backend constructor; Varnish owns the actual probing loop.
+///
+/// Apart from the request, a probe coming from VCL is passed through as is: fields left out
+/// of the VCL definition hold the "unset" values documented on each field, not the defaults
+/// Varnish substitutes for them when it starts probing.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Probe<T = String> {
     /// The request to send on each probe attempt.
     pub request: Request<T>,
     /// How long to wait for a response before considering the probe failed.
+    /// Zero means unset: Varnish uses 2 seconds.
     pub timeout: Duration,
-    /// How often to send probe requests.
+    /// How often to send probe requests. Zero means unset: Varnish uses 5 seconds.
     pub interval: Duration,
-    /// The HTTP status code considered healthy (e.g. `200`). `0` means any 2xx status.
+    /// The HTTP status code considered healthy. `0` means unset: Varnish expects `200`.
     pub exp_status: c_uint,
     /// Number of most recent probes to consider when evaluating health (sliding window size).
+    /// `0` means unset: Varnish uses 8.
     pub window: c_uint,
     /// Minimum number of successful probes within [`window`](Self::window) to consider the backend healthy.
+    /// `0` means unset: Varnish uses 3.
     pub threshold: c_uint,
     /// Number of probes that are assumed successful when the backend starts up.
+    /// [`c_uint::MAX`] means unset: Varnish uses one less than [`threshold`](Self::threshold).
+    /// Varnish caps this at the threshold.
     pub initial: c_uint,
 }
 
@@ -81,6 +93,7 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
         interval: src.interval.into(),
         exp_status: src.exp_status,
         window: src.window,
+        threshold: src.threshold,
         initial: src.initial,
         ..Default::default()
     })?;
@@ -100,9 +113,8 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
 /// Helper to convert a VCL probe into a Rust probe wrapper
 pub(crate) fn from_vcl_probe<'a, T: From<Cow<'a, str>>>(value: VCL_PROBE) -> Option<Probe<T>> {
     let pr = unsafe { value.0.as_ref()? };
-    // VCC rejects a probe with both, but one with neither is legal: like
-    // the native prober, treat it as a GET of "/".
-    debug_assert!(pr.url.is_null() || pr.request.is_null());
+    // Follow the native prober: `.request` wins over `.url`, and a probe
+    // with neither, which is legal VCL, is a GET of "/".
     Some(Probe {
         request: if !pr.request.is_null() {
             Request::Text(from_str(pr.request).into())
@@ -133,6 +145,30 @@ fn from_str<'a>(value: *const c_char) -> Cow<'a, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vcl::TestWS;
+
+    #[test]
+    fn probe_round_trips_through_vcl() {
+        let mut test_ws = TestWS::new(256);
+        let mut ws = test_ws.workspace();
+        let probe = Probe {
+            request: Request::Url("/health"),
+            timeout: Duration::from_secs(1),
+            interval: Duration::from_secs(2),
+            exp_status: 204,
+            window: 6,
+            threshold: 4,
+            initial: 3,
+        };
+        let back: CowProbe<'_> = from_vcl_probe(into_vcl_probe(probe, &mut ws).unwrap()).unwrap();
+        assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
+        assert_eq!(back.timeout, Duration::from_secs(1));
+        assert_eq!(back.interval, Duration::from_secs(2));
+        assert_eq!(back.exp_status, 204);
+        assert_eq!(back.window, 6);
+        assert_eq!(back.threshold, 4);
+        assert_eq!(back.initial, 3);
+    }
 
     #[test]
     fn probe_without_url_or_request_is_get_root() {
