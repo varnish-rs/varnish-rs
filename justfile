@@ -172,6 +172,7 @@ ci-test-trunk install_dir:
     just build
     just clippy
     just test
+    just check-vrt-abi
 
 # Run tests only relevant to the latest Varnish version
 ci-test-latest: ci-test test-doc

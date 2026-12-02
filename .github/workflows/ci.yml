@@ -61,6 +61,9 @@ jobs:
       - name: Build and Test (non-trunk)
         if: matrix.ver != 'trunk'
         run: just ci-test
+      - name: Check vrt-only ABI surface (non-trunk)
+        if: matrix.ver != 'trunk'
+        run: just check-vrt-abi
 
   # Checks the vrt-only ($ABI vrt) API surface builds without the `full` Cargo feature.
   test-vrt-abi:
