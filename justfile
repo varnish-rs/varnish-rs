@@ -108,30 +108,52 @@ check-vrt-abi:
     # Must run before the next line, which rebuilds some examples in other modes.
     just check-vrt-symbols
     just check-single-varnish-sys-build
+    # Self-test of `check-vrt-symbols`: vmod_example was just built with `full` by the line
+    # above, so it must be rejected.
+    if just check-vrt-symbols "${CARGO_TARGET_DIR:-target}/debug/libvmod_example.so" > /dev/null 2>&1; then echo "ERROR: check-vrt-symbols accepted a full vmod"; exit 1; fi
 
-# Fail if a vrt-compatible example imports a Varnish symbol that is not part of the vrt.h API.
-# Expects the `.so` files to be already built without `full` (see `check-vrt-abi`), it doesn't
-# build anything. Varnish exports all start with an uppercase letter (`VRT_`, `WS_`, `VSL`,
-# `VSB_`, `HTTP_`, `Obj...`); libc and Rust runtime imports don't, so they are skipped.
-check-vrt-symbols:
+# Fail if a vmod imports a varnishd symbol that is not declared in vrt.h/vrt_obj.h. Checks the
+# vrt-compatible examples by default, or the given `.so` files. Expects them to be already built
+# without `full` (see `check-vrt-abi`), it doesn't build anything.
+# "varnishd symbol" is whatever the `varnishd` in PATH exports, and comments are stripped from
+# the headers first: the vrt.h changelog names cache.h functions too (`WS_ReserveAll`,
+# `VRT_AddFilter`...).
+check-vrt-symbols *libs:
     #!/usr/bin/env bash
     set -euo pipefail
     incdir=$(pkg-config --variable=pkgincludedir varnishapi)
+    libs="{{libs}}"
+    if [ -z "$libs" ]; then
+        for pkg in {{replace(vrt_compatible_examples, '-p ', '')}}; do
+            libs="$libs ${CARGO_TARGET_DIR:-target}/debug/lib$pkg.so"
+        done
+    fi
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    # Each command on its own line, so that `set -e` catches a failing `nm` or `perl`.
+    nm -D --defined-only "$(command -v varnishd)" > "$tmp/varnishd.nm"
+    awk '{print $NF}' "$tmp/varnishd.nm" | sed 's/@.*//' | sort -u > "$tmp/exported"
+    perl -0777 -pe 's{/\*.*?\*/}{}gs' "$incdir/vrt.h" "$incdir/vrt_obj.h" > "$tmp/api.h"
+    if [ ! -s "$tmp/exported" ] || [ ! -s "$tmp/api.h" ]; then
+        echo "ERROR: no varnishd exports or no vrt.h declarations found"
+        exit 1
+    fi
     rc=0
-    for pkg in {{replace(vrt_compatible_examples, '-p ', '')}}; do
-        so="${CARGO_TARGET_DIR:-target}/debug/lib$pkg.so"
+    for so in $libs; do
         if [ ! -f "$so" ]; then
             echo "ERROR: $so not found, build it with --no-default-features first"
             exit 1
         fi
-        for sym in $(nm -D --undefined-only "$so" | awk '{print $NF}' | sed 's/@.*//' | grep '^[A-Z]' || true); do
-            if ! grep -qw -- "$sym" "$incdir/vrt.h" "$incdir/vrt_obj.h"; then
-                echo "ERROR: lib$pkg.so imports $sym, which is not in vrt.h/vrt_obj.h"
+        nm -D --undefined-only "$so" > "$tmp/so.nm"
+        awk '{print $NF}' "$tmp/so.nm" | sed 's/@.*//' | sort -u > "$tmp/imported"
+        for sym in $(comm -12 "$tmp/imported" "$tmp/exported"); do
+            if ! grep -qwF -- "$sym" "$tmp/api.h"; then
+                echo "ERROR: $(basename "$so") imports $sym, which is not in vrt.h/vrt_obj.h"
                 rc=1
             fi
         done
     done
-    [ "$rc" = 0 ] && echo "vrt-compatible examples only import vrt.h symbols"
+    [ "$rc" = 0 ] && echo "only vrt.h symbols are imported from varnishd"
     exit $rc
 
 # Fail if a vmod build compiles `varnish-sys` more than once. The proc-macro (host) side and the
