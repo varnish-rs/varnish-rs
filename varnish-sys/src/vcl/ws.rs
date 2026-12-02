@@ -16,8 +16,6 @@ use std::ffi::c_char;
 use std::ffi::CStr;
 use std::fmt::Debug;
 use std::marker::PhantomData;
-#[cfg(not(feature = "full"))]
-use std::num::NonZeroUsize;
 
 use memchr::memchr;
 
@@ -127,16 +125,14 @@ impl Workspace<'_> {
             let vcl_str =
                 ffi::VRT_StrandsWS(self.raw, c"".as_ptr(), VCL_STRANDS(&raw const strands));
             if vcl_str.0.is_null() {
-                return Err(VclError::WsOutOfMemory(out_of_memory_size(cstr)));
+                // Not `WsOutOfMemory`: the size is not necessarily what made it fail.
+                return Err(VclError::CStr(
+                    c"Unable to copy a string into the Workspace (out of space, or it overflowed earlier)",
+                ));
             }
             Ok(txt::from_cstr(CStr::from_ptr(vcl_str.0)))
         }
     }
-}
-
-#[cfg(not(feature = "full"))]
-fn out_of_memory_size(cstr: &CStr) -> NonZeroUsize {
-    NonZeroUsize::new(cstr.to_bytes().len() + 1).expect("len + 1 is never zero")
 }
 
 // Everything below needs the concrete (cache.h-only) `struct ws` layout — `WS_Alloc`,

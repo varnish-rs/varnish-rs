@@ -18,7 +18,7 @@ varnish v1 -vcl+backend {
 } -start
 
 logexpect l1 -v v1 -g raw {
-    expect * * VCL_Error "Unable to allocate"
+    expect * * VCL_Error "Unable to copy a string into the Workspace"
 } -start
 
 client c1 {

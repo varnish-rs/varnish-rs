@@ -255,23 +255,24 @@ impl ParamTy {
         }
     }
 
-    /// Types whose Rust conversions only exist with the `full` feature of `varnish`.
-    pub fn needs_full(self) -> bool {
-        matches!(
-            self,
-            Self::BackendRef | Self::Probe | Self::ProbeCow | Self::SocketAddr
-        )
+    /// Rust name of the types whose conversions only exist with the `full` feature of `varnish`,
+    /// `None` for the types available in every build.
+    pub fn full_only_rust_name(self) -> Option<&'static str> {
+        match self {
+            Self::BackendRef => Some("BackendRef"),
+            Self::Probe => Some("Probe"),
+            Self::ProbeCow => Some("CowProbe"),
+            Self::SocketAddr => Some("SocketAddr"),
+            _ => None,
+        }
     }
 
     /// Compile error message if this type can't be used in the current (`full` or vrt-only) build.
     pub fn unavailable_reason(self) -> Option<String> {
-        (!cfg!(feature = "full") && self.needs_full()).then(|| {
-            let rust_ty = match self {
-                Self::BackendRef => "BackendRef",
-                Self::Probe => "Probe",
-                Self::ProbeCow => "CowProbe",
-                _ => "SocketAddr",
-            };
+        if cfg!(feature = "full") {
+            return None;
+        }
+        self.full_only_rust_name().map(|rust_ty| {
             format!(
                 "`{rust_ty}` (VCL `{}`) requires the `full` feature of the `varnish` crate",
                 self.to_vcc_type()
