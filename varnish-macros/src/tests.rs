@@ -21,6 +21,31 @@ static RE_VARNISH_VER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"Varnish (\d+\.|trunk )[-+. 0-9a-z]+").expect("Varnish version regex must be valid")
 });
 
+static RE_VRT_VER_CODE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(vrt_major: |vrt_minor: |VRT_MAJOR_VERSION == |VRT_MINOR_VERSION == )\d+")
+        .expect("VRT version code regex must be valid")
+});
+
+static RE_VRT_VER_MSG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"version \d+\.\d+ \(from").expect("VRT version message regex must be valid")
+});
+
+static RE_VRT_VER_JSON: LazyLock<Regex> = LazyLock::new(|| {
+    // The `$VMOD` JSON header: major and minor follow the (already redacted) Varnish version.
+    Regex::new(r#"("Varnish \(version\) \(hash\)",\s*)"\d+",(\s*)"\d+""#)
+        .expect("VRT version JSON regex must be valid")
+});
+
+/// Replace the VRT major/minor numbers of a `$ABI vrt` rendering with `N`.
+/// Must run after the [`RE_VARNISH_VER`] replacement, which the JSON case anchors on.
+fn redact_vrt_version(s: &str) -> String {
+    let s = RE_VRT_VER_CODE.replace_all(s, "${1}N");
+    let s = RE_VRT_VER_MSG.replace_all(&s, "version N.N (from");
+    RE_VRT_VER_JSON
+        .replace_all(&s, r#"${1}"N",${2}"N""#)
+        .into_owned()
+}
+
 static RE_GLOB_POS: LazyLock<Regex> = LazyLock::new(|| {
     // Glob pattern error positions are absolute (include CARGO_MANIFEST_DIR length), so they
     // differ between machines. Normalize to "near position N:" for stable snapshots.
@@ -91,7 +116,8 @@ fn render_tokens(src: &str) -> String {
 }
 
 /// `$ABI vrt` rendering, i.e. what a vmod built without the `full` feature gets.
-/// `vrt_major`/`vrt_minor` are deliberately not redacted: they're stable within a Varnish release.
+/// `vrt_major`/`vrt_minor` are deliberately not redacted on releases, where they're stable. On
+/// trunk they move without notice, so they are redacted there (see [`redact_vrt_version`]).
 #[test]
 fn parse_vrt_abi() {
     let version = env!("VARNISHAPI_VERSION_NUMBER");
@@ -239,6 +265,8 @@ fn test(name: &str, args: TokenStream, mut item_mod: ItemMod, vrt: bool) {
     let mut code = RE_VARNISH_VER
         .replace_all(&generated, "Varnish (version) (hash)")
         .to_string();
+    // trunk's VRT version moves without notice, a release's doesn't
+    let redact_vrt = vrt && env!("VARNISHAPI_VERSION_NUMBER") == "trunk";
 
     // Extract a JSON and cproto strings, and remove them from the original to avoid recording it twice
     let replacement = |caps: &Captures| -> String {
@@ -260,6 +288,11 @@ fn test(name: &str, args: TokenStream, mut item_mod: ItemMod, vrt: bool) {
             .replace("\\\\", "\\")
             // this is a bit of a hack because the double-escaping gets somewhat incorrectly parsed
             .replace("\\n", "\n");
+        let value = &if redact_vrt {
+            redact_vrt_version(value)
+        } else {
+            value.clone()
+        };
 
         let func_lower = func.to_lowercase();
         with_settings!({ snapshot_suffix => &func_lower }, { assert_snapshot!(name, value) });
@@ -270,6 +303,9 @@ fn test(name: &str, args: TokenStream, mut item_mod: ItemMod, vrt: bool) {
     code = RE_STR_BLOB
         .replace_all(code.as_str(), &replacement)
         .to_string();
+    if redact_vrt {
+        code = redact_vrt_version(&code);
+    }
 
     with_settings!({ snapshot_suffix => "code" }, { assert_snapshot!(name, code) });
 }
@@ -285,4 +321,20 @@ fn parse_gen_code(name: &str, file: &str) -> String {
     };
 
     prettyplease::unparse(&parsed)
+}
+
+#[test]
+fn redact_vrt_version_cases() {
+    let code = "vrt_major: 22,\nvrt_minor: 2,\nvarnish::ffi::VRT_MAJOR_VERSION == 22\n&& varnish::ffi::VRT_MINOR_VERSION == 2,\n\"`$ABI vrt` version 22.2 (from the varnish-macros build)";
+    assert_eq!(
+        redact_vrt_version(code),
+        "vrt_major: N,\nvrt_minor: N,\nvarnish::ffi::VRT_MAJOR_VERSION == N\n&& varnish::ffi::VRT_MINOR_VERSION == N,\n\"`$ABI vrt` version N.N (from the varnish-macros build)"
+    );
+    let json = "    \"Varnish (version) (hash)\",\n    \"22\",\n    \"2\"\n  ],";
+    assert_eq!(
+        redact_vrt_version(json),
+        "    \"Varnish (version) (hash)\",\n    \"N\",\n    \"N\"\n  ],"
+    );
+    // `$ABI strict` output has nothing to redact
+    assert_eq!(redact_vrt_version("vrt_major: 0,"), "vrt_major: N,");
 }
