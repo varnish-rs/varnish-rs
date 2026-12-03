@@ -1,10 +1,11 @@
 #[cfg(varnishsys_90_sslflags)]
 use std::ffi::c_uint;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::io::{self, Read, Write};
 use std::marker::PhantomData;
 use std::mem::size_of;
 use std::net::{SocketAddr, TcpStream};
-use std::os::fd::BorrowedFd;
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::ptr;
 use std::ptr::{null, null_mut};
 use std::time::SystemTime;
@@ -166,20 +167,17 @@ pub trait VclBackend<T: VclResponse> {
     }
 
     /// If your backend is used inside `vcl_pipe`, this method is in charge of sending the request
-    /// headers that Varnish already read, and then the body. The second argument, a `TcpStream`, is a
-    /// duplicate of the client connection that Varnish was using (a second descriptor for the
-    /// same socket), so dropping it is harmless: Varnish closes its own descriptor when `pipe()`
-    /// returns. Only `close` is decoupled: `shutdown()` and socket options still apply to the
-    /// connection Varnish holds.
+    /// headers that Varnish already read, and then the body. The second argument is the client
+    /// connection Varnish was using, as a [`PipeStream`] to read from and write to.
     ///
-    /// Don't keep the stream past the return of `pipe()` (in a thread, or stored somewhere)
-    /// unless you mean to: as long as the duplicate is open the client connection is too, so
-    /// the client sees no FIN, while Varnish already accounted the session as closed.
+    /// The stream is only borrowed: Varnish still owns the underlying file descriptor, and closes
+    /// it and ends the session as soon as this method returns, so only return once the exchange is
+    /// over. If the connection must be owned, to move it to another thread for example, see
+    /// [`PipeStream::try_clone_to_owned`].
     ///
     /// Once done, you should return a `StreamClose` describing how/why the transaction ended.
-    fn pipe(&self, ctx: &mut Ctx, _tcp_stream: TcpStream) -> StreamClose {
-        // same tag as VDI_Http1Pipe() for a director without http1pipe
-        ctx.log(LogTag::VclError, "Backend does not support pipe");
+    fn pipe(&self, ctx: &mut Ctx, _stream: &mut PipeStream<'_>) -> StreamClose {
+        ctx.log(LogTag::Error, "Backend does not support pipe");
         StreamClose::TxError
     }
 
@@ -282,10 +280,75 @@ impl<S: VclBackend<T>, T: VclResponse> AsRef<BackendRef> for Backend<S, T> {
     }
 }
 
+/// The client connection handed to [`VclBackend::pipe`]
+///
+/// It implements [`Read`] and [`Write`], and nothing else: the connection can be TCP or a Unix
+/// domain socket, depending on the listener the client came through. Use [`AsFd`] to reach the
+/// descriptor for anything more specific.
+///
+/// Varnish owns the descriptor and closes it once `pipe()` returns, so a `PipeStream` never
+/// closes it, and can't be built or kept by a backend.
+#[derive(Debug)]
+pub struct PipeStream<'a> {
+    // Only used for its `Read` and `Write`, which are plain `recv()`/`send()` (with
+    // `MSG_NOSIGNAL`) and work on any stream socket. Never dropped: we don't own the fd.
+    stream: ManuallyDrop<TcpStream>,
+    fd: PhantomData<BorrowedFd<'a>>,
+}
+
+impl PipeStream<'_> {
+    /// # Safety
+    ///
+    /// `fd` must be an open stream socket, staying open for as long as the `PipeStream` lives.
+    unsafe fn from_raw_fd(fd: RawFd) -> Self {
+        Self {
+            stream: ManuallyDrop::new(TcpStream::from_raw_fd(fd)),
+            fd: PhantomData,
+        }
+    }
+
+    /// Duplicate the connection into a descriptor of your own.
+    ///
+    /// The duplicate is yours to close, and it keeps the connection open until dropped, even
+    /// after Varnish closed its own descriptor. Convert it with `TcpStream::from()` or
+    /// `UnixStream::from()`, depending on the listener.
+    pub fn try_clone_to_owned(&self) -> io::Result<OwnedFd> {
+        self.as_fd().try_clone_to_owned()
+    }
+}
+
+impl Read for PipeStream<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        (&*self.stream).read(buf)
+    }
+}
+
+impl Write for PipeStream<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        (&*self.stream).write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl AsFd for PipeStream<'_> {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.stream.as_fd()
+    }
+}
+
+impl AsRawFd for PipeStream<'_> {
+    fn as_raw_fd(&self) -> RawFd {
+        self.stream.as_raw_fd()
+    }
+}
+
 /// Return type for [`VclBackend::pipe`]
 ///
-/// When piping a response, the backend provides how/why the transaction ended. It doesn't close the
-/// client connection: Varnish owns the file descriptor and closes it once `pipe()` returns.
+/// When piping a response, the backend reports how/why the transaction ended. Varnish then closes
+/// the client file descriptor itself, using this value as the close reason.
 #[derive(Debug, Clone, Copy)]
 pub enum StreamClose {
     RemClose,
@@ -758,22 +821,13 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     let req = ctx.raw.validated_req();
     let sp = req.validated_session();
     let fd = sp.fd;
-    assert!(fd > 0, "piping on a closed session");
-    // Varnish owns the fd and closes it in SES_Close(): only borrow it, and hand a duplicate
-    // to the backend
-    let tcp_stream = match BorrowedFd::borrow_raw(fd).try_clone_to_owned() {
-        Ok(owned) => TcpStream::from(owned),
-        Err(e) => {
-            ctx.log(
-                LogTag::Error,
-                format!("pipe: can't duplicate the client fd: {e}"),
-            );
-            return sc_to_ptr(StreamClose::Overload);
-        }
-    };
+    assert!(fd >= 0, "piping on a closed session");
+    // Varnish owns the fd and closes it (SES_Close) after we return: PipeStream
+    // never closes it, or the fd would be closed twice.
+    let mut stream = PipeStream::from_raw_fd(fd);
 
     let backend: &S = get_backend(validate_director(be));
-    sc_to_ptr(backend.pipe(&mut ctx, tcp_stream))
+    sc_to_ptr(backend.pipe(&mut ctx, &mut stream))
 }
 
 // CStr is tied to the lifetime of bep, but we only use it for error messages

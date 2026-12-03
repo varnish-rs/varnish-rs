@@ -1,12 +1,14 @@
 #![expect(clippy::unnecessary_wraps)]
 
 use std::ffi::CStr;
-use std::io::Write;
+use std::io::{self, Read, Write};
 use std::net::TcpStream;
+use std::thread;
+use std::time::Duration;
 
 use varnish::vcl::{
-    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PullResult,
-    StreamClose, VclBackend, VclResult,
+    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PipeStream,
+    PullResult, StreamClose, VclBackend, VclResult,
 };
 use varnish::vmod;
 
@@ -315,30 +317,62 @@ struct PipeTest {
     backend: Backend<PipeBackend, ()>,
 }
 
-/// Not a real pipe: there's no backend to relay to. `pipe()` answers the
-/// client itself with bereq's URL as the body, then drops the stream it was
-/// handed. Varnish owns the fd and closes it once `pipe()` returns, so that
-/// drop must not close it too.
+/// Not a real pipe: there's no backend to relay to. `pipe()` talks to the
+/// client itself, which is enough to check that the stream is usable and that
+/// Varnish, which owns the fd, is still the one closing it once `pipe()`
+/// returns. What it does depends on bereq's URL:
+/// - `/echo`: answer `ready`, read 5 more bytes from the client, and send
+///   them back in a second response
+/// - `/async`: return right away, and answer later from another thread,
+///   on a duplicate of the connection
+/// - anything else: answer with the URL as the body
 struct PipeBackend;
+
+fn respond(w: &mut impl Write, body: &[u8]) -> io::Result<()> {
+    write!(
+        w,
+        "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n",
+        body.len()
+    )?;
+    w.write_all(body)
+}
+
+impl PipeBackend {
+    fn converse(url: &str, stream: &mut PipeStream<'_>) -> io::Result<()> {
+        match url {
+            "/echo" => {
+                respond(stream, b"ready")?;
+                let mut buf = [0; 5];
+                stream.read_exact(&mut buf)?;
+                respond(stream, &buf)
+            }
+            "/async" => {
+                let mut owned = TcpStream::from(stream.try_clone_to_owned()?);
+                thread::spawn(move || {
+                    // let Varnish close its own descriptor first
+                    thread::sleep(Duration::from_millis(500));
+                    let _ = respond(&mut owned, b"async");
+                });
+                Ok(())
+            }
+            _ => respond(stream, url.as_bytes()),
+        }
+    }
+}
 
 impl VclBackend<()> for PipeBackend {
     fn get_response(&self, _: &mut Ctx) -> VclResult<Option<()>> {
         Ok(None)
     }
 
-    fn pipe(&self, ctx: &mut Ctx, mut stream: TcpStream) -> StreamClose {
-        let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
-        let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
-            ctx.log(LogTag::Error, "pipe failed: no bereq URL");
-            return StreamClose::TxError;
-        };
-        let res = write!(
-            stream,
-            "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n{url}",
-            url.len()
-        )
-        .and_then(|()| stream.flush());
-        match res {
+    fn pipe(&self, ctx: &mut Ctx, stream: &mut PipeStream<'_>) -> StreamClose {
+        let url = ctx
+            .http_bereq
+            .as_ref()
+            .and_then(HttpHeaders::url)
+            .map(|u| String::from_utf8_lossy(u.as_ref()).into_owned())
+            .unwrap_or_default();
+        match Self::converse(&url, stream) {
             Ok(()) => StreamClose::TxPipe,
             Err(e) => {
                 ctx.log(LogTag::Error, format!("pipe failed: {e}"));

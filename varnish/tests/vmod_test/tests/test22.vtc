@@ -1,0 +1,32 @@
+varnishtest "a duplicate of the piped client stream outlives pipe()"
+
+# For /async, PipeBackend::pipe() duplicates the connection, hands it to a
+# thread and returns at once. Varnish closes its own descriptor, and the
+# thread answers afterwards: the client must still get the response, and see
+# the connection close when the thread drops its duplicate.
+
+server s1 {} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_init {
+        new piper = rustest.new_pipe_backend();
+    }
+
+    sub vcl_recv {
+        set req.backend_hint = piper.backend();
+        return (pipe);
+    }
+} -start
+
+client c1 {
+    txreq -url "/async"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "async"
+    expect_close
+} -run
+
+varnish v1 -expect MGT.child_panic == 0
+varnish v1 -expect MAIN.sc_tx_pipe == 1

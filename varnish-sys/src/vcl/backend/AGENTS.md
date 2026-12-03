@@ -6,7 +6,7 @@ Lets a VMOD implement a custom Varnish backend (director) in Rust — health-che
 
 ## Files
 
-- `backend_main.rs` (biggest file in crate) — `Backend<S,T>`, `VclBackend`/`VclResponse` traits (what a VMOD implements), `NativeBackendBuilder`, `StreamClose`, `sc_to_ptr` (`pub(crate)` — also called from `../ctx.rs`). Has unit tests.
+- `backend_main.rs` (biggest file in crate) — `Backend<S,T>`, `VclBackend`/`VclResponse` traits (what a VMOD implements), `NativeBackendBuilder`, `StreamClose`, `PipeStream` (borrowed client connection handed to `VclBackend::pipe`, never closes the fd), `sc_to_ptr` (`pub(crate)` — also called from `../ctx.rs`). Has unit tests.
 - `backend_ref.rs` — backend reference/handle glue.
 - `director.rs` — VMOD director glue (routing requests to a backend impl).
 
