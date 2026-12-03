@@ -3,6 +3,7 @@
 use std::ffi::CStr;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
+use std::sync::{Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -27,7 +28,7 @@ mod rustest {
         Backend, CowProbe, Ctx, Event, FetchFilters, Probe, Request, VclError, Workspace,
     };
 
-    use super::{NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest};
+    use super::{NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, ASYNC_PIPE_GO};
 
     /// A backend whose `pipe()` answers on the client connection itself, to
     /// test how the framework hands the client stream to `VclBackend::pipe()`
@@ -285,6 +286,13 @@ mod rustest {
         ctx.local_endpoint().ok().map(str::to_owned)
     }
 
+    /// Let the thread started by a `PipeTest` backend for `/async` send its
+    /// response
+    pub fn release_async_pipe() {
+        *ASYNC_PIPE_GO.0.lock().unwrap() = true;
+        ASYNC_PIPE_GO.1.notify_all();
+    }
+
     #[event]
     pub fn event(event: Event, vfp: &mut FetchFilters) {
         if let Event::Load = event {
@@ -323,10 +331,15 @@ struct PipeTest {
 /// returns. What it does depends on bereq's URL:
 /// - `/echo`: answer `ready`, read 5 more bytes from the client, and send
 ///   them back in a second response
-/// - `/async`: return right away, and answer later from another thread,
-///   on a duplicate of the connection
+/// - `/async`: return right away, and answer from another thread, on a
+///   duplicate of the connection, once `rustest.release_async_pipe()` is
+///   called
 /// - anything else: answer with the URL as the body
 struct PipeBackend;
+
+/// Set by `rustest.release_async_pipe()`, so that a test decides when the
+/// `/async` thread answers: after Varnish closed its own descriptor.
+static ASYNC_PIPE_GO: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
 fn respond(w: &mut impl Write, body: &[u8]) -> io::Result<()> {
     write!(
@@ -338,7 +351,7 @@ fn respond(w: &mut impl Write, body: &[u8]) -> io::Result<()> {
 }
 
 impl PipeBackend {
-    fn converse(url: &str, stream: &mut PipeStream<'_>) -> io::Result<()> {
+    fn converse(url: &str, stream: &mut PipeStream) -> io::Result<()> {
         match url {
             "/echo" => {
                 respond(stream, b"ready")?;
@@ -349,9 +362,15 @@ impl PipeBackend {
             "/async" => {
                 let mut owned = TcpStream::from(stream.try_clone_to_owned()?);
                 thread::spawn(move || {
-                    // let Varnish close its own descriptor first
-                    thread::sleep(Duration::from_millis(500));
-                    let _ = respond(&mut owned, b"async");
+                    // Don't outlive the test if nobody releases us: the vmod
+                    // gets unloaded at some point.
+                    let (go, cond) = &ASYNC_PIPE_GO;
+                    let (go, _) = cond
+                        .wait_timeout_while(go.lock().unwrap(), Duration::from_secs(10), |go| !*go)
+                        .unwrap();
+                    if *go {
+                        let _ = respond(&mut owned, b"async");
+                    }
                 });
                 Ok(())
             }
@@ -365,13 +384,12 @@ impl VclBackend<()> for PipeBackend {
         Ok(None)
     }
 
-    fn pipe(&self, ctx: &mut Ctx, stream: &mut PipeStream<'_>) -> StreamClose {
-        let url = ctx
-            .http_bereq
-            .as_ref()
-            .and_then(HttpHeaders::url)
-            .map(|u| String::from_utf8_lossy(u.as_ref()).into_owned())
-            .unwrap_or_default();
+    fn pipe(&self, ctx: &mut Ctx, stream: &mut PipeStream) -> StreamClose {
+        let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
+        let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
+            ctx.log(LogTag::Error, "pipe failed: no bereq URL");
+            return StreamClose::TxError;
+        };
         match Self::converse(&url, stream) {
             Ok(()) => StreamClose::TxPipe,
             Err(e) => {

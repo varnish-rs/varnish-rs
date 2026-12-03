@@ -1,11 +1,11 @@
 #[cfg(varnishsys_90_sslflags)]
 use std::ffi::c_uint;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
-use std::io::{self, Read, Write};
+use std::io::{self, IoSlice, IoSliceMut, Read, Write};
 use std::marker::PhantomData;
 use std::mem::size_of;
 use std::net::{SocketAddr, TcpStream};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::ptr;
 use std::ptr::{null, null_mut};
 use std::time::SystemTime;
@@ -173,10 +173,13 @@ pub trait VclBackend<T: VclResponse> {
     /// The stream is only borrowed: Varnish still owns the underlying file descriptor, and closes
     /// it and ends the session as soon as this method returns, so only return once the exchange is
     /// over. If the connection must be owned, to move it to another thread for example, see
-    /// [`PipeStream::try_clone_to_owned`].
+    /// [`PipeStream::try_clone_to_owned`] and its caveats.
+    ///
+    /// See [`PipeStream`] for what the stream doesn't give you: bytes Varnish already read, TLS,
+    /// and reads or writes that outlast Varnish's socket timeouts.
     ///
     /// Once done, you should return a `StreamClose` describing how/why the transaction ended.
-    fn pipe(&self, ctx: &mut Ctx, _stream: &mut PipeStream<'_>) -> StreamClose {
+    fn pipe(&self, ctx: &mut Ctx, _stream: &mut PipeStream) -> StreamClose {
         ctx.log(LogTag::Error, "Backend does not support pipe");
         StreamClose::TxError
     }
@@ -287,23 +290,36 @@ impl<S: VclBackend<T>, T: VclResponse> AsRef<BackendRef> for Backend<S, T> {
 /// descriptor for anything more specific.
 ///
 /// Varnish owns the descriptor and closes it once `pipe()` returns, so a `PipeStream` never
-/// closes it, and can't be built or kept by a backend.
+/// closes it. A backend only ever sees it behind a `&mut` and has no way to build another one,
+/// so it can't keep it or swap it for a stream that would close the descriptor.
+///
+/// # Limits
+///
+/// This is the raw session socket, as Varnish left it:
+///
+/// - **Timeouts**: the socket carries the `SO_RCVTIMEO` and `SO_SNDTIMEO` Varnish set on it, from
+///   the `timeout_idle` and `idle_send_timeout` parameters. A `read()` with nothing to read for
+///   that long, or a `write()` blocked for that long, fails with [`io::ErrorKind::WouldBlock`]
+///   (or `TimedOut`). The `pipe_timeout` parameter isn't enforced for you.
+/// - **Bytes already read**: whatever Varnish read from the client along with the request
+///   headers (the start of a body, pipelined data) sits in Varnish's buffers, and won't come out
+///   of this stream.
+/// - **TLS**: if Varnish terminates TLS for this session, the socket carries ciphertext.
+/// - **Accounting**: nothing read or written here is accounted or logged by Varnish.
 #[derive(Debug)]
-pub struct PipeStream<'a> {
+pub struct PipeStream {
     // Only used for its `Read` and `Write`, which are plain `recv()`/`send()` (with
     // `MSG_NOSIGNAL`) and work on any stream socket. Never dropped: we don't own the fd.
     stream: ManuallyDrop<TcpStream>,
-    fd: PhantomData<BorrowedFd<'a>>,
 }
 
-impl PipeStream<'_> {
+impl PipeStream {
     /// # Safety
     ///
     /// `fd` must be an open stream socket, staying open for as long as the `PipeStream` lives.
     unsafe fn from_raw_fd(fd: RawFd) -> Self {
         Self {
             stream: ManuallyDrop::new(TcpStream::from_raw_fd(fd)),
-            fd: PhantomData,
         }
     }
 
@@ -312,20 +328,41 @@ impl PipeStream<'_> {
     /// The duplicate is yours to close, and it keeps the connection open until dropped, even
     /// after Varnish closed its own descriptor. Convert it with `TcpStream::from()` or
     /// `UnixStream::from()`, depending on the listener.
+    ///
+    /// Using the duplicate after `pipe()` returned takes the connection out of Varnish's hands,
+    /// which has consequences:
+    ///
+    /// - For Varnish, the session ended when `pipe()` returned: it is logged and counted as
+    ///   closed with the [`StreamClose`] you returned, and it no longer counts against any
+    ///   session or thread limit. Nothing sent or received afterwards is logged or accounted.
+    /// - The duplicate shares its socket options with the original, including the timeouts
+    ///   described in [`PipeStream`].
+    /// - Whatever uses the duplicate (a thread, a task) must be done before the VMOD is
+    ///   unloaded, which can happen once the VCL is discarded. A thread still running VMOD code
+    ///   at that point crashes Varnish. Stop and join such work before then, when the backend is
+    ///   dropped at the latest.
     pub fn try_clone_to_owned(&self) -> io::Result<OwnedFd> {
         self.as_fd().try_clone_to_owned()
     }
 }
 
-impl Read for PipeStream<'_> {
+impl Read for PipeStream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         (&*self.stream).read(buf)
     }
+
+    fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
+        (&*self.stream).read_vectored(bufs)
+    }
 }
 
-impl Write for PipeStream<'_> {
+impl Write for PipeStream {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         (&*self.stream).write(buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+        (&*self.stream).write_vectored(bufs)
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -333,15 +370,9 @@ impl Write for PipeStream<'_> {
     }
 }
 
-impl AsFd for PipeStream<'_> {
+impl AsFd for PipeStream {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.stream.as_fd()
-    }
-}
-
-impl AsRawFd for PipeStream<'_> {
-    fn as_raw_fd(&self) -> RawFd {
-        self.stream.as_raw_fd()
     }
 }
 
@@ -821,7 +852,9 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     let req = ctx.raw.validated_req();
     let sp = req.validated_session();
     let fd = sp.fd;
-    assert!(fd >= 0, "piping on a closed session");
+    // A closed session has a negative fd, and Varnish never uses fd 0 for one: SES_Close()
+    // asserts the same thing after we return, so there's no softer way out than panicking.
+    assert!(fd > 0, "piping on a closed session");
     // Varnish owns the fd and closes it (SES_Close) after we return: PipeStream
     // never closes it, or the fd would be closed twice.
     let mut stream = PipeStream::from_raw_fd(fd);

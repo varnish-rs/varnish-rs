@@ -110,6 +110,11 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 
 ### Function `STRING rustest.local_endpoint()`
 
+### Function `VOID rustest.release_async_pipe()`
+
+Let the thread started by a `PipeTest` backend for `/async` send its
+response
+
 ## Object `PipeTest`
 
 A backend whose `pipe()` answers on the client connection itself, to
