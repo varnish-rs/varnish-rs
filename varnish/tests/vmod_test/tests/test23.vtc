@@ -2,9 +2,11 @@ varnishtest "PipeStream limits: bytes Varnish already read, and its socket timeo
 
 # The client sends 5 bytes in the same write as its request, so Varnish reads
 # them along with the headers and keeps them in its own buffer: they never show
-# up on the PipeStream. PipeBackend, waiting for them, is then cut short by the
-# SO_RCVTIMEO Varnish set on the socket from timeout_idle: the read fails
-# instead of blocking forever, and pipe() reports an error.
+# up on the PipeStream, only through PipeRequest::take_pipelined() or
+# forward_preamble() (see test24), which /echo doesn't use. PipeBackend,
+# waiting for them on the stream, is then cut short by the SO_RCVTIMEO Varnish
+# set on the socket from timeout_idle: the read fails instead of blocking
+# forever, and pipe() reports an error.
 
 server s1 {} -start
 

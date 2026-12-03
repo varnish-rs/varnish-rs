@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use varnish::vcl::{
-    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PipeStream,
+    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PipeRequest,
     PullResult, StreamClose, VclBackend, VclResult,
 };
 use varnish::vmod;
@@ -331,36 +331,52 @@ struct PipeTest {
 /// returns. What it does depends on bereq's URL:
 /// - `/echo`: answer `ready`, read 5 more bytes from the client, and send
 ///   them back in a second response
+/// - `/preamble`: answer with what Varnish already consumed from the client
+///   (`PipeRequest::forward_preamble()`) as the body
 /// - `/async`: return right away, and answer from another thread, on a
 ///   duplicate of the connection, once `rustest.release_async_pipe()` is
 ///   called
 /// - anything else: answer with the URL as the body
+///
+/// What goes through `pipe()` is counted in the `PipeAcct`.
 struct PipeBackend;
 
 /// Set by `rustest.release_async_pipe()`, so that a test decides when the
 /// `/async` thread answers: after Varnish closed its own descriptor.
 static ASYNC_PIPE_GO: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
-fn respond(w: &mut impl Write, body: &[u8]) -> io::Result<()> {
-    write!(
-        w,
+fn response(body: &[u8]) -> Vec<u8> {
+    let mut resp = format!(
         "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n",
         body.len()
-    )?;
-    w.write_all(body)
+    )
+    .into_bytes();
+    resp.extend_from_slice(body);
+    resp
+}
+
+/// Send a response to the client, counting what reaches it
+fn respond(req: &PipeRequest<'_>, body: &[u8]) -> io::Result<()> {
+    req.acct().write_out(&mut req.client(), &response(body))
 }
 
 impl PipeBackend {
-    fn converse(url: &str, stream: &mut PipeStream) -> io::Result<()> {
+    fn converse(url: &str, req: &mut PipeRequest<'_>) -> io::Result<()> {
         match url {
             "/echo" => {
-                respond(stream, b"ready")?;
+                respond(req, b"ready")?;
                 let mut buf = [0; 5];
-                stream.read_exact(&mut buf)?;
-                respond(stream, &buf)
+                req.client().read_exact(&mut buf)?;
+                req.acct().add_in(5);
+                respond(req, &buf)
+            }
+            "/preamble" => {
+                let mut preamble = Vec::new();
+                req.forward_preamble(&mut preamble)?;
+                respond(req, &preamble)
             }
             "/async" => {
-                let mut owned = TcpStream::from(stream.try_clone_to_owned()?);
+                let mut owned = TcpStream::from(req.client().try_clone_to_owned()?);
                 thread::spawn(move || {
                     // Don't outlive the test if nobody releases us: the vmod
                     // gets unloaded at some point.
@@ -369,12 +385,12 @@ impl PipeBackend {
                         .wait_timeout_while(go.lock().unwrap(), Duration::from_secs(10), |go| !*go)
                         .unwrap();
                     if *go {
-                        let _ = respond(&mut owned, b"async");
+                        let _ = owned.write_all(&response(b"async"));
                     }
                 });
                 Ok(())
             }
-            _ => respond(stream, url.as_bytes()),
+            _ => respond(req, url.as_bytes()),
         }
     }
 }
@@ -384,13 +400,13 @@ impl VclBackend<()> for PipeBackend {
         Ok(None)
     }
 
-    fn pipe(&self, ctx: &mut Ctx, stream: &mut PipeStream) -> StreamClose {
+    fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> StreamClose {
         let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
         let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
             ctx.log(LogTag::Error, "pipe failed: no bereq URL");
             return StreamClose::TxError;
         };
-        match Self::converse(&url, stream) {
+        match Self::converse(&url, req) {
             Ok(()) => StreamClose::TxPipe,
             Err(e) => {
                 ctx.log(LogTag::Error, format!("pipe failed: {e}"));

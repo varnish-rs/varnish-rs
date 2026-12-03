@@ -1,11 +1,9 @@
 #[cfg(varnishsys_90_sslflags)]
 use std::ffi::c_uint;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
-use std::io::{self, IoSlice, IoSliceMut, Read, Write};
 use std::marker::PhantomData;
 use std::mem::size_of;
-use std::net::{SocketAddr, TcpStream};
-use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
+use std::net::SocketAddr;
 use std::ptr;
 use std::ptr::{null, null_mut};
 use std::time::SystemTime;
@@ -17,7 +15,7 @@ use crate::ffi::{
 #[cfg(varnishsys_90_sslflags)]
 use crate::ffi::{BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST};
 use crate::utils::get_backend;
-use crate::vcl::{Buffer, Ctx, IntoVCL, LogTag, VclError, VclResult, Workspace};
+use crate::vcl::{Buffer, Ctx, IntoVCL, LogTag, PipeRequest, VclError, VclResult, Workspace};
 use crate::{
     ffi, validate_director, validate_vdir, validate_vfp_ctx, validate_vfp_entry, validate_vrt_ctx,
 };
@@ -166,22 +164,42 @@ pub trait VclBackend<T: VclResponse> {
         (true, SystemTime::UNIX_EPOCH)
     }
 
-    /// If your backend is used inside `vcl_pipe`, this method is in charge of sending the request
-    /// headers that Varnish already read, and then the body. The second argument is the client
-    /// connection Varnish was using, as a [`PipeStream`] to read from and write to.
+    /// If your backend is used inside `vcl_pipe`, this method is in charge of the whole
+    /// transaction, as core does for its own backends:
+    /// 1. connect to the backend and send it the request headers (`ctx.http_bereq`), counting
+    ///    them with [`PipeAcct::add_bereq_hdrbytes`](crate::vcl::PipeAcct::add_bereq_hdrbytes),
+    /// 2. send it what Varnish already consumed from the client, with
+    ///    [`PipeRequest::forward_preamble`],
+    /// 3. copy bytes both ways between [`PipeRequest::client`] and the backend until either side
+    ///    closes, counting them with [`PipeAcct::add_in`](crate::vcl::PipeAcct::add_in)/[`PipeAcct::add_out`](crate::vcl::PipeAcct::add_out)
+    ///    (or writing them with [`PipeAcct::write_in`](crate::vcl::PipeAcct::write_in)/[`PipeAcct::write_out`](crate::vcl::PipeAcct::write_out),
+    ///    which also count what a failed write sent). Core's own backends also stop after
+    ///    [`PipeRequest::pipe_timeout`] without traffic, and at [`PipeRequest::deadline`].
     ///
-    /// The stream is only borrowed: Varnish still owns the underlying file descriptor, and closes
-    /// it and ends the session as soon as this method returns, so only return once the exchange is
-    /// over. If the connection must be owned, to move it to another thread for example, see
-    /// [`PipeStream::try_clone_to_owned`] and its caveats.
+    /// Once done, return a [`StreamClose`] describing how/why the transaction ended, usually
+    /// [`StreamClose::TxPipe`].
     ///
-    /// See [`PipeStream`] for what the stream doesn't give you: bytes Varnish already read, TLS,
-    /// and reads or writes that outlast Varnish's socket timeouts.
+    /// The client connection is only borrowed: Varnish still owns the underlying file descriptor,
+    /// and closes it and ends the session as soon as this method returns, so only return once the
+    /// exchange is over. If the connection must be owned, to hand it to an async runtime for
+    /// example, see [`PipeStream::try_clone_to_owned`](crate::vcl::PipeStream::try_clone_to_owned)
+    /// and its caveats.
     ///
-    /// Once done, you should return a `StreamClose` describing how/why the transaction ended.
-    fn pipe(&self, ctx: &mut Ctx, _stream: &mut PipeStream) -> StreamClose {
+    /// When `pipe()` returns, the `PipeAcct` log record is emitted, plus the `Pipe`/`PipeSess`
+    /// timestamps if the pipe started (see [`PipeRequest`]). The `MAIN.s_pipe_hdrbytes`,
+    /// `MAIN.s_pipe_in` and `MAIN.s_pipe_out` counters are not updated: Varnish exposes no way
+    /// to do it from a VMOD.
+    ///
+    /// `ctx` logs to the client request's transaction. Only use it from the calling thread.
+    ///
+    /// The default implementation refuses the pipe ([`PipeRequest::refuse`]).
+    ///
+    /// Never called for TLS client sessions (`-A`): [`PipeRequest::client`] is the raw socket,
+    /// whose bytes are encrypted. Such pipes are refused, logging
+    /// `Backend does not support pipe: TLS session`.
+    fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> StreamClose {
         ctx.log(LogTag::Error, "Backend does not support pipe");
-        StreamClose::TxError
+        req.refuse()
     }
 
     /// The method will get called when the VCL changes temperature or is discarded. It's notably a
@@ -280,99 +298,6 @@ impl<S: VclBackend<T>, T: VclResponse> Drop for Backend<S, T> {
 impl<S: VclBackend<T>, T: VclResponse> AsRef<BackendRef> for Backend<S, T> {
     fn as_ref(&self) -> &BackendRef {
         &self.backend_ref
-    }
-}
-
-/// The client connection handed to [`VclBackend::pipe`]
-///
-/// It implements [`Read`] and [`Write`], and nothing else: the connection can be TCP or a Unix
-/// domain socket, depending on the listener the client came through. Use [`AsFd`] to reach the
-/// descriptor for anything more specific.
-///
-/// Varnish owns the descriptor and closes it once `pipe()` returns, so a `PipeStream` never
-/// closes it. A backend only ever sees it behind a `&mut` and has no way to build another one,
-/// so it can't keep it or swap it for a stream that would close the descriptor.
-///
-/// # Limits
-///
-/// This is the raw session socket, as Varnish left it:
-///
-/// - **Timeouts**: the socket carries the `SO_RCVTIMEO` and `SO_SNDTIMEO` Varnish set on it, from
-///   the `timeout_idle` and `idle_send_timeout` parameters. A `read()` with nothing to read for
-///   that long, or a `write()` blocked for that long, fails with [`io::ErrorKind::WouldBlock`]
-///   (or `TimedOut`). The `pipe_timeout` parameter isn't enforced for you.
-/// - **Bytes already read**: whatever Varnish read from the client along with the request
-///   headers (the start of a body, pipelined data) sits in Varnish's buffers, and won't come out
-///   of this stream.
-/// - **TLS**: if Varnish terminates TLS for this session, the socket carries ciphertext.
-/// - **Accounting**: nothing read or written here is accounted or logged by Varnish.
-#[derive(Debug)]
-pub struct PipeStream {
-    // Only used for its `Read` and `Write`, which are plain `recv()`/`send()` (with
-    // `MSG_NOSIGNAL`) and work on any stream socket. Never dropped: we don't own the fd.
-    stream: ManuallyDrop<TcpStream>,
-}
-
-impl PipeStream {
-    /// # Safety
-    ///
-    /// `fd` must be an open stream socket, staying open for as long as the `PipeStream` lives.
-    unsafe fn from_raw_fd(fd: RawFd) -> Self {
-        Self {
-            stream: ManuallyDrop::new(TcpStream::from_raw_fd(fd)),
-        }
-    }
-
-    /// Duplicate the connection into a descriptor of your own.
-    ///
-    /// The duplicate is yours to close, and it keeps the connection open until dropped, even
-    /// after Varnish closed its own descriptor. Convert it with `TcpStream::from()` or
-    /// `UnixStream::from()`, depending on the listener.
-    ///
-    /// Using the duplicate after `pipe()` returned takes the connection out of Varnish's hands,
-    /// which has consequences:
-    ///
-    /// - For Varnish, the session ended when `pipe()` returned: it is logged and counted as
-    ///   closed with the [`StreamClose`] you returned, and it no longer counts against any
-    ///   session or thread limit. Nothing sent or received afterwards is logged or accounted.
-    /// - The duplicate shares its socket options with the original, including the timeouts
-    ///   described in [`PipeStream`].
-    /// - Whatever uses the duplicate (a thread, a task) must be done before the VMOD is
-    ///   unloaded, which can happen once the VCL is discarded. A thread still running VMOD code
-    ///   at that point crashes Varnish. Stop and join such work before then, when the backend is
-    ///   dropped at the latest.
-    pub fn try_clone_to_owned(&self) -> io::Result<OwnedFd> {
-        self.as_fd().try_clone_to_owned()
-    }
-}
-
-impl Read for PipeStream {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        (&*self.stream).read(buf)
-    }
-
-    fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
-        (&*self.stream).read_vectored(bufs)
-    }
-}
-
-impl Write for PipeStream {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        (&*self.stream).write(buf)
-    }
-
-    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
-        (&*self.stream).write_vectored(bufs)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl AsFd for PipeStream {
-    fn as_fd(&self) -> BorrowedFd<'_> {
-        self.stream.as_fd()
     }
 }
 
@@ -849,18 +774,33 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     be: VCL_BACKEND,
 ) -> ffi::stream_close_t {
     let mut ctx = Ctx::from_ptr(ctxp);
-    let req = ctx.raw.validated_req();
-    let sp = req.validated_session();
-    let fd = sp.fd;
+    let bo = ctx.raw.bo;
+    assert!(!bo.is_null(), "vcl_pipe ctx must have a busyobj");
+    let sp = ctx.raw.validated_req().validated_session();
+    let (is_tls, fd) = (!sp.tls.is_null(), sp.fd);
+    // On a TLS session, the client fd carries ciphertext: core pipes through the session's
+    // TLS layer (`htc->oper`), which the raw socket would bypass. Refuse like a director
+    // without pipe support (`ReqAcct`, no `PipeAcct`).
+    if is_tls {
+        ctx.log(LogTag::Error, "Backend does not support pipe: TLS session");
+        return sc_to_ptr(StreamClose::TxError);
+    }
     // A closed session has a negative fd, and Varnish never uses fd 0 for one: SES_Close()
     // asserts the same thing after we return, so there's no softer way out than panicking.
     assert!(fd > 0, "piping on a closed session");
-    // Varnish owns the fd and closes it (SES_Close) after we return: PipeStream
-    // never closes it, or the fd would be closed twice.
-    let mut stream = PipeStream::from_raw_fd(fd);
+    let req = ctx.raw.validated_req();
+    // Like core's backends ("This is hackish..." in `vbe_dir_http1pipe`): the request header
+    // bytes move from `ReqAcct` to `PipeAcct`.
+    let req_hdrbytes = std::mem::take(&mut req.acct.req_hdrbytes);
+    let req: *mut ffi::req = req;
 
+    // Varnish owns the fd and closes it (SES_Close) after we return: the PipeRequest's
+    // PipeStream never closes it, or the fd would be closed twice.
+    let mut preq = PipeRequest::new(req, bo, fd);
     let backend: &S = get_backend(validate_director(be));
-    sc_to_ptr(backend.pipe(&mut ctx, &mut stream))
+    let sc = backend.pipe(&mut ctx, &mut preq);
+    preq.finish(req_hdrbytes);
+    sc_to_ptr(sc)
 }
 
 // CStr is tied to the lifetime of bep, but we only use it for error messages
