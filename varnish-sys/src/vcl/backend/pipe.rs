@@ -304,6 +304,7 @@ pub struct PipeRequest<'a> {
     client: PipeStream,
     acct: PipeAcct,
     refused: bool,
+    preamble_sent: bool,
     _req: PhantomData<&'a mut ffi::req>,
 }
 
@@ -318,6 +319,7 @@ impl<'a> PipeRequest<'a> {
             client: PipeStream::from_raw_fd(fd),
             acct: PipeAcct::default(),
             refused: false,
+            preamble_sent: false,
             _req: PhantomData,
         }
     }
@@ -345,13 +347,19 @@ impl<'a> PipeRequest<'a> {
         unsafe { take_pipelined(self.req) }
     }
 
-    /// The request body, if VCL cached it (`std.cache_req_body()`), as a list of chunks.
+    /// The request body, if VCL cached it (`std.cache_req_body()`), as a list of chunks, or
+    /// `None` if it didn't. `Err` only if iterating over the cached chunks fails.
     ///
     /// Without caching, the body is still on the client connection (or in
     /// [`take_pipelined`](Self::take_pipelined)), and gets piped like any other byte.
-    pub fn cached_body(&self) -> Result<Vec<&'a [u8]>, VclError> {
+    pub fn cached_body(&self) -> Result<Option<Vec<&'a [u8]>>, VclError> {
         // SAFETY: `req` is valid for `'a`.
-        unsafe { cached_req_body_chunks(self.req) }
+        let cached = unsafe { (*self.req).req_body_status } == unsafe { ffi::BS_CACHED.as_ptr() };
+        if !cached {
+            return Ok(None);
+        }
+        // SAFETY: `req` is valid for `'a`.
+        unsafe { cached_req_body_chunks(self.req) }.map(Some)
     }
 
     /// Writes to `origin` (the backend connection, after sending it the request headers) what
@@ -362,20 +370,19 @@ impl<'a> PipeRequest<'a> {
     /// "out" (backend to client) looks wrong, but it is what core does for its own backends, so
     /// the `PipeAcct` records match.
     ///
-    /// On error, the bytes written before it are still counted, as core does for the request body
+    /// Call it once, right after sending the request headers: any later call, after success or
+    /// failure, returns an error without writing anything. An error is fatal for the pipe, as in
+    /// core. The bytes written before it are still counted, as core does for the request body
     /// (core does not count a partial write of the pipelined bytes, it treats it as fatal).
     pub fn forward_preamble<W: Write>(&mut self, origin: &mut W) -> io::Result<()> {
+        self.claim_preamble()?;
         self.acct.mark_first(now());
-        // SAFETY: `req` is valid for `'a`.
-        let cached = unsafe { (*self.req).req_body_status } == unsafe { ffi::BS_CACHED.as_ptr() };
-        let chunks = if cached {
-            // A failed iteration must not go unnoticed: the backend would wait for a body that
-            // never comes.
-            self.cached_body()
-                .map_err(|e| io::Error::other(e.to_string()))?
-        } else {
-            Vec::new()
-        };
+        // A failed iteration must not go unnoticed: the backend would wait for a body that never
+        // comes.
+        let chunks = self
+            .cached_body()
+            .map_err(|e| io::Error::other(e.to_string()))?
+            .unwrap_or_default();
         let req = self.req;
         // SAFETY: `req` is valid for `'a`, and so is its `htc`.
         forward(
@@ -384,6 +391,13 @@ impl<'a> PipeRequest<'a> {
             || unsafe { take_pipelined(req) },
             &self.acct,
         )
+    }
+
+    fn claim_preamble(&mut self) -> io::Result<()> {
+        if std::mem::replace(&mut self.preamble_sent, true) {
+            return Err(io::Error::other("forward_preamble() already called"));
+        }
+        Ok(())
     }
 
     /// The accounting logged when `pipe()` returns.
@@ -571,6 +585,17 @@ mod tests {
 
     use super::{forward, recv_timeout, write_counted, PipeAcct, PipeRequest, PipeStream};
     use crate::ffi;
+
+    #[test]
+    fn preamble_can_only_be_claimed_once() {
+        let mut req: Box<ffi::req> = Box::new(unsafe { std::mem::zeroed() });
+        let sock = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut preq =
+            unsafe { PipeRequest::new(&raw mut *req, std::ptr::null_mut(), sock.as_raw_fd()) };
+        preq.claim_preamble().unwrap();
+        let err = preq.claim_preamble().unwrap_err();
+        assert_eq!(err.to_string(), "forward_preamble() already called");
+    }
 
     #[test]
     fn recv_timeout_zero_means_none() {
