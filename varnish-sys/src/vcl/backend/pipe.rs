@@ -6,11 +6,11 @@ use std::ffi::CStr;
 use std::io::{self, IoSlice, IoSliceMut, Read, Write};
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
-use std::net::TcpStream;
-use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
-use std::ptr;
+use std::net::{Shutdown, TcpStream};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{fmt, ptr};
 
 use crate::ffi;
 use crate::vcl::ctx::cached_req_body_chunks;
@@ -127,13 +127,14 @@ fn to_system_time(secs: f64) -> SystemTime {
 /// The client connection of a `vcl_pipe` transaction, from [`PipeRequest::client`]
 ///
 /// It implements [`Read`] and [`Write`], and nothing else: the connection can be TCP or a Unix
-/// domain socket, depending on the listener the client came through. Use [`AsFd`] to reach the
-/// descriptor for anything more specific.
+/// domain socket, depending on the listener the client came through. It adds a few socket
+/// helpers ([`shutdown`](Self::shutdown), timeouts, [`set_nonblocking`](Self::set_nonblocking)),
+/// and [`AsFd`] reaches the descriptor for anything more specific.
 ///
 /// Varnish owns the descriptor and closes it once `pipe()` returns, so a `PipeStream` never
 /// closes it. A backend only ever sees it behind a shared reference and has no way to build
 /// one, so it can't keep it or swap it for a stream that would close the descriptor. Shutting
-/// it down (`shutdown()`) or changing its timeouts through [`AsFd`] is fine.
+/// it down or changing its timeouts is fine.
 ///
 /// Like for `TcpStream`, [`Read`] and [`Write`] are also implemented for `&PipeStream`, so
 /// `req.client().write_all(...)` works, and threads can share it, one reading and one writing.
@@ -142,12 +143,15 @@ fn to_system_time(secs: f64) -> SystemTime {
 ///
 /// This is the raw session socket, as Varnish left it:
 ///
-/// - **Timeouts**: the socket carries the `SO_RCVTIMEO` and `SO_SNDTIMEO` Varnish set on it, from
-///   the `timeout_idle` and `idle_send_timeout` parameters. A `read()` with nothing to read for
-///   that long, or a `write()` blocked for that long, fails with [`io::ErrorKind::WouldBlock`]
-///   (or `TimedOut`).
-///   [`PipeRequest::pipe_timeout`] and [`PipeRequest::deadline`] give you Varnish's pipe
-///   timeouts, but enforcing them is up to you.
+/// - **Timeouts**: when `pipe()` starts, the read timeout (`SO_RCVTIMEO`) is
+///   [`pipe_timeout`](PipeRequest::pipe_timeout) (none if it is 0), like in core's own pipe; the
+///   write timeout is still Varnish's `idle_send_timeout`. A `read()` with nothing to read for
+///   that long fails with [`io::ErrorKind::WouldBlock`] (or `TimedOut`). That only means this
+///   direction was quiet: the pipe is idle only if the other one was too, so check
+///   [`PipeAcct::t_last`] before giving up. Change the timeouts with
+///   [`set_read_timeout`](Self::set_read_timeout) and
+///   [`set_write_timeout`](Self::set_write_timeout). [`PipeRequest::deadline`] gives you the
+///   pipe's overall deadline, but enforcing it is up to you.
 /// - **Bytes already read**: whatever Varnish read from the client along with the request
 ///   headers (the start of a body, pipelined data) sits in Varnish's buffers, and won't come out
 ///   of this stream. Get them with [`PipeRequest::take_pipelined`] or
@@ -156,7 +160,6 @@ fn to_system_time(secs: f64) -> SystemTime {
 ///   ciphertext: such pipes are refused before `pipe()` is called.
 /// - **Accounting**: bytes read or written here are only accounted if you count them, see
 ///   [`PipeAcct`].
-#[derive(Debug)]
 pub struct PipeStream {
     // Only used for its `Read` and `Write`, which are plain `recv()`/`send()` (with
     // `MSG_NOSIGNAL`) and work on any stream socket. Never dropped: we don't own the fd.
@@ -194,30 +197,52 @@ impl PipeStream {
     pub fn try_clone_to_owned(&self) -> io::Result<OwnedFd> {
         self.as_fd().try_clone_to_owned()
     }
+
+    /// Shut down the read half, the write half, or both, of the connection.
+    ///
+    /// Shutting down the write half is how to tell the client that no more data is coming while
+    /// still reading what it sends. The descriptor stays open, Varnish closes it.
+    pub fn shutdown(&self, how: Shutdown) -> io::Result<()> {
+        self.stream.shutdown(how)
+    }
+
+    /// Set the receive timeout (`SO_RCVTIMEO`), `None` for no timeout. See [`PipeStream`].
+    pub fn set_read_timeout(&self, dur: Option<Duration>) -> io::Result<()> {
+        self.stream.set_read_timeout(dur)
+    }
+
+    /// Set the send timeout (`SO_SNDTIMEO`), `None` for no timeout.
+    pub fn set_write_timeout(&self, dur: Option<Duration>) -> io::Result<()> {
+        self.stream.set_write_timeout(dur)
+    }
+
+    /// The current receive timeout (`SO_RCVTIMEO`), `None` if there is none.
+    pub fn read_timeout(&self) -> io::Result<Option<Duration>> {
+        self.stream.read_timeout()
+    }
+
+    /// Move the socket in or out of non-blocking mode.
+    ///
+    /// This is a flag of the open file description, which Varnish shares: restore it before
+    /// `pipe()` returns.
+    pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+        self.stream.set_nonblocking(nonblocking)
+    }
 }
 
-impl Read for PipeStream {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        (&*self.stream).read(buf)
-    }
-
-    fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
-        (&*self.stream).read_vectored(bufs)
+impl fmt::Debug for PipeStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PipeStream")
+            .field("fd", &self.as_fd().as_raw_fd())
+            .finish()
     }
 }
 
-impl Write for PipeStream {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        (&*self.stream).write(buf)
-    }
-
-    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
-        (&*self.stream).write_vectored(bufs)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
+/// The receive timeout to give the client socket when `pipe()` starts: core's pipe waits
+/// `pipe_timeout` for data, and 0 means no timeout (a zero `SO_RCVTIMEO` does too, but
+/// `std` refuses a zero `Duration`).
+pub(super) fn recv_timeout(pipe_timeout: Duration) -> Option<Duration> {
+    (!pipe_timeout.is_zero()).then_some(pipe_timeout)
 }
 
 impl Read for &PipeStream {
@@ -574,14 +599,38 @@ unsafe fn ts_req(req: *mut ffi::req, event: &CStr, now: f64) {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{self, Write};
-
+    use std::io::{self, Read, Write};
     use std::net::TcpListener;
     use std::os::fd::AsRawFd;
     use std::time::Duration;
 
-    use super::{forward, to_system_time, write_counted, PipeAcct, PipeRequest};
+    use super::{
+        forward, recv_timeout, to_system_time, write_counted, PipeAcct, PipeRequest, PipeStream,
+    };
     use crate::ffi;
+
+    #[test]
+    fn recv_timeout_zero_means_none() {
+        assert_eq!(recv_timeout(Duration::ZERO), None);
+        assert_eq!(
+            recv_timeout(Duration::from_secs(60)),
+            Some(Duration::from_secs(60))
+        );
+    }
+
+    #[test]
+    fn stream_helpers_work_on_unix_sockets() {
+        let (a, mut b) = std::os::unix::net::UnixStream::pair().unwrap();
+        // SAFETY: `a` outlives `s` and keeps owning the fd.
+        let s = unsafe { PipeStream::from_raw_fd(a.as_raw_fd()) };
+        s.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+        assert_eq!(s.read_timeout().unwrap(), Some(Duration::from_millis(20)));
+        s.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut buf = [0; 1];
+        assert_eq!(b.read(&mut buf).unwrap(), 0); // peer sees EOF
+        assert!(format!("{s:?}").starts_with("PipeStream"));
+        assert!(!format!("{s:?}").contains("TcpStream"));
+    }
 
     /// Accepts `budget` bytes, at most `chunk` per `write()` (after one `Interrupted`), then
     /// fails.

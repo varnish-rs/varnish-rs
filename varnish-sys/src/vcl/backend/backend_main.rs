@@ -15,6 +15,7 @@ use crate::ffi::{
 #[cfg(varnishsys_90_sslflags)]
 use crate::ffi::{BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST};
 use crate::utils::get_backend;
+use crate::vcl::backend::pipe::recv_timeout;
 use crate::vcl::{Buffer, Ctx, IntoVCL, LogTag, PipeRequest, VclError, VclResult, Workspace};
 use crate::{
     ffi, validate_director, validate_vdir, validate_vfp_ctx, validate_vfp_entry, validate_vrt_ctx,
@@ -797,6 +798,17 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     // Varnish owns the fd and closes it (SES_Close) after we return: the PipeRequest's
     // PipeStream never closes it, or the fd would be closed twice.
     let mut preq = PipeRequest::new(req, bo, fd);
+    // The session socket carries `timeout_idle` as its `SO_RCVTIMEO`, which would cut idle
+    // pipes short: core's pipe waits `pipe_timeout` instead.
+    if let Err(e) = preq
+        .client()
+        .set_read_timeout(recv_timeout(preq.pipe_timeout()))
+    {
+        ctx.log(
+            LogTag::Error,
+            format!("Cannot set the pipe read timeout: {e}"),
+        );
+    }
     let backend: &S = get_backend(validate_director(be));
     let sc = backend.pipe(&mut ctx, &mut preq);
     preq.finish(req_hdrbytes);
