@@ -8,6 +8,7 @@ feature cmd "openssl version"
 # The self-signed test certificate is generated below.
 
 shell {
+    set -e
     openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=example.com" \
         -keyout ${tmpdir}/key.pem -out ${tmpdir}/cert.pem 2>/dev/null
     cat ${tmpdir}/key.pem ${tmpdir}/cert.pem > ${tmpdir}/example.com.pem

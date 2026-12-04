@@ -393,6 +393,9 @@ impl<'a> PipeRequest<'a> {
         )
     }
 
+    /// Marks the preamble as sent, failing if it already was. Separate from `forward_preamble()`
+    /// so that the single-use rule can be tested without a live `req`. A failed
+    /// `forward_preamble()` still consumes the claim: it may have written part of the preamble.
     fn claim_preamble(&mut self) -> io::Result<()> {
         if std::mem::replace(&mut self.preamble_sent, true) {
             return Err(io::Error::other("forward_preamble() already called"));

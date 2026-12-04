@@ -44,6 +44,8 @@ The pipe also ends, with `RxTimeout`, when no byte moved in either direction for
 as an `Error`, when a read or a write fails (a write to the origin also fails when it makes
 no progress for `pipe_timeout`). With neither a `pipe_timeout` nor a deadline,
 a side that never closes keeps the pipe, and its worker thread, forever, as in core.
+The deadline has a limit: with `pipe_timeout=0`, a thread blocked in a write to a peer that
+stopped reading is only stopped by the deadline once that write returns.
 
 ```vcl
 // Place import statement at the top of your VCL file

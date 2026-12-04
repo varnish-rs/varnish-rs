@@ -52,6 +52,8 @@ struct Pipe {
 /// as an `Error`, when a read or a write fails (a write to the origin also fails when it makes
 /// no progress for `pipe_timeout`). With neither a `pipe_timeout` nor a deadline,
 /// a side that never closes keeps the pipe, and its worker thread, forever, as in core.
+/// The deadline has a limit: with `pipe_timeout=0`, a thread blocked in a write to a peer that
+/// stopped reading is only stopped by the deadline once that write returns.
 #[varnish::vmod(docs = "README.md")]
 mod pipe_backend {
     use varnish::ffi::VCL_BACKEND;
