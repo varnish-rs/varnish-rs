@@ -24,12 +24,13 @@ logexpect l1 -v v1 -g request {
     expect * *  ReqURL      "^/preamble$"
     expect * =  Timestamp   "^Pipe:"
     expect * =  Timestamp   "^PipeSess:"
-    # 55 bytes of request headers, no bereq sent, 5 bytes in, 55 bytes out
-    expect * =  PipeAcct    "^55 0 5 55$"
+    # 56 bytes of request headers (the Host value is two characters so that
+    # the request and the echoed body differ in size: a req/out swap shows), no bereq sent, 5 bytes in, 55 bytes out
+    expect * =  PipeAcct    "^56 0 5 55$"
 } -start
 
 client c1 {
-    send "POST /preamble HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello"
+    send "POST /preamble HTTP/1.1\r\nHost: xx\r\nContent-Length: 5\r\n\r\nhello"
     rxresp
     expect resp.status == 200
     expect resp.body == "hello"

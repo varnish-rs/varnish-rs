@@ -383,10 +383,13 @@ impl PipeBackend {
                     // Don't outlive the test if nobody releases us: the vmod
                     // gets unloaded at some point.
                     let (go, cond) = &ASYNC_PIPE_GO;
-                    let (go, _) = cond
-                        .wait_timeout_while(go.lock().unwrap(), Duration::from_secs(10), |go| !*go)
+                    let (mut go, _) = cond
+                        .wait_timeout_while(go.lock().unwrap(), Duration::from_secs(5), |go| !*go)
                         .unwrap();
                     if *go {
+                        // single-use: a second /async must wait for its own release
+                        *go = false;
+                        drop(go);
                         let _ = owned.write_all(&response(b"async"));
                     }
                 });

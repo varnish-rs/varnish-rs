@@ -1,18 +1,23 @@
 varnishtest "pipe() is refused on TLS client sessions"
 
+feature cmd "openssl version"
+
 # PipeRequest::client() is the raw client socket, which carries ciphertext on
 # a TLS session: the pipe must be refused before PipeBackend::pipe() gets to
 # write plaintext into it, and accounted like a refusal (ReqAcct, no PipeAcct).
-# example.com.pem is a self-signed test certificate.
+# The self-signed test certificate is generated below.
 
 shell {
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=example.com" \
+        -keyout ${tmpdir}/key.pem -out ${tmpdir}/cert.pem 2>/dev/null
+    cat ${tmpdir}/key.pem ${tmpdir}/cert.pem > ${tmpdir}/example.com.pem
     cat >${tmpdir}/tls.cfg <<EOF
 frontend = {
     host = "${localhost}"
     port = "0"
     name = "tls0"
 }
-pem-file = "${testdir}/example.com.pem"
+pem-file = "${tmpdir}/example.com.pem"
 EOF
 }
 

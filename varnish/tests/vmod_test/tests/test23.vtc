@@ -6,11 +6,12 @@ varnishtest "PipeStream limits: bytes Varnish already read, and the pipe_timeout
 # forward_preamble() (see test24), which /echo doesn't use. PipeBackend,
 # waiting for them on the stream, is then cut short by the SO_RCVTIMEO that
 # wrap_pipe set on the socket from pipe_timeout: the read fails instead of
-# blocking forever, and pipe() reports an error.
+# blocking forever, and pipe() reports an error. timeout_idle is raised to 60s
+# (default 5s) so that only pipe_timeout can cut the read short.
 
 server s1 {} -start
 
-varnish v1 -arg "-p pipe_timeout=1" -vcl+backend {
+varnish v1 -arg "-p pipe_timeout=1 -p timeout_idle=60" -vcl+backend {
     import rustest from "${vmod}";
 
     sub vcl_init {
