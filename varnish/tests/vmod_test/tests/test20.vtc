@@ -4,11 +4,13 @@ varnishtest "pipe to a backend relying on the default VclBackend::pipe()"
 # StreamClose::TxError, dropping the stream it was handed. Varnish owns the fd
 # and closes it once pipe() returns: the Rust layer must not close it as well,
 # or the second close() fails with EBADF and trips an assert in the child.
+#
+# Two clients: the second request checks that the child survived the first.
 
-server s1 {} -start
-
-varnish v1 -vcl+backend {
+varnish v1 -vcl {
     import rustest from "${vmod}";
+
+    backend default none;
 
     sub vcl_init {
         new nopipe = rustest.new_no_pipe_backend();
@@ -21,7 +23,8 @@ varnish v1 -vcl+backend {
 } -start
 
 logexpect l1 -v v1 -g raw {
-    expect * * Error "Backend does not support pipe"
+    # any tag: core logs this as VCL_Error, the default pipe() as Error
+    expect * * * "Backend does not support pipe"
 } -start
 
 client c1 {

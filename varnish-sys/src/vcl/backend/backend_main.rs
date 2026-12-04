@@ -2,9 +2,9 @@
 use std::ffi::c_uint;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::marker::PhantomData;
-use std::mem::{size_of, ManuallyDrop};
+use std::mem::size_of;
 use std::net::{SocketAddr, TcpStream};
-use std::os::unix::io::FromRawFd;
+use std::os::fd::BorrowedFd;
 use std::ptr;
 use std::ptr::{null, null_mut};
 use std::time::SystemTime;
@@ -166,9 +166,15 @@ pub trait VclBackend<T: VclResponse> {
     }
 
     /// If your backend is used inside `vcl_pipe`, this method is in charge of sending the request
-    /// headers that Varnish already read, and then the body. The second argument, a `TcpStream`, is
-    /// a duplicate of the client connection that Varnish was using (made with `dup(2)`), so
-    /// dropping it is harmless: Varnish closes its own descriptor when `pipe()` returns.
+    /// headers that Varnish already read, and then the body. The second argument, a `TcpStream`, is a
+    /// duplicate of the client connection that Varnish was using (a second descriptor for the
+    /// same socket), so dropping it is harmless: Varnish closes its own descriptor when `pipe()`
+    /// returns. Only `close` is decoupled: `shutdown()` and socket options still apply to the
+    /// connection Varnish holds.
+    ///
+    /// Don't keep the stream past the return of `pipe()` (in a thread, or stored somewhere)
+    /// unless you mean to: as long as the duplicate is open the client connection is too, so
+    /// the client sees no FIN, while Varnish already accounted the session as closed.
     ///
     /// Once done, you should return a `StreamClose` describing how/why the transaction ended.
     fn pipe(&self, ctx: &mut Ctx, _tcp_stream: TcpStream) -> StreamClose {
@@ -752,10 +758,10 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     let sp = req.validated_session();
     let fd = sp.fd;
     assert!(fd > 0, "piping on a closed session");
-    // Varnish owns the fd and closes it in SES_Close(), so never let this one drop
-    let session_stream = ManuallyDrop::new(TcpStream::from_raw_fd(fd));
-    let tcp_stream = match session_stream.try_clone() {
-        Ok(stream) => stream,
+    // Varnish owns the fd and closes it in SES_Close(): only borrow it, and hand a duplicate
+    // to the backend
+    let tcp_stream = match BorrowedFd::borrow_raw(fd).try_clone_to_owned() {
+        Ok(owned) => TcpStream::from(owned),
         Err(e) => {
             ctx.log(
                 LogTag::Error,

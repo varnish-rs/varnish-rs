@@ -5,10 +5,10 @@ varnishtest "VclBackend::pipe() can answer on the client stream and drop it"
 # Rust layer must not close it as well, or the second close() fails with EBADF
 # and trips an assert in the child.
 
-server s1 {} -start
-
-varnish v1 -vcl+backend {
+varnish v1 -vcl {
     import rustest from "${vmod}";
+
+    backend default none;
 
     sub vcl_init {
         new piper = rustest.new_pipe_backend();
