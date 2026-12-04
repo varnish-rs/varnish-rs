@@ -423,6 +423,12 @@ impl<'a> PipeRequest<'a> {
     /// Only effective before the pipe started: the request is then accounted as if never piped
     /// (`ReqAcct` instead of `PipeAcct`), like with a director that can't pipe. After the pipe
     /// started, it is logged and otherwise ignored.
+    ///
+    /// The refusal is authoritative: if the pipe was refused before starting, the transaction
+    /// ends with [`StreamClose::TxError`] whatever `pipe()` returns. Returning `TxError` without
+    /// calling this means "tried and failed" instead: the pipe is accounted with [`PipeAcct`],
+    /// like core does when it fails to connect to its backend.
+    #[must_use = "return it from pipe()"]
     pub fn refuse(&mut self) -> StreamClose {
         self.refused = true;
         StreamClose::TxError
@@ -436,9 +442,9 @@ impl<'a> PipeRequest<'a> {
         load_time(&self.acct.t_first).map(to_system_time)
     }
 
-    /// Logs what core's own backends log at the end of a pipe: the `Pipe` and `PipeSess` timestamps and
-    /// `PipeAcct`. Returns whether the request was piped, `false` if it was refused before
-    /// starting.
+    /// Logs what core's own backends log at the end of a pipe: the `Pipe` and `PipeSess`
+    /// timestamps and `PipeAcct`. Returns whether the request was piped, `false` if it was
+    /// refused before starting.
     ///
     /// SAFETY: must only be called once, from `wrap_pipe`, after `pipe()` returned.
     pub(super) unsafe fn finish(&self, req_hdrbytes: u64) -> bool {

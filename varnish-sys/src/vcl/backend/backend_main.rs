@@ -193,7 +193,10 @@ pub trait VclBackend<T: VclResponse> {
     ///
     /// `ctx` logs to the client request's transaction. Only use it from the calling thread.
     ///
-    /// The default implementation refuses the pipe ([`PipeRequest::refuse`]).
+    /// The default implementation refuses the pipe ([`PipeRequest::refuse`]). A refusal made
+    /// before the pipe started wins over the returned value: the transaction ends with
+    /// [`StreamClose::TxError`] whatever `pipe()` returns. Returning `TxError` without refusing
+    /// means "tried and failed", accounted with `PipeAcct` like core's connection failure.
     ///
     /// Never called for TLS client sessions (`-A`): [`PipeRequest::client`] is the raw socket,
     /// whose bytes are encrypted. Such pipes are refused, logging
@@ -811,8 +814,13 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     }
     let backend: &S = get_backend(validate_director(be));
     let sc = backend.pipe(&mut ctx, &mut preq);
-    preq.finish(req_hdrbytes);
-    sc_to_ptr(sc)
+    // SAFETY: called once, after `pipe()` returned.
+    if unsafe { preq.finish(req_hdrbytes) } {
+        sc_to_ptr(sc)
+    } else {
+        // refused before starting: authoritative, whatever pipe() returned
+        sc_to_ptr(StreamClose::TxError)
+    }
 }
 
 // CStr is tied to the lifetime of bep, but we only use it for error messages

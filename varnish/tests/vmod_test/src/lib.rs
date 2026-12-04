@@ -336,6 +336,8 @@ struct PipeTest {
 /// - `/async`: return right away, and answer from another thread, on a
 ///   duplicate of the connection, once `rustest.release_async_pipe()` is
 ///   called
+/// - `/refuse-ignored`: call `PipeRequest::refuse()` and ignore its result, returning `TxPipe`
+///   anyway, which the framework must override with `TxError`
 /// - anything else: answer with the URL as the body
 ///
 /// What goes through `pipe()` is counted in the `PipeAcct`.
@@ -388,6 +390,10 @@ impl PipeBackend {
                         let _ = owned.write_all(&response(b"async"));
                     }
                 });
+                Ok(())
+            }
+            "/refuse-ignored" => {
+                let _ = req.refuse();
                 Ok(())
             }
             _ => respond(req, url.as_bytes()),
