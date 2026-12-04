@@ -38,19 +38,21 @@ struct Pipe {
 /// ```
 ///
 /// What `pipe()` does:
-/// 1. connect to the origin, waiting at most 3.5s (`connect_timeout`'s default). On failure,
-///    log an `Error` and end with `TxError`, accounted with `PipeAcct` as for core's backends
-///    (tried and failed, not refused),
+/// 1. connect to the origin, waiting at most 3.5s per resolved address (`connect_timeout`'s
+///    default). On failure, log an `Error` and end with `TxError`, accounted with `PipeAcct` as
+///    for core's backends (tried and failed, not refused),
 /// 2. send it `bereq`'s request line and headers (core forces `Connection: close` on them),
 /// 3. send it what Varnish already read from the client (`PipeRequest::forward_preamble()`),
 /// 4. copy bytes both ways, one thread per direction (the worker thread does one), until both
 ///    sides closed. When one side closes, the other one gets an EOF (half-close) and may keep
-///    talking. That ends with `TxPipe`.
+///    talking. A connection reset or a broken pipe, on a read or a write, ends that direction
+///    the same way, as core does: a client dropping a WebSocket is not an error. That ends
+///    with `TxPipe`.
 ///
 /// The pipe also ends, with `RxTimeout`, when no byte moved in either direction for
 /// `pipe_timeout`, or at `pipe_task_deadline`/`bereq.task_deadline`, and with `TxError`, logged
-/// as an `Error`, when a read or a write fails (a write to the origin also fails when it makes
-/// no progress for `pipe_timeout`). With neither a `pipe_timeout` nor a deadline,
+/// as an `Error`, when a read or a write fails otherwise (a write to the origin also fails when
+/// it makes no progress for `pipe_timeout`). With neither a `pipe_timeout` nor a deadline,
 /// a side that never closes keeps the pipe, and its worker thread, forever, as in core.
 /// The deadline has a limit: with `pipe_timeout=0`, a thread blocked in a write to a peer that
 /// stopped reading is only stopped by the deadline once that write returns.
@@ -102,7 +104,8 @@ fn resolve(addr: &str) -> io::Result<Vec<SocketAddr>> {
     Ok(addrs)
 }
 
-/// The default of Varnish's `connect_timeout` parameter, which VMODs can't read.
+/// The default of Varnish's `connect_timeout` parameter, which the safe API doesn't expose, so
+/// a fixed value is used.
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(3500);
 
 struct PipeOrigin {
@@ -343,7 +346,7 @@ struct Direction<'a> {
 
 impl Direction<'_> {
     /// Copies from `src` to `dst`, with `write`, which counts the bytes. Returns when `src`
-    /// closes (after passing the EOF on), or when the pipe ends.
+    /// closes or a peer goes away (after passing the EOF on), or when the pipe ends.
     fn run(&self, write: impl Fn(&[u8]) -> io::Result<()>) {
         // On the heap: the calling worker thread has a small stack.
         let mut buf = vec![0; 64 * 1024];
@@ -352,13 +355,12 @@ impl Direction<'_> {
         }
         loop {
             match self.src.recv(&mut buf) {
-                Ok(0) => {
-                    // Half-close: the other direction may go on.
-                    let _ = self.dst.shutdown(Shutdown::Write);
-                    return;
-                }
+                Ok(0) => return self.half_close(),
                 Ok(n) => {
                     if let Err(e) = write(&buf[..n]) {
+                        if peer_gone(&e) {
+                            return self.half_close();
+                        }
                         return self.fail("write", &e);
                     }
                     // Only a deadline can expire while bytes move: shorten the read timeout
@@ -375,9 +377,15 @@ impl Direction<'_> {
                         return self.end(stop);
                     }
                 }
+                Err(e) if peer_gone(&e) => return self.half_close(),
                 Err(e) => return self.fail("read", &e),
             }
         }
+    }
+
+    /// Ends this direction only: pass the EOF on, the other direction may go on.
+    fn half_close(&self) {
+        let _ = self.dst.shutdown(Shutdown::Write);
     }
 
     /// Sets the read timeout for the next read, unless the pipe must end now.
@@ -405,6 +413,16 @@ impl Direction<'_> {
     }
 }
 
+/// A peer went away: like an EOF, that only ends one direction, as in core's `V1P_Process()`,
+/// where a failing read or write ends its direction and the pipe still ends with `TxPipe`.
+/// Anything else is an error.
+fn peer_gone(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe
+    )
+}
+
 /// A read timeout (`SO_RCVTIMEO`) expired: `EAGAIN`, which `std` reports as `WouldBlock`.
 fn timed_out(e: &io::Error) -> bool {
     matches!(
@@ -415,9 +433,10 @@ fn timed_out(e: &io::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::io;
     use std::time::{Duration, SystemTime};
 
-    use super::{recv_timeout, resolve, Clock, Expired};
+    use super::{peer_gone, recv_timeout, resolve, timed_out, Clock, Expired};
 
     const S: Duration = Duration::from_secs(1);
 
@@ -469,6 +488,19 @@ mod tests {
         assert_eq!(c.next_wait(start + 1000 * S, None), Err(Expired::Deadline));
         assert_eq!(recv_timeout(Duration::ZERO), None);
         assert_eq!(recv_timeout(S), Some(S));
+    }
+
+    #[test]
+    fn a_peer_going_away_is_not_an_error() {
+        use io::ErrorKind::*;
+        for kind in [ConnectionReset, BrokenPipe] {
+            let e = io::Error::from(kind);
+            assert!(peer_gone(&e), "{kind:?}");
+            assert!(!timed_out(&e), "{kind:?}");
+        }
+        for kind in [ConnectionAborted, TimedOut, WouldBlock, Other] {
+            assert!(!peer_gone(&io::Error::from(kind)), "{kind:?}");
+        }
     }
 
     #[test]

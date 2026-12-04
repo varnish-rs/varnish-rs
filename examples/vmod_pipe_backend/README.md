@@ -30,19 +30,21 @@ return (pipe);
 ```
 
 What `pipe()` does:
-1. connect to the origin, waiting at most 3.5s (`connect_timeout`'s default). On failure,
-log an `Error` and end with `TxError`, accounted with `PipeAcct` as for core's backends
-(tried and failed, not refused),
+1. connect to the origin, waiting at most 3.5s per resolved address (`connect_timeout`'s
+default). On failure, log an `Error` and end with `TxError`, accounted with `PipeAcct` as
+for core's backends (tried and failed, not refused),
 2. send it `bereq`'s request line and headers (core forces `Connection: close` on them),
 3. send it what Varnish already read from the client (`PipeRequest::forward_preamble()`),
 4. copy bytes both ways, one thread per direction (the worker thread does one), until both
 sides closed. When one side closes, the other one gets an EOF (half-close) and may keep
-talking. That ends with `TxPipe`.
+talking. A connection reset or a broken pipe, on a read or a write, ends that direction
+the same way, as core does: a client dropping a WebSocket is not an error. That ends
+with `TxPipe`.
 
 The pipe also ends, with `RxTimeout`, when no byte moved in either direction for
 `pipe_timeout`, or at `pipe_task_deadline`/`bereq.task_deadline`, and with `TxError`, logged
-as an `Error`, when a read or a write fails (a write to the origin also fails when it makes
-no progress for `pipe_timeout`). With neither a `pipe_timeout` nor a deadline,
+as an `Error`, when a read or a write fails otherwise (a write to the origin also fails when
+it makes no progress for `pipe_timeout`). With neither a `pipe_timeout` nor a deadline,
 a side that never closes keeps the pipe, and its worker thread, forever, as in core.
 The deadline has a limit: with `pipe_timeout=0`, a thread blocked in a write to a peer that
 stopped reading is only stopped by the deadline once that write returns.
