@@ -180,6 +180,9 @@ pub trait VclBackend<T: VclResponse> {
     /// Once done, return a [`StreamClose`] describing how/why the transaction ended, usually
     /// [`StreamClose::TxPipe`].
     ///
+    /// [vmod_pipe_backend](https://github.com/varnish-rs/varnish-rs/tree/main/examples/vmod_pipe_backend)
+    /// is a complete implementation, threads, half-close and timeouts included.
+    ///
     /// The client connection is only borrowed: Varnish still owns the underlying file descriptor,
     /// and closes it and ends the session as soon as this method returns, so only return once the
     /// exchange is over. If the connection must be owned, to hand it to an async runtime for
