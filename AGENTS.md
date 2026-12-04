@@ -16,7 +16,7 @@ Dependency direction: `varnish-sys` ← `varnish-macros` ← `varnish` ← examp
 
 ## Version matrix
 
-`varnish-rs` 0.7+ supports libvarnish 8.0 and 9.0 (+ trunk in CI). Older ranges: see README.md table. `varnish-sys/build.rs` detects installed version via pkg-config, emits `cfg(varnishsys_*)` flags — code gates version-specific fields/fns behind these, never behind crate version.
+Which libvarnish versions each `varnish-rs` release supports: see the table in [README.md](README.md#requirements) — the only place this is maintained, do not restate versions here. Versions built and tested: `supported_varnish_vers` in `justfile` (CI matrix in `.github/workflows/ci.yml` mirrors it, + trunk). `varnish-sys/build.rs` detects installed version via pkg-config, emits `cfg(varnishsys_*)` flags — code gates version-specific fields/fns behind these, never behind crate version.
 
 ## Build / test
 
