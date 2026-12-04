@@ -327,12 +327,11 @@ impl VclBackend<()> for PipeBackend {
     }
 
     fn pipe(&self, ctx: &mut Ctx, mut stream: TcpStream) -> StreamClose {
-        let url = ctx
-            .http_bereq
-            .as_ref()
-            .and_then(HttpHeaders::url)
-            .map(|u| String::from_utf8_lossy(u.as_ref()).into_owned())
-            .unwrap_or_default();
+        let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
+        let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
+            ctx.log(LogTag::Error, "pipe failed: no bereq URL");
+            return StreamClose::TxError;
+        };
         let res = write!(
             stream,
             "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n{url}",
