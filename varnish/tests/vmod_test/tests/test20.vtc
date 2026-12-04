@@ -6,6 +6,8 @@ varnishtest "pipe to a backend relying on the default VclBackend::pipe()"
 # Varnish, which closes it once pipe() returns: the Rust layer must not close
 # it as well, or the second close() fails with EBADF and trips an assert in
 # the child.
+#
+# Two clients: the second request checks that the child survived the first.
 
 varnish v1 -vcl {
     import rustest from "${vmod}";

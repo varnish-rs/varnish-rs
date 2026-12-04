@@ -205,9 +205,10 @@ pub trait VclBackend<T: VclResponse> {
     ///
     /// Never called for TLS client sessions (`-A`): [`PipeRequest::client`] is the raw socket,
     /// whose bytes are encrypted. Such pipes are refused, logging
-    /// `Backend does not support pipe: TLS session`.
+    /// `Backend does not support pipe: TLS session` as `VCL_Error`.
     fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> StreamClose {
-        ctx.log(LogTag::Error, "Backend does not support pipe");
+        // same tag as VDI_Http1Pipe() for a director without http1pipe
+        ctx.log(LogTag::VclError, "Backend does not support pipe");
         req.refuse()
     }
 
@@ -791,7 +792,10 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     // TLS layer (`htc->oper`), which the raw socket would bypass. Refuse like a director
     // without pipe support (`ReqAcct`, no `PipeAcct`).
     if is_tls {
-        ctx.log(LogTag::Error, "Backend does not support pipe: TLS session");
+        ctx.log(
+            LogTag::VclError,
+            "Backend does not support pipe: TLS session",
+        );
         return sc_to_ptr(StreamClose::TxError);
     }
     // A closed session has a negative fd, and Varnish never uses fd 0 for one: SES_Close()
