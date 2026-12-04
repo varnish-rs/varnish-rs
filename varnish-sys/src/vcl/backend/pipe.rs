@@ -119,18 +119,17 @@ fn to_system_time(secs: f64) -> SystemTime {
 
 /// The client connection of a `vcl_pipe` transaction, from [`PipeRequest::client`]
 ///
-/// It implements [`Read`] and [`Write`], and nothing else: the connection can be TCP or a Unix
-/// domain socket, depending on the listener the client came through. It adds a few socket
-/// helpers ([`shutdown`](Self::shutdown), timeouts, [`set_nonblocking`](Self::set_nonblocking)),
-/// and [`AsFd`] reaches the descriptor for anything more specific.
+/// Like for `&TcpStream`, [`Read`] and [`Write`] are implemented for `&PipeStream`, so
+/// `req.client().write_all(...)` works, and threads can share it, one reading and one writing.
+/// It doesn't claim to be TCP: the connection can be TCP or a Unix domain socket, depending on
+/// the listener the client came through. It adds a few socket helpers
+/// ([`shutdown`](Self::shutdown), timeouts, [`set_nonblocking`](Self::set_nonblocking)), and
+/// [`AsFd`] reaches the descriptor for anything more specific.
 ///
 /// Varnish owns the descriptor and closes it once `pipe()` returns, so a `PipeStream` never
 /// closes it. A backend only ever sees it behind a shared reference and has no way to build
 /// one, so it can't keep it or swap it for a stream that would close the descriptor. Shutting
 /// it down or changing its timeouts is fine.
-///
-/// Like for `TcpStream`, [`Read`] and [`Write`] are also implemented for `&PipeStream`, so
-/// `req.client().write_all(...)` works, and threads can share it, one reading and one writing.
 ///
 /// # Limits
 ///
@@ -340,6 +339,7 @@ impl<'a> PipeRequest<'a> {
     /// Returns them once, like core: later calls return `None`. Count them with
     /// [`PipeAcct::add_in`] once forwarded (or use [`forward_preamble`](Self::forward_preamble),
     /// which does both).
+    #[must_use = "these bytes are handed out once: dropping them loses client data"]
     pub fn take_pipelined(&mut self) -> Option<&'a [u8]> {
         self.acct.mark_first(now());
         // SAFETY: `req` is valid for `'a` (see `new`), and so is its `htc` while a client request
@@ -372,8 +372,7 @@ impl<'a> PipeRequest<'a> {
     ///
     /// Call it once, right after sending the request headers: any later call, after success or
     /// failure, returns an error without writing anything. An error is fatal for the pipe, as in
-    /// core. The bytes written before it are still counted, as core does for the request body
-    /// (core does not count a partial write of the pipelined bytes, it treats it as fatal).
+    /// core. The bytes written before it are still counted, as core does for the request body.
     pub fn forward_preamble<W: Write>(&mut self, origin: &mut W) -> io::Result<()> {
         self.claim_preamble()?;
         self.acct.mark_first(now());
@@ -466,25 +465,24 @@ impl<'a> PipeRequest<'a> {
     /// SAFETY: must only be called once, from `wrap_pipe`, after `pipe()` returned.
     pub(super) unsafe fn finish(&self, req_hdrbytes: u64) -> bool {
         let req = self.req;
-        let started = load_time(&self.acct.t_first);
-        if let Some(t) = started {
-            ts_req(req, c"Pipe", t);
-        }
-        if started.is_none() {
-            if self.refused {
+        match (load_time(&self.acct.t_first), self.refused) {
+            (None, true) => {
                 // Like a director without `.http1pipe`: the request was never piped.
                 (*req).acct.req_hdrbytes += req_hdrbytes;
                 return false;
             }
-        } else {
-            if self.refused {
-                ffi::VSLbt(
-                    (*req).vsl.as_mut_ptr(),
-                    ffi::VslTag::Error,
-                    ffi::txt::from_str("pipe: refuse() after the pipe started, ignored"),
-                );
+            (None, false) => {}
+            (Some(t), refused) => {
+                ts_req(req, c"Pipe", t);
+                if refused {
+                    ffi::VSLbt(
+                        (*req).vsl.as_mut_ptr(),
+                        ffi::VslTag::Error,
+                        ffi::txt::from_str("pipe: refuse() after the pipe started, ignored"),
+                    );
+                }
+                ts_req(req, c"PipeSess", now());
             }
-            ts_req(req, c"PipeSess", now());
         }
         // Like core's backends: the request header bytes go to `PipeAcct`, so core must not log
         // `ReqAcct` as well.

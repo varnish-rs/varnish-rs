@@ -338,6 +338,8 @@ struct PipeTest {
 ///   called
 /// - `/refuse-ignored`: call `PipeRequest::refuse()` and ignore its result, returning `TxPipe`
 ///   anyway, which the framework must override with `TxError`
+/// - `/refuse-late`: send a response, which starts the pipe, then call
+///   `PipeRequest::refuse()`, too late: the framework logs it and ignores it
 /// - anything else: answer with the URL as the body
 ///
 /// What goes through `pipe()` is counted in the `PipeAcct`.
@@ -396,6 +398,11 @@ impl PipeBackend {
                 Ok(())
             }
             "/refuse-ignored" => {
+                let _ = req.refuse();
+                Ok(())
+            }
+            "/refuse-late" => {
+                respond(req, b"late")?;
                 let _ = req.refuse();
                 Ok(())
             }

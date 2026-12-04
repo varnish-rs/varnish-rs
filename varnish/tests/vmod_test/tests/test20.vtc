@@ -1,9 +1,11 @@
 varnishtest "pipe to a backend relying on the default VclBackend::pipe()"
 
-# The default pipe() implementation doesn't support piping and returns
-# StreamClose::TxError. The client fd it's handed is owned by Varnish, which
-# closes it once pipe() returns: the Rust layer must not close it as well, or
-# the second close() fails with EBADF and trips an assert in the child.
+# The default pipe() implementation gets a PipeRequest, logs that the backend
+# doesn't support pipe and calls refuse(), so the transaction ends with
+# StreamClose::TxError. The client fd behind the PipeRequest stays owned by
+# Varnish, which closes it once pipe() returns: the Rust layer must not close
+# it as well, or the second close() fails with EBADF and trips an assert in
+# the child.
 
 varnish v1 -vcl {
     import rustest from "${vmod}";

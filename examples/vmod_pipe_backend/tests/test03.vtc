@@ -2,10 +2,9 @@ varnishtest "pipe_backend: a pipe is idle only if both directions are"
 
 # pipe_timeout is 1s. The origin sends 8 chunks 0.3s apart, 2.1s between the
 # first and the last, while the client sends nothing after its request: reads
-# from the client time out
-# every second, but the pipe isn't idle, so it must survive. Then both sides go
-# silent: pipe() must close both connections about 1s later, the client giving
-# up after 4s.
+# from the client time out every second, but the pipe isn't idle, so it must
+# survive. Then both sides go silent: pipe() must close both connections about
+# 1s later, the client giving up after 4s.
 
 server s1 {
     rxreq

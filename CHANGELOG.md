@@ -22,9 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Stop closing the client fd when `VclBackend::pipe()` returns. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - Accept a VCL probe with neither `.url` nor `.request` as a `Probe` argument, treating it as a `GET /` like Varnish does, instead of panicking
 - Keep `Probe::threshold` when converting a `Probe` to a `VCL_PROBE`; it was dropped, so Varnish fell back to its default of 3
-- Stop closing the client fd when `VclBackend::pipe()` returns. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 
 ## [0.8.0](https://github.com/gquintard/varnish-rs-fork/compare/varnish-sys-v0.7.2...varnish-sys-v0.8.0) - 2026-09-21
 

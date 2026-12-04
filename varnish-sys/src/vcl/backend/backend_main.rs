@@ -171,8 +171,10 @@ pub trait VclBackend<T: VclResponse> {
     ///    them with [`PipeAcct::add_bereq_hdrbytes`](crate::vcl::PipeAcct::add_bereq_hdrbytes),
     /// 2. send it what Varnish already consumed from the client, with
     ///    [`PipeRequest::forward_preamble`],
-    /// 3. copy bytes both ways between [`PipeRequest::client`] and the backend until either side
-    ///    closes, counting them with [`PipeAcct::add_in`](crate::vcl::PipeAcct::add_in)/[`PipeAcct::add_out`](crate::vcl::PipeAcct::add_out)
+    /// 3. copy bytes both ways between [`PipeRequest::client`] and the backend until both sides
+    ///    are done: when one side reaches EOF, shut down the other side's write half
+    ///    ([`PipeStream::shutdown(Shutdown::Write)`](crate::vcl::PipeStream::shutdown)) and keep
+    ///    copying the other way. Count the bytes with [`PipeAcct::add_in`](crate::vcl::PipeAcct::add_in)/[`PipeAcct::add_out`](crate::vcl::PipeAcct::add_out)
     ///    (or writing them with [`PipeAcct::write_in`](crate::vcl::PipeAcct::write_in)/[`PipeAcct::write_out`](crate::vcl::PipeAcct::write_out),
     ///    which also count what a failed write sent). Core's own backends also stop after
     ///    [`PipeRequest::pipe_timeout`] without traffic, and at [`PipeRequest::deadline`].

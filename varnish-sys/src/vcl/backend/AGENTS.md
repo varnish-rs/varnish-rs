@@ -9,7 +9,7 @@ Lets a VMOD implement a custom Varnish backend (director) in Rust — health-che
 - `backend_main.rs` (biggest file in crate) — `Backend<S,T>`, `VclBackend`/`VclResponse` traits (what a VMOD implements), `NativeBackendBuilder`, `StreamClose`, `sc_to_ptr` (`pub(crate)` — also called from `../ctx.rs`). Has unit tests.
 - `backend_ref.rs` — backend reference/handle glue.
 - `director.rs` — VMOD director glue (routing requests to a backend impl).
-- `pipe.rs` — what `VclBackend::pipe` gets for `vcl_pipe`: `PipeRequest`, `PipeStream` (borrowed client connection, never closes the fd), `PipeAcct`; also the `PipeAcct`/timestamp logging `wrap_pipe` does once `pipe()` returns. Edge cases tested by the `PipeTest` backend in `varnish/tests/vmod_test` (`test19`-`test26`); `examples/vmod_pipe_backend` is the real pipe (origin connection, two-way copy, half-close, idle/deadline).
+- `pipe.rs` — what `VclBackend::pipe` gets for `vcl_pipe`: `PipeRequest`, `PipeStream` (borrowed client connection, never closes the fd), `PipeAcct`; also the `PipeAcct`/timestamp logging `wrap_pipe` does once `pipe()` returns. Edge cases tested by the `PipeTest` backend in `varnish/tests/vmod_test` (`test19`-`test28`); `examples/vmod_pipe_backend` is the real pipe (origin connection, two-way copy, half-close, idle/deadline).
 
 Reading `bereq`'s body from `VclBackend::get_response`: `Ctx::req_body`/`req_body_state` in [`../ctx.rs`](../AGENTS.md), not here. Despite living next to backend-only code, these also work from client context (`vcl_recv` and later, before `bo` exists) — see the read-once-if-uncached tradeoff documented on `Ctx::req_body`.
 
