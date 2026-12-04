@@ -109,3 +109,20 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 ### Function `STRING rustest.local_socket()`
 
 ### Function `STRING rustest.local_endpoint()`
+
+## Object `PipeTest`
+
+A backend whose `pipe()` answers on the client connection itself, to
+test how the framework hands the client stream to `VclBackend::pipe()`
+
+### Constructor `rustest.new_pipe_backend()`
+
+### Method `BACKEND <object>.backend()`
+
+## Object `NoPipeTest`
+
+A backend that doesn't implement `pipe()`, to test the default one
+
+### Constructor `rustest.new_no_pipe_backend()`
+
+### Method `BACKEND <object>.backend()`

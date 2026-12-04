@@ -1,0 +1,33 @@
+varnishtest "VclBackend::pipe() can answer on the client stream and drop it"
+
+# PipeBackend::pipe() writes a response straight to the client connection,
+# then drops its stream. Varnish owns the fd and closes it afterwards: the
+# Rust layer must not close it as well, or the second close() fails with EBADF
+# and trips an assert in the child.
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new piper = rustest.new_pipe_backend();
+    }
+
+    sub vcl_recv {
+        set req.backend_hint = piper.backend();
+        return (pipe);
+    }
+} -start
+
+client c1 {
+    txreq -url "/pipe"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.x-piped == "1"
+    expect resp.body == "/pipe"
+    expect_close
+} -run
+
+varnish v1 -expect MGT.child_panic == 0
+varnish v1 -expect MAIN.sc_tx_pipe == 1

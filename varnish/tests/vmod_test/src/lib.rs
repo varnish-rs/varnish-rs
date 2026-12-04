@@ -1,8 +1,13 @@
 #![expect(clippy::unnecessary_wraps)]
 
 use std::ffi::CStr;
+use std::io::Write;
+use std::net::TcpStream;
 
-use varnish::vcl::{Ctx, FetchProcCtx, FetchProcessor, InitResult, PullResult};
+use varnish::vcl::{
+    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PullResult,
+    StreamClose, VclBackend, VclResult,
+};
 use varnish::vmod;
 
 varnish::run_vtc_tests!("tests/*.vtc");
@@ -15,10 +20,40 @@ mod rustest {
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
     use std::time::Duration;
 
-    use varnish::ffi::{VCL_BLOB, VCL_STRING};
-    use varnish::vcl::{CowProbe, Ctx, Event, FetchFilters, Probe, Request, VclError, Workspace};
+    use varnish::ffi::{VCL_BACKEND, VCL_BLOB, VCL_STRING};
+    use varnish::vcl::{
+        Backend, CowProbe, Ctx, Event, FetchFilters, Probe, Request, VclError, Workspace,
+    };
 
-    use super::VFPTest;
+    use super::{NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest};
+
+    /// A backend whose `pipe()` answers on the client connection itself, to
+    /// test how the framework hands the client stream to `VclBackend::pipe()`
+    impl PipeTest {
+        pub fn new_pipe_backend(ctx: &mut Ctx, #[vcl_name] name: &str) -> Result<Self, VclError> {
+            let backend = Backend::new(ctx, "pipe_test", name, PipeBackend, false)?;
+            Ok(PipeTest { backend })
+        }
+
+        pub unsafe fn backend(&self) -> VCL_BACKEND {
+            self.backend.as_ref().vcl_ptr()
+        }
+    }
+
+    /// A backend that doesn't implement `pipe()`, to test the default one
+    impl NoPipeTest {
+        pub fn new_no_pipe_backend(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+        ) -> Result<Self, VclError> {
+            let backend = Backend::new(ctx, "no_pipe_test", name, NoPipeBackend, false)?;
+            Ok(NoPipeTest { backend })
+        }
+
+        pub unsafe fn backend(&self) -> VCL_BACKEND {
+            self.backend.as_ref().vcl_ptr()
+        }
+    }
 
     pub fn set_hdr(ctx: &mut Ctx, name: &str, value: &str) -> Result<(), VclError> {
         if let Some(ref mut req) = ctx.http_req {
@@ -273,5 +308,55 @@ impl FetchProcessor for VFPTest {
 
     fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
         PullResult::Err
+    }
+}
+
+struct PipeTest {
+    backend: Backend<PipeBackend, ()>,
+}
+
+/// Not a real pipe: there's no backend to relay to. `pipe()` answers the
+/// client itself with bereq's URL as the body, then drops the stream it was
+/// handed. Varnish owns the fd and closes it once `pipe()` returns, so that
+/// drop must not close it too.
+struct PipeBackend;
+
+impl VclBackend<()> for PipeBackend {
+    fn get_response(&self, _: &mut Ctx) -> VclResult<Option<()>> {
+        Ok(None)
+    }
+
+    fn pipe(&self, ctx: &mut Ctx, mut stream: TcpStream) -> StreamClose {
+        let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
+        let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
+            ctx.log(LogTag::Error, "pipe failed: no bereq URL");
+            return StreamClose::TxError;
+        };
+        let res = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n{url}",
+            url.len()
+        )
+        .and_then(|()| stream.flush());
+        match res {
+            Ok(()) => StreamClose::TxPipe,
+            Err(e) => {
+                ctx.log(LogTag::Error, format!("pipe failed: {e}"));
+                StreamClose::TxError
+            }
+        }
+    }
+}
+
+struct NoPipeTest {
+    backend: Backend<NoPipeBackend, ()>,
+}
+
+/// Relies on the default `VclBackend::pipe()`, which refuses to pipe.
+struct NoPipeBackend;
+
+impl VclBackend<()> for NoPipeBackend {
+    fn get_response(&self, _: &mut Ctx) -> VclResult<Option<()>> {
+        Ok(None)
     }
 }
