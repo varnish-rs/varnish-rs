@@ -178,7 +178,8 @@ pub trait VclBackend<T: VclResponse> {
     ///
     /// Once done, you should return a `StreamClose` describing how/why the transaction ended.
     fn pipe(&self, ctx: &mut Ctx, _tcp_stream: TcpStream) -> StreamClose {
-        ctx.log(LogTag::Error, "Backend does not support pipe");
+        // same tag as VDI_Http1Pipe() for a director without http1pipe
+        ctx.log(LogTag::VclError, "Backend does not support pipe");
         StreamClose::TxError
     }
 

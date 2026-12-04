@@ -23,8 +23,8 @@ varnish v1 -vcl {
 } -start
 
 logexpect l1 -v v1 -g raw {
-    # any tag: core logs this as VCL_Error, the default pipe() as Error
-    expect * * * "Backend does not support pipe"
+    # the tag core uses when a director has no http1pipe
+    expect * * VCL_Error "Backend does not support pipe"
 } -start
 
 client c1 {
