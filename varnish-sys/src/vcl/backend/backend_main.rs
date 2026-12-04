@@ -2,7 +2,7 @@
 use std::ffi::c_uint;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::marker::PhantomData;
-use std::mem::size_of;
+use std::mem::{size_of, ManuallyDrop};
 use std::net::{SocketAddr, TcpStream};
 use std::os::unix::io::FromRawFd;
 use std::ptr;
@@ -166,8 +166,9 @@ pub trait VclBackend<T: VclResponse> {
     }
 
     /// If your backend is used inside `vcl_pipe`, this method is in charge of sending the request
-    /// headers that Varnish already read, and then the body. The second argument, a `TcpStream` is
-    /// the raw client stream that Varnish was using (converted from a raw fd).
+    /// headers that Varnish already read, and then the body. The second argument, a `TcpStream`, is
+    /// a duplicate of the client connection that Varnish was using (made with `dup(2)`), so
+    /// dropping it is harmless: Varnish closes its own descriptor when `pipe()` returns.
     ///
     /// Once done, you should return a `StreamClose` describing how/why the transaction ended.
     fn pipe(&self, ctx: &mut Ctx, _tcp_stream: TcpStream) -> StreamClose {
@@ -276,8 +277,8 @@ impl<S: VclBackend<T>, T: VclResponse> AsRef<BackendRef> for Backend<S, T> {
 
 /// Return type for [`VclBackend::pipe`]
 ///
-/// When piping a response, the backend is in charge of closing the file descriptor (which is done
-/// automatically by the rust layer), but also to provide how/why it got closed.
+/// When piping a response, the backend provides how/why the transaction ended. It doesn't close the
+/// client connection: Varnish owns the file descriptor and closes it once `pipe()` returns.
 #[derive(Debug, Clone, Copy)]
 pub enum StreamClose {
     RemClose,
@@ -750,8 +751,19 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
     let req = ctx.raw.validated_req();
     let sp = req.validated_session();
     let fd = sp.fd;
-    assert_ne!(fd, 0);
-    let tcp_stream = TcpStream::from_raw_fd(fd);
+    assert!(fd > 0, "piping on a closed session");
+    // Varnish owns the fd and closes it in SES_Close(), so never let this one drop
+    let session_stream = ManuallyDrop::new(TcpStream::from_raw_fd(fd));
+    let tcp_stream = match session_stream.try_clone() {
+        Ok(stream) => stream,
+        Err(e) => {
+            ctx.log(
+                LogTag::Error,
+                format!("pipe: can't duplicate the client fd: {e}"),
+            );
+            return sc_to_ptr(StreamClose::Overload);
+        }
+    };
 
     let backend: &S = get_backend(validate_director(be));
     sc_to_ptr(backend.pipe(&mut ctx, tcp_stream))
