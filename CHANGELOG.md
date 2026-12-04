@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
-- **Breaking**: `VclBackend::pipe()` now takes a `&mut PipeRequest` instead of an owned `TcpStream`. The client connection is only borrowed, through `PipeRequest::client()`, as Varnish owns the fd and closes it once `pipe()` returns. It is a `PipeStream`, which implements `Read`, `Write` and `AsFd`, and doesn't pretend the connection is TCP when the client came through a Unix domain socket; `PipeStream::try_clone_to_owned()` duplicates it for backends that need to own it. The default implementation now refuses the pipe with `PipeRequest::refuse()`, and pipes on TLS client sessions are refused before reaching `pipe()`, since the client stream is the raw (encrypted) socket ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
+- **Breaking**: `VclBackend::pipe()` now takes a `&mut PipeRequest` instead of an owned `TcpStream`; the client connection is borrowed through `PipeRequest::client()`. Pipes on TLS client sessions are refused before reaching `pipe()` ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - `varnish_sys::ffi`: libc helpers pulled in from system headers (`strncpy`, `memchr`, `strndup`, ...) now take and return `usize` for `size_t` instead of `c_ulong`. Bindgen now runs with `-fno-builtin`, so that clang >= 23 no longer turns these into opaque `__BindgenOpaqueArray8` types.
 - The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe.
 
@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
-- `PipeRequest` gives `VclBackend::pipe()` what Varnish already consumed from the client, which a pipe implementation had no way to forward before: the bytes read along with the request headers (`take_pipelined()`) and the cached request body (`cached_body()`), or both at once in core's order (`forward_preamble()`). It also exposes `pipe_timeout()`/`deadline()` and a `PipeAcct` byte counter (`write_in()`/`write_out()` write and count at once, partial writes included), logged as the `PipeAcct` record with the `Pipe`/`PipeSess` timestamps once `pipe()` returns ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
+- `PipeRequest`, `PipeStream` and `PipeAcct`: what Varnish already read from the client, its pipe timeouts, and `PipeAcct`/`Pipe`/`PipeSess` logging for `VclBackend::pipe()`. See `examples/vmod_pipe_backend` ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 
 ### Fixed
 
