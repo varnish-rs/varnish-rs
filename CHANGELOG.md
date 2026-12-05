@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
-- `PipeRequest`, `PipeStream`, `PipeAcct` and `PipeRefused`: what Varnish already read from the client, its pipe timeouts, and `PipeAcct`/`Pipe`/`PipeSess` logging for `VclBackend::pipe()` ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
+- `PipeRequest`, `PipeStream`, `PipeAcct` and `PipeRefused`: what Varnish already read from the client, its pipe timeouts, and `PipeAcct`/`Pipe`/`PipeSess` logging for `VclBackend::pipe()`. See `examples/vmod_pipe_backend` ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 
 ### Fixed
 

@@ -1,0 +1,51 @@
+varnishtest "pipe_backend: pipe_task_deadline and bereq.task_deadline end the pipe"
+
+# pipe_timeout (60s) would keep these silent pipes open longer than the
+# clients wait (10s): only a 1s deadline can close them in time. It comes from
+# the pipe_task_deadline parameter first, then from bereq.task_deadline.
+
+server s1 -repeat 2 {
+    rxreq
+    expect_close
+} -start
+
+varnish v1 -arg "-p pipe_task_deadline=1" -vcl+backend {
+    import pipe_backend from "${vmod}";
+
+    sub vcl_init {
+        new p = pipe_backend.origin("${s1_sock}");
+    }
+
+    sub vcl_recv {
+        set req.backend_hint = p.backend();
+        return (pipe);
+    }
+
+    sub vcl_pipe {
+        if (bereq.http.deadline) {
+            set bereq.task_deadline = 1s;
+        }
+    }
+} -start
+
+client c1 {
+    txreq
+    timeout 10
+    expect_close
+} -run
+
+varnish v1 -expect MAIN.sc_rx_timeout == 1
+
+# No parameter anymore: the deadline is the one VCL sets
+varnish v1 -cliok "param.set pipe_task_deadline 0"
+
+client c2 {
+    txreq -hdr "deadline: vcl"
+    timeout 10
+    expect_close
+} -run
+
+server s1 -wait
+
+varnish v1 -expect MAIN.sc_rx_timeout == 2
+varnish v1 -expect MGT.child_panic == 0
