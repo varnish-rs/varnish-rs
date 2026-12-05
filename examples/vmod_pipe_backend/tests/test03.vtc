@@ -1,0 +1,56 @@
+varnishtest "pipe_backend: a pipe is idle only if both directions are"
+
+# pipe_timeout is 2s. The origin sends 8 chunks 0.5s apart, 3.5s between the
+# first and the last, while the client sends nothing after its request: the
+# client stays silent for longer than pipe_timeout, but the pipe isn't idle,
+# so it must survive. The gaps are a quarter of the timeout, to leave a loaded
+# machine some margin. Then both sides go silent: pipe() must close both
+# connections about 2s later, the client giving up after 10s.
+
+server s1 {
+    rxreq
+    txresp -nolen -hdr "Content-Length: 32"
+    send "0000"
+    delay 0.5
+    send "1111"
+    delay 0.5
+    send "2222"
+    delay 0.5
+    send "3333"
+    delay 0.5
+    send "4444"
+    delay 0.5
+    send "5555"
+    delay 0.5
+    send "6666"
+    delay 0.5
+    send "7777"
+    expect_close
+} -start
+
+varnish v1 -arg "-p pipe_timeout=2" -vcl+backend {
+    import pipe_backend from "${vmod}";
+
+    sub vcl_init {
+        new p = pipe_backend.origin("${s1_sock}");
+    }
+
+    sub vcl_recv {
+        set req.backend_hint = p.backend();
+        return (pipe);
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.body == "00001111222233334444555566667777"
+    timeout 10
+    expect_close
+} -run
+
+server s1 -wait
+
+varnish v1 -expect MAIN.sc_rx_timeout == 1
+varnish v1 -expect MAIN.sc_tx_pipe == 0
+varnish v1 -expect MGT.child_panic == 0
