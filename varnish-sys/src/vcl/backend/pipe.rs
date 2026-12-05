@@ -318,8 +318,9 @@ impl AsFd for PipeStream {
 /// The request is then accounted as if never piped (`ReqAcct` instead of `PipeAcct`), and the
 /// transaction ends with [`StreamClose::TxError`](crate::vcl::StreamClose::TxError), like with a director that can't pipe.
 ///
-/// Only valid before the pipe started (see [`PipeRequest`]): once data moved, the pipe is
-/// accounted with `PipeAcct` anyway, and the refusal is only logged as an `Error`.
+/// Only do it before the pipe started (see [`PipeRequest`]): once data moved, the pipe is
+/// accounted with `PipeAcct` anyway, the refusal is logged as an `Error`, and the transaction
+/// still ends with [`StreamClose::TxError`](crate::vcl::StreamClose::TxError).
 ///
 /// Returning `Ok(StreamClose::TxError)` instead means "tried and failed": the pipe is accounted
 /// with [`PipeAcct`], like core does when it fails to connect to its backend.
@@ -502,17 +503,17 @@ impl<'a> PipeRequest<'a> {
     }
 
     /// Logs what core's own backends log at the end of a pipe: the `Pipe` and `PipeSess`
-    /// timestamps and `PipeAcct`. `refused` is whether `pipe()` returned [`PipeRefused`].
-    /// Returns whether the request was piped, `false` if it was refused before starting.
+    /// timestamps and `PipeAcct`, unless the pipe was refused before starting: `refused` is
+    /// whether `pipe()` returned [`PipeRefused`].
     ///
     /// SAFETY: must only be called once, from `wrap_pipe`, after `pipe()` returned.
-    pub(super) unsafe fn finish(&self, req_hdrbytes: u64, refused: bool) -> bool {
+    pub(super) unsafe fn finish(&self, req_hdrbytes: u64, refused: bool) {
         let req = self.req;
         match (load_time(&self.acct.t_first), refused) {
             (None, true) => {
                 // Like a director without `.http1pipe`: the request was never piped.
                 (*req).acct.req_hdrbytes += req_hdrbytes;
-                return false;
+                return;
             }
             (None, false) => {}
             (Some(t), refused) => {
@@ -521,7 +522,7 @@ impl<'a> PipeRequest<'a> {
                     ffi::VSLbt(
                         (*req).vsl.as_mut_ptr(),
                         ffi::VslTag::Error,
-                        ffi::txt::from_str("pipe: refused after it started, ignored"),
+                        ffi::txt::from_str("pipe: refused after it started, accounted as piped"),
                     );
                 }
                 ts_req(req, c"PipeSess", now());
@@ -543,7 +544,6 @@ impl<'a> PipeRequest<'a> {
             ffi::VslTag::PipeAcct,
             ffi::txt::from_str(&msg),
         );
-        true
     }
 }
 

@@ -341,7 +341,7 @@ struct PipeTest {
 ///   preamble and the error of the second call
 /// - `/deadline`: answer with how far `PipeRequest::deadline()` is, in seconds, or `none`
 /// - `/refuse-late`: send a response, which starts the pipe, then return `PipeRefused`, too
-///   late: the framework logs it and ignores it
+///   late: the framework logs it, still accounts the pipe, and ends with `TxError`
 /// - anything else: answer with the URL as the body
 ///
 /// What goes through `pipe()` is counted in the `PipeAcct`.

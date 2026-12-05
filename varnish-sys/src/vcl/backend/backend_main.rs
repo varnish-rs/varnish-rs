@@ -201,8 +201,8 @@ pub trait VclBackend<T: VclResponse> {
     /// Return `Ok` with how the transaction ended, or `Err(`[`PipeRefused`]`)` to decline the
     /// pipe before it started: the request is then accounted as never piped, and the transaction
     /// ends with [`StreamClose::TxError`]. `Ok(StreamClose::TxError)` means "tried and failed"
-    /// instead, accounted with `PipeAcct` like core's connection failure. The default
-    /// implementation refuses.
+    /// instead, accounted with `PipeAcct` like core's connection failure. A refusal after the
+    /// pipe started is too late: see [`PipeRefused`]. The default implementation refuses.
     ///
     /// Never called for TLS client sessions (`-A`): [`PipeRequest::client`] is the raw socket,
     /// whose bytes are encrypted. Such pipes are refused, logging

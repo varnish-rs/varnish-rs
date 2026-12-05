@@ -23,7 +23,7 @@ varnish v1 -vcl+backend {
 logexpect l1 -v v1 -g request {
     fail add *  ReqAcct
     expect * *  ReqURL      "^/refuse-late$"
-    expect * =  Error       "^pipe: refused after it started, ignored$"
+    expect * =  Error       "^pipe: refused after it started, accounted as piped$"
     expect * =  PipeAcct    "^[1-9][0-9]* 0 0 [1-9][0-9]*$"
     expect * =  End
     fail clear
