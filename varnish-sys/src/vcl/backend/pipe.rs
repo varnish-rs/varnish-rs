@@ -8,12 +8,12 @@ use std::mem::ManuallyDrop;
 use std::net::{Shutdown, TcpStream};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{fmt, ptr};
 
 use crate::ffi;
 use crate::vcl::ctx::cached_req_body_chunks;
-use crate::vcl::{StreamClose, VclError};
+use crate::vcl::VclError;
 
 /// Byte accounting for one pipe transaction, logged as the `PipeAcct` record once
 /// [`VclBackend::pipe`](crate::vcl::VclBackend::pipe) returns.
@@ -21,45 +21,81 @@ use crate::vcl::{StreamClose, VclError};
 /// It uses atomics, so threads copying data can update it through a shared reference (see
 /// [`PipeRequest::acct`]). As in core's `PipeAcct` record, "in" is client to backend and "out" is
 /// backend to client.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct PipeAcct {
     bereq_hdr: AtomicU64,
     in_: AtomicU64,
     out: AtomicU64,
-    /// `f64::to_bits` of the first `add_*` call's time, 0 if none yet.
+    /// `f64::to_bits` of the first movement's time (`VTIM_real()`'s clock, for the `Pipe`
+    /// timestamp), 0 if none yet.
     t_first: AtomicU64,
-    /// `f64::to_bits` of the last time bytes moved, 0 if they never did.
-    t_last: AtomicU64,
+    /// What `last` counts from. Monotonic: idle detection must not follow wall-clock steps.
+    base: Instant,
+    /// Nanoseconds from `base` to the last time bytes moved, plus one; 0 if they never did.
+    last: AtomicU64,
+}
+
+impl Default for PipeAcct {
+    fn default() -> Self {
+        Self {
+            bereq_hdr: AtomicU64::new(0),
+            in_: AtomicU64::new(0),
+            out: AtomicU64::new(0),
+            t_first: AtomicU64::new(0),
+            base: Instant::now(),
+            last: AtomicU64::new(0),
+        }
+    }
 }
 
 impl PipeAcct {
-    /// Count `n` bytes of backend request headers (the `bereq` field of `PipeAcct`).
+    /// Count `n` bytes of backend request headers (the `bereq` field of `PipeAcct`). Like the
+    /// other `add_*` methods, it does nothing when `n` is 0.
     pub fn add_bereq_hdrbytes(&self, n: u64) {
-        self.bereq_hdr.fetch_add(n, Ordering::Relaxed);
-        self.mark_first(now());
+        if n > 0 {
+            self.bereq_hdr.fetch_add(n, Ordering::Relaxed);
+            self.mark_first(now());
+        }
     }
 
     /// Count `n` bytes moved from the client to the backend.
     pub fn add_in(&self, n: u64) {
-        self.in_.fetch_add(n, Ordering::Relaxed);
-        self.touch();
+        if n > 0 {
+            self.in_.fetch_add(n, Ordering::Relaxed);
+            self.touch();
+        }
     }
 
     /// Count `n` bytes moved from the backend to the client.
     pub fn add_out(&self, n: u64) {
-        self.out.fetch_add(n, Ordering::Relaxed);
-        self.touch();
+        if n > 0 {
+            self.out.fetch_add(n, Ordering::Relaxed);
+            self.touch();
+        }
+    }
+
+    /// Writes all of `buf`, the backend request headers, to `backend`, like `write_all()`,
+    /// counting each successful `write()` with
+    /// [`add_bereq_hdrbytes`](Self::add_bereq_hdrbytes). On error, the bytes written before it
+    /// stay counted.
+    pub fn write_bereq_hdr<W: Write>(&self, backend: W, buf: &[u8]) -> io::Result<()> {
+        write_counted(backend, buf, |n| self.add_bereq_hdrbytes(n))
     }
 
     /// Writes all of `buf` to `backend`, like `write_all()`, counting each successful `write()`
     /// with [`add_in`](Self::add_in). On error, the bytes written before it stay counted.
-    pub fn write_in<W: Write>(&self, backend: &mut W, buf: &[u8]) -> io::Result<()> {
+    ///
+    /// `backend` is any [`Write`], taken by value: pass `&stream` for a `TcpStream` or a
+    /// `UnixStream`, `&mut writer` otherwise.
+    pub fn write_in<W: Write>(&self, backend: W, buf: &[u8]) -> io::Result<()> {
         write_counted(backend, buf, |n| self.add_in(n))
     }
 
     /// Writes all of `buf` to `client`, like `write_all()`, counting each successful `write()`
     /// with [`add_out`](Self::add_out). On error, the bytes written before it stay counted.
-    pub fn write_out<W: Write>(&self, client: &mut W, buf: &[u8]) -> io::Result<()> {
+    ///
+    /// `client` is any [`Write`], taken by value: [`PipeRequest::client`] as is.
+    pub fn write_out<W: Write>(&self, client: W, buf: &[u8]) -> io::Result<()> {
         write_counted(client, buf, |n| self.add_out(n))
     }
 
@@ -78,16 +114,20 @@ impl PipeAcct {
         self.out.load(Ordering::Relaxed)
     }
 
-    /// When bytes last moved, or `None` if they never did. For idle detection, see the
-    /// "Timeouts" section of [`PipeStream`].
-    pub fn t_last(&self) -> Option<SystemTime> {
-        load_time(&self.t_last).map(to_system_time)
+    /// When bytes last moved (`add_in`/`add_out`, or the `write_*` helpers), or `None` if they
+    /// never did. On the monotonic clock, so it is safe for idle detection, see the "Timeouts"
+    /// section of [`PipeStream`].
+    pub fn t_last(&self) -> Option<Instant> {
+        match self.last.load(Ordering::Relaxed) {
+            0 => None,
+            n => Some(self.base + Duration::from_nanos(n - 1)),
+        }
     }
 
     fn touch(&self) {
-        let now = now();
-        self.mark_first(now);
-        self.t_last.fetch_max(now.to_bits(), Ordering::Relaxed);
+        self.mark_first(now());
+        let nanos = u64::try_from(self.base.elapsed().as_nanos()).unwrap_or(u64::MAX - 1);
+        self.last.fetch_max(nanos + 1, Ordering::Relaxed);
     }
 
     fn mark_first(&self, now: f64) {
@@ -105,7 +145,8 @@ fn load_time(a: &AtomicU64) -> Option<f64> {
     }
 }
 
-/// Same clock as `VTIM_real()`, in seconds since the epoch. Callable from any thread.
+/// Same clock as `VTIM_real()`, in seconds since the epoch, for what ends up in the log.
+/// Callable from any thread.
 fn now() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -121,6 +162,9 @@ fn to_system_time(secs: f64) -> SystemTime {
 ///
 /// Like for `&TcpStream`, [`Read`] and [`Write`] are implemented for `&PipeStream`, so
 /// `req.client().write_all(...)` works, and threads can share it, one reading and one writing.
+/// With a `client: &PipeStream` in a variable, call them through a mutable copy of the
+/// reference (`let mut c = client; c.read(&mut buf)`) or pass `client` itself where a `Read` or
+/// `Write` is taken by value, as [`PipeAcct::write_out`] does.
 /// It doesn't claim to be TCP: the connection can be TCP or a Unix domain socket, depending on
 /// the listener the client came through. It adds a few socket helpers
 /// ([`shutdown`](Self::shutdown), timeouts, [`set_nonblocking`](Self::set_nonblocking)), and
@@ -178,7 +222,7 @@ impl PipeStream {
     /// which has consequences:
     ///
     /// - For Varnish, the session ended when `pipe()` returned: it is logged and counted as
-    ///   closed with the [`StreamClose`] you returned, and it no longer counts against any
+    ///   closed with the [`StreamClose`](crate::vcl::StreamClose) you returned, and it no longer counts against any
     ///   session or thread limit. Nothing sent or received afterwards is logged or accounted.
     /// - The duplicate shares its socket options with the original, including the timeouts
     ///   described in [`PipeStream`].
@@ -215,8 +259,10 @@ impl PipeStream {
 
     /// Move the socket in or out of non-blocking mode.
     ///
-    /// This is a flag of the open file description, which Varnish shares: restore it before
-    /// `pipe()` returns.
+    /// This is a flag of the open file description, so it also applies to Varnish's descriptor
+    /// and to any duplicate made with [`try_clone_to_owned`](Self::try_clone_to_owned). Varnish
+    /// only closes its descriptor once `pipe()` returns, so there is nothing to restore for its
+    /// sake.
     pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
         self.stream.set_nonblocking(nonblocking)
     }
@@ -267,12 +313,25 @@ impl AsFd for PipeStream {
     }
 }
 
+/// What [`VclBackend::pipe`](crate::vcl::VclBackend::pipe) returns to decline a pipe.
+///
+/// The request is then accounted as if never piped (`ReqAcct` instead of `PipeAcct`), and the
+/// transaction ends with [`StreamClose::TxError`](crate::vcl::StreamClose::TxError), like with a director that can't pipe.
+///
+/// Only valid before the pipe started (see [`PipeRequest`]): once data moved, the pipe is
+/// accounted with `PipeAcct` anyway, and the refusal is only logged as an `Error`.
+///
+/// Returning `Ok(StreamClose::TxError)` instead means "tried and failed": the pipe is accounted
+/// with [`PipeAcct`], like core does when it fails to connect to its backend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PipeRefused;
+
 /// The client side of a `vcl_pipe` transaction, handed to
 /// [`VclBackend::pipe`](crate::vcl::VclBackend::pipe).
 ///
 /// The pipe "starts" with the first data movement: the first call to
 /// [`take_pipelined`](Self::take_pipelined) or [`forward_preamble`](Self::forward_preamble), or
-/// the first [`PipeAcct`] `add_*` call, whichever comes first. [`client`](Self::client) never
+/// the first [`PipeAcct`] `add_*` call counting at least a byte, whichever comes first. [`client`](Self::client) never
 /// does, so the client socket can be set up before connecting to the backend.
 ///
 /// The `Pipe` timestamp is that first time, also returned by [`started`](Self::started). It is
@@ -302,7 +361,6 @@ pub struct PipeRequest<'a> {
     bo: *mut ffi::busyobj,
     client: PipeStream,
     acct: PipeAcct,
-    refused: bool,
     preamble_sent: bool,
     _req: PhantomData<&'a mut ffi::req>,
 }
@@ -317,7 +375,6 @@ impl<'a> PipeRequest<'a> {
             // Never closes the fd: `cnt_pipe` does (`SES_Close`) after `.http1pipe` returns.
             client: PipeStream::from_raw_fd(fd),
             acct: PipeAcct::default(),
-            refused: false,
             preamble_sent: false,
             _req: PhantomData,
         }
@@ -370,10 +427,12 @@ impl<'a> PipeRequest<'a> {
     /// "out" (backend to client) looks wrong, but it is what core does for its own backends, so
     /// the `PipeAcct` records match.
     ///
+    /// `origin` is any [`Write`], taken by value: `&stream` for a `TcpStream` or a `UnixStream`.
+    ///
     /// Call it once, right after sending the request headers: any later call, after success or
     /// failure, returns an error without writing anything. An error is fatal for the pipe, as in
     /// core. The bytes written before it are still counted, as core does for the request body.
-    pub fn forward_preamble<W: Write>(&mut self, origin: &mut W) -> io::Result<()> {
+    pub fn forward_preamble<W: Write>(&mut self, origin: W) -> io::Result<()> {
         self.claim_preamble()?;
         self.acct.mark_first(now());
         // A failed iteration must not go unnoticed: the backend would wait for a body that never
@@ -434,38 +493,22 @@ impl<'a> PipeRequest<'a> {
         (task_deadline > 0.0).then(|| to_system_time(t_idle + task_deadline))
     }
 
-    /// Declines the pipe. Return its value from `pipe()`.
-    ///
-    /// Only effective before the pipe started: the request is then accounted as if never piped
-    /// (`ReqAcct` instead of `PipeAcct`), like with a director that can't pipe. After the pipe
-    /// started, it is logged and otherwise ignored.
-    ///
-    /// The refusal is authoritative: if the pipe was refused before starting, the transaction
-    /// ends with [`StreamClose::TxError`] whatever `pipe()` returns. Returning `TxError` without
-    /// calling this means "tried and failed" instead: the pipe is accounted with [`PipeAcct`],
-    /// like core does when it fails to connect to its backend.
-    #[must_use = "return it from pipe()"]
-    pub fn refuse(&mut self) -> StreamClose {
-        self.refused = true;
-        StreamClose::TxError
-    }
-
     /// Whether the pipe started, and when: its `Pipe` timestamp (see [`PipeRequest`]).
     ///
     /// That is the time of the first data movement: `take_pipelined()`, `forward_preamble()` or
-    /// any [`PipeAcct`] `add_*`/`write_*` call, whichever came first.
+    /// any [`PipeAcct`] `add_*`/`write_*` call counting at least a byte, whichever came first.
     pub fn started(&self) -> Option<SystemTime> {
         load_time(&self.acct.t_first).map(to_system_time)
     }
 
     /// Logs what core's own backends log at the end of a pipe: the `Pipe` and `PipeSess`
-    /// timestamps and `PipeAcct`. Returns whether the request was piped, `false` if it was
-    /// refused before starting.
+    /// timestamps and `PipeAcct`. `refused` is whether `pipe()` returned [`PipeRefused`].
+    /// Returns whether the request was piped, `false` if it was refused before starting.
     ///
     /// SAFETY: must only be called once, from `wrap_pipe`, after `pipe()` returned.
-    pub(super) unsafe fn finish(&self, req_hdrbytes: u64) -> bool {
+    pub(super) unsafe fn finish(&self, req_hdrbytes: u64, refused: bool) -> bool {
         let req = self.req;
-        match (load_time(&self.acct.t_first), self.refused) {
+        match (load_time(&self.acct.t_first), refused) {
             (None, true) => {
                 // Like a director without `.http1pipe`: the request was never piped.
                 (*req).acct.req_hdrbytes += req_hdrbytes;
@@ -478,7 +521,7 @@ impl<'a> PipeRequest<'a> {
                     ffi::VSLbt(
                         (*req).vsl.as_mut_ptr(),
                         ffi::VslTag::Error,
-                        ffi::txt::from_str("pipe: refuse() after the pipe started, ignored"),
+                        ffi::txt::from_str("pipe: refused after it started, ignored"),
                     );
                 }
                 ts_req(req, c"PipeSess", now());
@@ -526,17 +569,17 @@ unsafe fn take_pipelined<'b>(req: *mut ffi::req) -> Option<&'b [u8]> {
 /// then, if that worked, what `pipelined` returns (counted as "in"). The pipelined bytes are only
 /// taken once the body was sent, so a failed body write leaves them in place.
 fn forward<'b, W: Write>(
-    origin: &mut W,
+    mut origin: W,
     body: &[&[u8]],
     pipelined: impl FnOnce() -> Option<&'b [u8]>,
     acct: &PipeAcct,
 ) -> io::Result<()> {
     for chunk in body {
         // "out", like core, see `PipeRequest::forward_preamble`.
-        acct.write_out(origin, chunk)?;
+        acct.write_out(&mut origin, chunk)?;
     }
     if let Some(bytes) = pipelined() {
-        acct.write_in(origin, bytes)?;
+        acct.write_in(&mut origin, bytes)?;
     }
     Ok(())
 }
@@ -544,7 +587,7 @@ fn forward<'b, W: Write>(
 /// `write_all()`, but passes each successful `write()` length to `count`, so bytes sent before an
 /// error are still counted, like core does (`V1F_SendReq()` and `rdf_rw()` count what `write()`
 /// returned, even on a later failure).
-fn write_counted<W: Write>(w: &mut W, mut buf: &[u8], count: impl Fn(u64)) -> io::Result<()> {
+fn write_counted<W: Write>(mut w: W, mut buf: &[u8], count: impl Fn(u64)) -> io::Result<()> {
     while !buf.is_empty() {
         match w.write(buf) {
             Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
@@ -729,6 +772,39 @@ mod tests {
         std::thread::sleep(Duration::from_millis(5));
         preq.acct().add_in(1);
         assert_eq!(preq.started(), Some(t)); // first one wins
+    }
+
+    #[test]
+    fn counting_nothing_moves_nothing() {
+        let acct = PipeAcct::default();
+        acct.add_in(0);
+        acct.add_out(0);
+        acct.add_bereq_hdrbytes(0);
+        assert_eq!(acct.t_first.load(std::sync::atomic::Ordering::Relaxed), 0);
+        assert_eq!(acct.t_last(), None);
+    }
+
+    #[test]
+    fn t_last_is_monotonic_and_only_moves_forward() {
+        let acct = PipeAcct::default();
+        let before = std::time::Instant::now();
+        acct.add_bereq_hdrbytes(10); // headers start the pipe, but are not traffic
+        assert_eq!(acct.t_last(), None);
+        acct.add_in(1);
+        let first = acct.t_last().unwrap();
+        assert!(first >= before && first <= std::time::Instant::now());
+        std::thread::sleep(Duration::from_millis(2));
+        acct.add_out(1);
+        assert!(acct.t_last().unwrap() > first);
+    }
+
+    #[test]
+    fn bereq_header_writes_count_partial_writes() {
+        let acct = PipeAcct::default();
+        let mut w = flaky(4);
+        assert!(acct.write_bereq_hdr(&mut w, b"abcdef").is_err());
+        assert_eq!(acct.bereq_hdrbytes(), 4);
+        assert_eq!((acct.in_bytes(), acct.out_bytes()), (0, 0));
     }
 
     #[test]

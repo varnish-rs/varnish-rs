@@ -1,7 +1,8 @@
-varnishtest "refuse() wins over whatever pipe() returns"
+varnishtest "a pipe refused after it started is logged and still accounted"
 
-# The backend calls refuse() and then returns TxPipe anyway. The refusal is
-# authoritative: the request is accounted as never piped and closed with
+# The backend sends a response, which starts the pipe, then returns
+# PipeRefused. Too late: the refusal is logged as an Error, and the request is
+# accounted with PipeAcct (not ReqAcct). The transaction still ends with
 # TxError.
 
 server s1 {} -start
@@ -20,20 +21,24 @@ varnish v1 -vcl+backend {
 } -start
 
 logexpect l1 -v v1 -g request {
-    fail add *  PipeAcct
-    expect * *  ReqURL      "^/refuse-ignored$"
-    expect * =  ReqAcct     "^[1-9][0-9]* 0 [1-9][0-9]* 0 0 0$"
+    fail add *  ReqAcct
+    expect * *  ReqURL      "^/refuse-late$"
+    expect * =  Error       "^pipe: refused after it started, ignored$"
+    expect * =  PipeAcct    "^[1-9][0-9]* 0 0 [1-9][0-9]*$"
     expect * =  End
     fail clear
 } -start
 
 client c1 {
-    txreq -url "/refuse-ignored"
+    txreq -url "/refuse-late"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.x-piped == 1
     expect_close
 } -run
 
 logexpect l1 -wait
 
-varnish v1 -expect MAIN.sc_tx_error == 1
 varnish v1 -expect MAIN.sc_tx_pipe == 0
+varnish v1 -expect MAIN.sc_tx_error == 1
 varnish v1 -expect MGT.child_panic == 0

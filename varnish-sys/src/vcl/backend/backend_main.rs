@@ -16,7 +16,9 @@ use crate::ffi::{
 use crate::ffi::{BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST};
 use crate::utils::get_backend;
 use crate::vcl::backend::pipe::recv_timeout;
-use crate::vcl::{Buffer, Ctx, IntoVCL, LogTag, PipeRequest, VclError, VclResult, Workspace};
+use crate::vcl::{
+    Buffer, Ctx, IntoVCL, LogTag, PipeRefused, PipeRequest, VclError, VclResult, Workspace,
+};
 use crate::{
     ffi, validate_director, validate_vdir, validate_vfp_ctx, validate_vfp_entry, validate_vrt_ctx,
 };
@@ -168,7 +170,8 @@ pub trait VclBackend<T: VclResponse> {
     /// If your backend is used inside `vcl_pipe`, this method is in charge of the whole
     /// transaction, as core does for its own backends:
     /// 1. connect to the backend and send it the request headers (`ctx.http_bereq`), counting
-    ///    them with [`PipeAcct::add_bereq_hdrbytes`](crate::vcl::PipeAcct::add_bereq_hdrbytes),
+    ///    them with [`PipeAcct::write_bereq_hdr`](crate::vcl::PipeAcct::write_bereq_hdr) or
+    ///    [`PipeAcct::add_bereq_hdrbytes`](crate::vcl::PipeAcct::add_bereq_hdrbytes),
     /// 2. send it what Varnish already consumed from the client, with
     ///    [`PipeRequest::forward_preamble`],
     /// 3. copy bytes both ways between [`PipeRequest::client`] and the backend until both sides
@@ -181,9 +184,6 @@ pub trait VclBackend<T: VclResponse> {
     ///
     /// Once done, return a [`StreamClose`] describing how/why the transaction ended, usually
     /// [`StreamClose::TxPipe`].
-    ///
-    /// [vmod_pipe_backend](https://github.com/varnish-rs/varnish-rs/tree/main/examples/vmod_pipe_backend)
-    /// is a complete implementation, threads, half-close and timeouts included.
     ///
     /// The client connection is only borrowed: Varnish still owns the underlying file descriptor,
     /// and closes it and ends the session as soon as this method returns, so only return once the
@@ -198,18 +198,19 @@ pub trait VclBackend<T: VclResponse> {
     ///
     /// `ctx` logs to the client request's transaction. Only use it from the calling thread.
     ///
-    /// The default implementation refuses the pipe ([`PipeRequest::refuse`]). A refusal made
-    /// before the pipe started wins over the returned value: the transaction ends with
-    /// [`StreamClose::TxError`] whatever `pipe()` returns. Returning `TxError` without refusing
-    /// means "tried and failed", accounted with `PipeAcct` like core's connection failure.
+    /// Return `Ok` with how the transaction ended, or `Err(`[`PipeRefused`]`)` to decline the
+    /// pipe before it started: the request is then accounted as never piped, and the transaction
+    /// ends with [`StreamClose::TxError`]. `Ok(StreamClose::TxError)` means "tried and failed"
+    /// instead, accounted with `PipeAcct` like core's connection failure. The default
+    /// implementation refuses.
     ///
     /// Never called for TLS client sessions (`-A`): [`PipeRequest::client`] is the raw socket,
     /// whose bytes are encrypted. Such pipes are refused, logging
     /// `Backend does not support pipe: TLS session` as `VCL_Error`.
-    fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> StreamClose {
+    fn pipe(&self, ctx: &mut Ctx, _req: &mut PipeRequest<'_>) -> Result<StreamClose, PipeRefused> {
         // same tag as VDI_Http1Pipe() for a director without http1pipe
         ctx.log(LogTag::VclError, "Backend does not support pipe");
-        req.refuse()
+        Err(PipeRefused)
     }
 
     /// The method will get called when the VCL changes temperature or is discarded. It's notably a
@@ -822,14 +823,11 @@ unsafe extern "C" fn wrap_pipe<S: VclBackend<T>, T: VclResponse>(
         );
     }
     let backend: &S = get_backend(validate_director(be));
-    let sc = backend.pipe(&mut ctx, &mut preq);
+    let res = backend.pipe(&mut ctx, &mut preq);
     // SAFETY: called once, after `pipe()` returned.
-    if unsafe { preq.finish(req_hdrbytes) } {
-        sc_to_ptr(sc)
-    } else {
-        // refused before starting: authoritative, whatever pipe() returned
-        sc_to_ptr(StreamClose::TxError)
-    }
+    unsafe { preq.finish(req_hdrbytes, res.is_err()) };
+    // A refusal ends like a director that can't pipe, and so does one that came too late.
+    sc_to_ptr(res.unwrap_or(StreamClose::TxError))
 }
 
 // CStr is tied to the lifetime of bep, but we only use it for error messages

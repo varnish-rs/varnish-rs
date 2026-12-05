@@ -1,8 +1,9 @@
-varnishtest "refuse() after the pipe started is logged and ignored"
+varnishtest "take_pipelined() hands the bytes out once, forward_preamble() works once"
 
-# The backend sends a response, which starts the pipe, then calls refuse().
-# Too late: the refusal is logged as an Error and otherwise ignored, the
-# request is accounted with PipeAcct (not ReqAcct) and closed with TxPipe.
+# The client sends 5 bytes in the same write as its request, so Varnish reads
+# them along with the headers. PipeRequest::take_pipelined() returns them, and
+# None when called again. PipeRequest::forward_preamble() writes them, and
+# fails when called again, without writing anything.
 
 server s1 {} -start
 
@@ -20,24 +21,28 @@ varnish v1 -vcl+backend {
 } -start
 
 logexpect l1 -v v1 -g request {
-    fail add *  ReqAcct
-    expect * *  ReqURL      "^/refuse-late$"
-    expect * =  Error       "^pipe: refuse\\(\\) after the pipe started, ignored$"
-    expect * =  PipeAcct    "^[1-9][0-9]* 0 0 [1-9][0-9]*$"
-    expect * =  End
-    fail clear
+    expect * *  ReqURL      "^/pipelined$"
+    # the 5 pipelined bytes are "in"
+    expect * =  PipeAcct    "^[1-9][0-9]* 0 5 [1-9][0-9]*$"
 } -start
 
 client c1 {
-    txreq -url "/refuse-late"
+    send "GET /pipelined HTTP/1.1\r\nHost: localhost\r\n\r\nhello"
     rxresp
     expect resp.status == 200
-    expect resp.http.x-piped == 1
+    expect resp.body == "hello, then none"
     expect_close
 } -run
 
 logexpect l1 -wait
 
-varnish v1 -expect MAIN.sc_tx_pipe == 1
-varnish v1 -expect MAIN.sc_tx_error == 0
+client c2 {
+    send "GET /preamble-twice HTTP/1.1\r\nHost: localhost\r\n\r\nhello"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "hello, then forward_preamble() already called"
+    expect_close
+} -run
+
 varnish v1 -expect MGT.child_panic == 0
+varnish v1 -expect MAIN.sc_tx_pipe == 2

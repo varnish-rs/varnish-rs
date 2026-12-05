@@ -25,7 +25,8 @@ varnish v1 -arg "-p pipe_timeout=1 -p timeout_idle=60" -vcl+backend {
 } -start
 
 logexpect l1 -v v1 -g raw {
-    expect * * Error "^pipe failed: "
+    # the kind of an expired SO_RCVTIMEO: the read was cut by the timeout, nothing else
+    expect * * Error "^pipe failed \\((WouldBlock|TimedOut)\\): "
 } -start
 
 client c1 {

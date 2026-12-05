@@ -5,11 +5,11 @@ use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::sync::{Condvar, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use varnish::vcl::{
-    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PipeRequest,
-    PullResult, StreamClose, VclBackend, VclResult,
+    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PipeRefused,
+    PipeRequest, PullResult, StreamClose, VclBackend, VclResult,
 };
 use varnish::vmod;
 
@@ -336,10 +336,12 @@ struct PipeTest {
 /// - `/async`: return right away, and answer from another thread, on a
 ///   duplicate of the connection, once `rustest.release_async_pipe()` is
 ///   called
-/// - `/refuse-ignored`: call `PipeRequest::refuse()` and ignore its result, returning `TxPipe`
-///   anyway, which the framework must override with `TxError`
-/// - `/refuse-late`: send a response, which starts the pipe, then call
-///   `PipeRequest::refuse()`, too late: the framework logs it and ignores it
+/// - `/pipelined`: answer with what `PipeRequest::take_pipelined()` returns, called twice
+/// - `/preamble-twice`: call `PipeRequest::forward_preamble()` twice, and answer with the
+///   preamble and the error of the second call
+/// - `/deadline`: answer with how far `PipeRequest::deadline()` is, in seconds, or `none`
+/// - `/refuse-late`: send a response, which starts the pipe, then return `PipeRefused`, too
+///   late: the framework logs it and ignores it
 /// - anything else: answer with the URL as the body
 ///
 /// What goes through `pipe()` is counted in the `PipeAcct`.
@@ -361,7 +363,7 @@ fn response(body: &[u8]) -> Vec<u8> {
 
 /// Send a response to the client, counting what reaches it
 fn respond(req: &PipeRequest<'_>, body: &[u8]) -> io::Result<()> {
-    req.acct().write_out(&mut req.client(), &response(body))
+    req.acct().write_out(req.client(), &response(body))
 }
 
 impl PipeBackend {
@@ -397,15 +399,34 @@ impl PipeBackend {
                 });
                 Ok(())
             }
-            "/refuse-ignored" => {
-                let _ = req.refuse();
-                Ok(())
+            "/pipelined" => {
+                let first = req.take_pipelined().unwrap_or_default();
+                req.acct().add_in(first.len() as u64);
+                let second = req.take_pipelined().map_or("none", |_| "some");
+                let mut body = first.to_vec();
+                body.extend_from_slice(format!(", then {second}").as_bytes());
+                respond(req, &body)
             }
-            "/refuse-late" => {
-                respond(req, b"late")?;
-                let _ = req.refuse();
-                Ok(())
+            "/preamble-twice" => {
+                let mut body = Vec::new();
+                req.forward_preamble(&mut body)?;
+                let mut again = Vec::new();
+                let second = match req.forward_preamble(&mut again) {
+                    Ok(()) => "ok".to_owned(),
+                    Err(e) => e.to_string(),
+                };
+                body.extend_from_slice(format!(", then {second}").as_bytes());
+                body.extend_from_slice(&again);
+                respond(req, &body)
             }
+            "/deadline" => {
+                let left = req.deadline().map_or("none".to_owned(), |d| {
+                    let left = d.duration_since(SystemTime::now()).unwrap_or_default();
+                    format!("{:.0}", left.as_secs_f64())
+                });
+                respond(req, left.as_bytes())
+            }
+            "/refuse-late" => respond(req, b"late"),
             _ => respond(req, url.as_bytes()),
         }
     }
@@ -416,17 +437,19 @@ impl VclBackend<()> for PipeBackend {
         Ok(None)
     }
 
-    fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> StreamClose {
+    fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> Result<StreamClose, PipeRefused> {
         let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
         let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
             ctx.log(LogTag::Error, "pipe failed: no bereq URL");
-            return StreamClose::TxError;
+            return Ok(StreamClose::TxError);
         };
         match Self::converse(&url, req) {
-            Ok(()) => StreamClose::TxPipe,
+            Ok(()) if url == "/refuse-late" => Err(PipeRefused),
+            Ok(()) => Ok(StreamClose::TxPipe),
             Err(e) => {
-                ctx.log(LogTag::Error, format!("pipe failed: {e}"));
-                StreamClose::TxError
+                // with the kind: an expired SO_RCVTIMEO is a WouldBlock
+                ctx.log(LogTag::Error, format!("pipe failed ({:?}): {e}", e.kind()));
+                Ok(StreamClose::TxError)
             }
         }
     }

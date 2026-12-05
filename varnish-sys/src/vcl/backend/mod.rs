@@ -6,7 +6,7 @@ mod pipe;
 pub use backend_main::*;
 pub use backend_ref::{BackendRef, ProbeResult};
 pub use director::{Director, VclDirector};
-pub use pipe::{PipeAcct, PipeRequest, PipeStream};
+pub use pipe::{PipeAcct, PipeRefused, PipeRequest, PipeStream};
 
 /// Creates a JSON string with custom indentation and writes it to a Buffer:
 /// - Top level line has no indentation
