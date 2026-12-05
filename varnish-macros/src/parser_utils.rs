@@ -250,10 +250,18 @@ pub fn parse_doc_str(attrs: &[Attribute]) -> String {
         })
         .collect::<Vec<_>>();
 
+    // Keep the indentation inside the text (code blocks, nested lists): only what the lines
+    // share goes away, like rustdoc does. `///` lines, one attribute each, share theirs with
+    // each other; a `/** */` block, one attribute for all its lines, has its own.
+    let line_indent = common_indent(
+        attrs
+            .iter()
+            .filter(|a| !a.contains('\n'))
+            .map(String::as_str),
+    );
     let mut lines = attrs
         .iter()
-        .flat_map(|a| a.split('\n'))
-        .map(str::trim)
+        .flat_map(|a| dedent_attr(a, line_indent))
         .skip_while(|s| s.is_empty())
         .collect::<Vec<_>>();
 
@@ -265,7 +273,11 @@ pub fn parse_doc_str(attrs: &[Attribute]) -> String {
     // https://github.com/rust-lang/rust/issues/32088
     if lines.iter().all(|l| l.starts_with('*')) {
         for line in &mut lines {
-            *line = line[1..].trim();
+            *line = &line[1..];
+        }
+        let indent = common_indent(lines.iter().copied());
+        for line in &mut lines {
+            *line = line.get(indent..).unwrap_or("");
         }
         while let Some(&"") = lines.first() {
             lines.remove(0);
@@ -273,4 +285,95 @@ pub fn parse_doc_str(attrs: &[Attribute]) -> String {
     }
 
     lines.join("\n")
+}
+
+/// The length of the leading whitespace that all the non-blank lines have in common.
+fn common_indent<'a>(lines: impl Iterator<Item = &'a str>) -> usize {
+    lines
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.len() - l.trim_start().len())
+        .min()
+        .unwrap_or(0)
+}
+
+/// The lines of one `#[doc]` attribute, without the indentation they share.
+fn dedent_attr(attr: &str, line_indent: usize) -> Vec<&str> {
+    let mut lines = attr.split('\n').map(str::trim_end);
+    if !attr.contains('\n') {
+        return vec![attr.trim_end().get(line_indent..).unwrap_or("")];
+    }
+    // A block comment: its first line follows `/**`, so only the next ones tell the indentation.
+    let first = lines.next().unwrap_or("").trim_start();
+    let rest = lines.collect::<Vec<_>>();
+    let stars = rest
+        .iter()
+        .all(|l| l.is_empty() || l.trim_start().starts_with('*'));
+    let indent = common_indent(rest.iter().copied());
+    let rest = rest.into_iter().map(|l| {
+        if stars {
+            // decorated with a column of stars, which carries the indentation
+            l.trim_start()
+        } else {
+            l.get(indent..).unwrap_or("")
+        }
+    });
+    std::iter::once(first).chain(rest).collect()
+}
+
+#[cfg(test)]
+mod doc_tests {
+    use syn::parse_quote;
+
+    use super::parse_doc_str;
+
+    #[test]
+    fn doc_indentation_is_kept() {
+        let item: syn::ItemStruct = parse_quote! {
+            /// A title
+            ///
+            /// ```vcl
+            /// sub vcl_recv {
+            ///     return (pass);
+            /// }
+            /// ```
+            ///
+            /// - a list
+            ///   that wraps
+            struct S;
+        };
+        assert_eq!(
+            parse_doc_str(&item.attrs),
+            "A title\n\n```vcl\nsub vcl_recv {\n    return (pass);\n}\n```\n\n- a list\n  that wraps"
+        );
+    }
+
+    #[test]
+    fn doc_block_comments_lose_their_stars() {
+        let item: syn::ItemStruct = parse_quote! {
+            #[doc = "\n     * A title\n     *\n     *     indented\n     "]
+            struct S;
+        };
+        assert_eq!(parse_doc_str(&item.attrs), "A title\n\n    indented");
+        let item: syn::ItemStruct = parse_quote! {
+            #[doc = " A title\n\n     ```\n     if x {\n         y\n     }\n     ```\n     "]
+            struct S;
+        };
+        assert_eq!(
+            parse_doc_str(&item.attrs),
+            "A title\n\n```\nif x {\n    y\n}\n```"
+        );
+    }
+
+    #[test]
+    fn doc_lines_and_blocks_each_lose_their_own_indentation() {
+        let item: syn::ItemStruct = parse_quote! {
+            /// A line
+            #[doc = "\n     * not a star block\n     *   as a whole\n     "]
+            struct S;
+        };
+        assert_eq!(
+            parse_doc_str(&item.attrs),
+            "A line\n\n* not a star block\n*   as a whole"
+        );
+    }
 }
