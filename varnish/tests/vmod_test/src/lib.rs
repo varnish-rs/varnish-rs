@@ -113,7 +113,10 @@ mod rustest {
         let res = unsafe {
             let snapshot = varnish::ffi::WS_Snapshot(ws);
             let free = (*ws).e.offset_from((*ws).f);
-            varnish::ffi::WS_Alloc(ws, u32::try_from(free).expect("free space fits in u32"));
+            // `WS_Alloc` asserts on a zero size
+            if free > 0 {
+                varnish::ffi::WS_Alloc(ws, u32::try_from(free).expect("free space fits in u32"));
+            }
             let res = req.weaken_etag();
             varnish::ffi::WS_Reset(ws, snapshot);
             res

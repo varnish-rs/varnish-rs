@@ -3,7 +3,7 @@ varnishtest "set_header fails gracefully when the workspace is exhausted"
 server s1 {
     # 1. too big: fails, the header is not added
     rxreq
-    expect req.http.err == "Unable to allocate 200000 bytes in a Workspace"
+    expect req.http.err == "Unable to allocate 200008 bytes in a Workspace"
     expect req.http.x-big == <undef>
     expect req.http.x-after == "still-works"
     expect req.http.x-reserve == "ok ok ok"

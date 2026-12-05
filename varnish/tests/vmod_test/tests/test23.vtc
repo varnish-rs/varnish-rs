@@ -3,7 +3,7 @@ varnishtest "weaken_etag keeps the original ETag when the workspace is exhausted
 server s1 {
     rxreq
     expect req.http.etag == {"abc"}
-    expect req.http.err == "Unable to allocate 1 bytes in a Workspace"
+    expect req.http.err == "Unable to allocate 14 bytes in a Workspace"
     txresp
 } -start
 

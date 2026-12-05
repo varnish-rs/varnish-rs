@@ -12,14 +12,16 @@
 //! this [issue](https://github.com/varnish-rs/varnish-rs/issues/4).
 
 use std::mem::transmute;
+use std::num::NonZeroUsize;
+use std::ptr::copy_nonoverlapping;
 use std::slice::from_raw_parts_mut;
 
 use memchr::memchr;
 
+use crate::ffi;
 use crate::ffi::{txt, VslTag};
 use crate::vcl::str_or_bytes::StrOrBytes;
-use crate::vcl::{VclError, VclResult, Workspace, WsStrBuffer};
-use crate::{ffi, validate_ws};
+use crate::vcl::{VclError, VclResult, Workspace};
 
 // C constants pop up as u32, but header indexing uses u16, redefine
 // some stuff to avoid casting all the time
@@ -116,8 +118,12 @@ impl HttpHeaders<'_> {
     ///
     /// # Examples
     ///
-    /// ```ignore
+    /// ```no_run
+    /// # use varnish_sys::vcl::{HttpHeaders, VclResult};
+    /// # fn example(http: &mut HttpHeaders) -> VclResult<()> {
     /// http.set_header("X-Foo", "bar")?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn set_header(&mut self, name: &str, value: &str) -> VclResult<()> {
         self.check_header_slot()?;
@@ -149,12 +155,12 @@ impl HttpHeaders<'_> {
             }
             if idx != idx_empty {
                 unsafe {
-                    std::ptr::copy_nonoverlapping(
+                    copy_nonoverlapping(
                         self.raw.hd.add(HDR_FIRST as usize + idx),
                         self.raw.hd.add(HDR_FIRST as usize + idx_empty),
                         1,
                     );
-                    std::ptr::copy_nonoverlapping(
+                    copy_nonoverlapping(
                         self.raw.hdf.add(HDR_FIRST as usize + idx),
                         self.raw.hdf.add(HDR_FIRST as usize + idx_empty),
                         1,
@@ -297,44 +303,37 @@ impl HttpHeaders<'_> {
 
 /// Writes `name: <parts...>` into the workspace, returning the header line.
 ///
-/// Copies the fragments verbatim, bypassing `core::fmt`.
-///
-/// Running out of space marks the workspace as overflowed, like `WS_Alloc`, so the task
-/// fails and the `ws_*_overflow` counters account for it.
-fn alloc_header_line(ws: &mut Workspace<'_>, name: &str, parts: &[&[u8]]) -> VclResult<txt> {
-    let res = (|| {
-        let mut buf = ws.vcl_string_builder()?;
-        buf.extend_from_slice(name.as_bytes())?;
-        buf.extend_from_slice(b": ")?;
-        for part in parts {
-            buf.extend_from_slice(part)?;
-        }
-        finish_header_line(buf)
-    })();
-    if matches!(res, Err(VclError::WsOutOfMemory(_))) {
-        unsafe { validate_ws(ws.raw).mark_overflow() };
-    }
-    res
-}
-
-/// Turns the bytes written to `buf` into a header line.
-///
-/// [`WsStrBuffer::finish`] NUL-terminates them and releases the unused workspace.
+/// The line length is known upfront, so this is a single exact-size allocation, with the
+/// fragments copied verbatim, bypassing `core::fmt`.
 ///
 /// # Errors
 ///
-/// Fails if the line contains a NUL byte, which would truncate the header as seen by the C
-/// layers. Dropping `buf` reclaims the workspace it holds.
-fn finish_header_line(buf: WsStrBuffer<'_>) -> VclResult<txt> {
-    if memchr(0, buf.as_ref()).is_some() {
+/// Fails if `name` or a part contains a NUL byte, which would truncate the header as seen by
+/// the C layers, or if the workspace is out of memory. Neither consumes workspace. Running out
+/// of memory marks the workspace as overflowed (`WS_Alloc` does it), so the task fails and the
+/// `ws_*_overflow` counters account for it.
+fn alloc_header_line(ws: &mut Workspace<'_>, name: &str, parts: &[&[u8]]) -> VclResult<txt> {
+    const SEP: &[u8] = b": ";
+
+    if memchr(0, name.as_bytes()).is_some() || parts.iter().any(|p| memchr(0, p).is_some()) {
         return Err(VclError::CStr(c"NULL byte found in the header"));
     }
-    let len = buf.len();
-    let b = buf.finish().0;
-    Ok(txt {
-        b,
-        e: unsafe { b.add(len) },
-    })
+    let len = name.len() + SEP.len() + parts.iter().map(|p| p.len()).sum::<usize>();
+    // `+ 1` for the trailing NUL, which also makes the size non-zero
+    let size = NonZeroUsize::MIN.saturating_add(len);
+    let b = ws.allocate(size)?.as_mut_ptr().cast::<u8>();
+    unsafe {
+        let mut dst = b;
+        for src in [name.as_bytes(), SEP].iter().chain(parts) {
+            copy_nonoverlapping(src.as_ptr(), dst, src.len());
+            dst = dst.add(src.len());
+        }
+        dst.write(0);
+        Ok(txt {
+            b: b.cast(),
+            e: dst.cast(),
+        })
+    }
 }
 
 impl<'a> IntoIterator for &'a HttpHeaders<'a> {
@@ -375,5 +374,70 @@ impl<'a> Iterator for HttpHeadersIter<'a> {
                 return Some(hdr);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vcl::TestWS;
+
+    fn free(ws: &Workspace<'_>) -> isize {
+        unsafe { (*ws.raw).e.offset_from((*ws.raw).f) }
+    }
+
+    /// The bytes of a header line, plus the byte right after it
+    fn line(hdr: txt) -> (&'static [u8], u8) {
+        unsafe {
+            let len = usize::try_from(hdr.e.offset_from(hdr.b)).expect("e must not precede b");
+            (
+                std::slice::from_raw_parts(hdr.b.cast::<u8>(), len),
+                *hdr.e.cast::<u8>(),
+            )
+        }
+    }
+
+    #[test]
+    fn header_line_content() {
+        let mut test_ws = TestWS::new(64);
+        let mut ws = test_ws.workspace();
+        let hdr = alloc_header_line(&mut ws, "ETag", &[b"W/", b"\"abc\""]).expect("line must fit");
+        assert_eq!(line(hdr), (b"ETag: W/\"abc\"".as_slice(), 0));
+    }
+
+    #[test]
+    fn header_line_empty_value() {
+        let mut test_ws = TestWS::new(64);
+        let mut ws = test_ws.workspace();
+        let hdr = alloc_header_line(&mut ws, "X", &[b""]).expect("line must fit");
+        assert_eq!(line(hdr), (b"X: ".as_slice(), 0));
+    }
+
+    /// An oversized line reports its full size, NUL included, and consumes nothing
+    #[test]
+    fn header_line_oom() {
+        let mut test_ws = TestWS::new(16);
+        let mut ws = test_ws.workspace();
+        let before = free(&ws);
+        let res = alloc_header_line(&mut ws, "x-big", &[&[b'x'; 100]]);
+        assert!(matches!(res, Err(VclError::WsOutOfMemory(n)) if n.get() == 108));
+        assert_eq!(free(&ws), before);
+    }
+
+    /// A NUL byte in the name or in a part fails without consuming workspace
+    #[test]
+    fn header_line_nul() {
+        let mut test_ws = TestWS::new(64);
+        let mut ws = test_ws.workspace();
+        let before = free(&ws);
+        for res in [
+            alloc_header_line(&mut ws, "x", &[b"a\0b"]),
+            alloc_header_line(&mut ws, "x", &[b"ok", b"a\0"]),
+            alloc_header_line(&mut ws, "a\0b", &[b"x"]),
+        ] {
+            let err = res.expect_err("NUL byte must be rejected");
+            assert_eq!(err.as_str(), "NULL byte found in the header");
+        }
+        assert_eq!(free(&ws), before);
     }
 }

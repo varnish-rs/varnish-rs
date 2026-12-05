@@ -175,9 +175,6 @@ mod full {
         pub(crate) unsafe fn release(&mut self, len: u32) {
             ffi::WS_Release(self, len);
         }
-        pub(crate) unsafe fn mark_overflow(&mut self) {
-            ffi::WS_MarkOverflow(self);
-        }
     }
 
     #[cfg(test)]
@@ -231,9 +228,6 @@ mod full {
             assert!(ws.f.is_aligned());
             ws.r = ptr::null_mut::<c_char>();
         }
-
-        #[allow(clippy::unused_self)]
-        pub(crate) unsafe fn mark_overflow(&mut self) {}
     }
 
     impl<'ctx> Workspace<'ctx> {
@@ -242,7 +236,11 @@ mod full {
         /// # Safety
         /// Allocated memory is not initialized.
         pub unsafe fn alloc(&mut self, size: NonZeroUsize) -> *mut c_void {
-            validate_ws(self.raw).alloc(size.get() as u32)
+            // `WS_Alloc` takes an `unsigned`: a truncated size would hand out too small a buffer
+            let Ok(size) = u32::try_from(size.get()) else {
+                return ptr::null_mut();
+            };
+            validate_ws(self.raw).alloc(size)
         }
 
         /// Check if a pointer is part of the current workspace
