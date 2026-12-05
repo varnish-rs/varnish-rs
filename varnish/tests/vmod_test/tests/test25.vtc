@@ -1,0 +1,43 @@
+varnishtest "pipe() gets the cached request body, then the pipelined bytes"
+
+# std.cache_req_body() consumes the body from the client before vcl_pipe, so
+# PipeRequest::forward_preamble() must send it first, then whatever the client
+# sent after it (here, the start of a second request) in the same write.
+
+server s1 {} -start
+
+varnish v1 -vcl+backend {
+    import std;
+    import rustest from "${vmod}";
+
+    sub vcl_init {
+        new piper = rustest.new_pipe_backend();
+    }
+
+    sub vcl_recv {
+        std.cache_req_body(1KB);
+        set req.backend_hint = piper.backend();
+        return (pipe);
+    }
+} -start
+
+logexpect l1 -v v1 -g request {
+    expect * *  ReqURL      "^/preamble$"
+    # 55 bytes of request headers, no bereq sent, 9 bytes in (the pipelined
+    # "GET /next"), 72 out: 6 cached body bytes (core counts them as "out")
+    # plus a 66-byte response (51 bytes of headers with content-length: 15,
+    # then 15 bytes of body)
+    expect * =  PipeAcct    "^55 0 9 72$"
+} -start
+
+client c1 {
+    send "POST /preamble HTTP/1.1\r\nHost: x\r\nContent-Length: 6\r\n\r\ncachedGET /next"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "cachedGET /next"
+    expect_close
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0

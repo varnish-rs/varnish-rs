@@ -1,0 +1,41 @@
+varnishtest "VclBackend::pipe() with a client on a Unix domain socket"
+
+# The session fd isn't a TCP socket here: PipeStream must still read and write.
+
+server s1 {} -start
+
+varnish v1 -arg "-a ${tmpdir}/v1.sock" -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_init {
+        new piper = rustest.new_pipe_backend();
+    }
+
+    sub vcl_recv {
+        set req.backend_hint = piper.backend();
+        return (pipe);
+    }
+} -start
+
+client c1 -connect "${tmpdir}/v1.sock" {
+    txreq -url "/first"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "/first"
+    expect_close
+} -run
+
+client c2 -connect "${tmpdir}/v1.sock" {
+    txreq -url "/echo"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "ready"
+    send "hello"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "hello"
+    expect_close
+} -run
+
+varnish v1 -expect MGT.child_panic == 0
+varnish v1 -expect MAIN.sc_tx_pipe == 2

@@ -10,17 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
+- **Breaking**: `VclBackend::pipe()` now takes a `&mut PipeRequest` instead of an owned `TcpStream`, and returns `Result<StreamClose, PipeRefused>`; the client connection is borrowed through `PipeRequest::client()`. Pipes on TLS client sessions are refused before reaching `pipe()` ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - `varnish_sys::ffi`: libc helpers pulled in from system headers (`strncpy`, `memchr`, `strndup`, ...) now take and return `usize` for `size_t` instead of `c_ulong`. Bindgen now runs with `-fno-builtin`, so that clang >= 23 no longer turns these into opaque `__BindgenOpaqueArray8` types.
-- The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe.
+- The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe. The TLS refusal uses the same tag.
 
 ### Added
 
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
+- `PipeRequest`, `PipeStream`, `PipeAcct` and `PipeRefused`: what Varnish already read from the client, its pipe timeouts, and `PipeAcct`/`Pipe`/`PipeSess` logging for `VclBackend::pipe()` ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 
 ### Fixed
 
-- Stop closing the client fd when the `TcpStream` given to `VclBackend::pipe()` is dropped. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included. The stream is now a duplicate of the client connection: dropping it no longer closes Varnish's descriptor, but `shutdown()` and socket options still apply to the connection Varnish holds ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
+- Stop closing the client fd when the `TcpStream` given to `VclBackend::pipe()` is dropped. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - Accept a VCL probe with neither `.url` nor `.request` as a `Probe` argument, treating it as a `GET /` like Varnish does, instead of panicking
 - Keep `Probe::threshold` when converting a `Probe` to a `VCL_PROBE`; it was dropped, so Varnish fell back to its default of 3
 
