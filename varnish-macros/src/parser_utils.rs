@@ -287,11 +287,13 @@ pub fn parse_doc_str(attrs: &[Attribute]) -> String {
     lines.join("\n")
 }
 
-/// The length of the leading whitespace that all the non-blank lines have in common.
+/// The number of leading spaces and tabs that all the non-blank lines have in common.
+///
+/// Only ASCII whitespace counts, so that the result is a char boundary in every line.
 fn common_indent<'a>(lines: impl Iterator<Item = &'a str>) -> usize {
     lines
         .filter(|l| !l.trim().is_empty())
-        .map(|l| l.len() - l.trim_start().len())
+        .map(|l| l.len() - l.trim_start_matches([' ', '\t']).len())
         .min()
         .unwrap_or(0)
 }
@@ -305,18 +307,8 @@ fn dedent_attr(attr: &str, line_indent: usize) -> Vec<&str> {
     // A block comment: its first line follows `/**`, so only the next ones tell the indentation.
     let first = lines.next().unwrap_or("").trim_start();
     let rest = lines.collect::<Vec<_>>();
-    let stars = rest
-        .iter()
-        .all(|l| l.is_empty() || l.trim_start().starts_with('*'));
     let indent = common_indent(rest.iter().copied());
-    let rest = rest.into_iter().map(|l| {
-        if stars {
-            // decorated with a column of stars, which carries the indentation
-            l.trim_start()
-        } else {
-            l.get(indent..).unwrap_or("")
-        }
-    });
+    let rest = rest.into_iter().map(|l| l.get(indent..).unwrap_or(""));
     std::iter::once(first).chain(rest).collect()
 }
 
@@ -362,6 +354,26 @@ mod doc_tests {
             parse_doc_str(&item.attrs),
             "A title\n\n```\nif x {\n    y\n}\n```"
         );
+    }
+
+    #[test]
+    fn doc_nested_star_lists_keep_their_indentation() {
+        let item: syn::ItemStruct = parse_quote! {
+            #[doc = " A title\n     * parent\n         * child\n     "]
+            struct S;
+        };
+        assert_eq!(parse_doc_str(&item.attrs), "A title\n* parent\n    * child");
+    }
+
+    #[test]
+    fn doc_indentation_only_counts_spaces_and_tabs() {
+        // U+2003 is whitespace, but three bytes long: it must not be cut in the middle
+        let item: syn::ItemStruct = parse_quote! {
+            #[doc = " A title"]
+            #[doc = "\u{2003}More text"]
+            struct S;
+        };
+        assert_eq!(parse_doc_str(&item.attrs), " A title\n\u{2003}More text");
     }
 
     #[test]
