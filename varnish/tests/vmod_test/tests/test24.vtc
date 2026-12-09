@@ -1,0 +1,27 @@
+varnishtest "weaken_etag works when all header slots are taken"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend be none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        # fills the request headers; the result goes to the response, which has free slots
+        set resp.http.err = rustest.fill_hdr_slots("x-fill");
+        # the new line takes the slot freed by unsetting the old one
+        rustest.weaken_etag();
+        set resp.http.etag = req.http.etag;
+    }
+} -start
+
+client c1 {
+    txreq -hdr {etag: "abc"}
+    rxresp
+    expect resp.status == 200
+    expect resp.http.err == "no more header slot (0 bytes used)"
+    expect resp.http.etag == {W/"abc"}
+} -run
