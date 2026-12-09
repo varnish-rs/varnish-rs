@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::{env, fs};
 
 use bindgen_helpers as bindgen;
-use bindgen_helpers::{rename_enum, Renamer};
+use bindgen_helpers::{rustified_enum, Renamer};
 
 static BINDINGS_FILE: &str = "bindings.for-docs";
 static BINDINGS_FILE_VRT: &str = "bindings-vrt.for-docs";
@@ -95,19 +95,19 @@ fn detect_varnish() -> Option<VarnishInfo> {
 
 fn generate_bindings(info: &VarnishInfo) {
     let mut ren = Renamer::default();
-    rename_enum!(ren, "VSL_tag_e" => "VslTag", remove: "SLT_"); // SLT_Debug
-    rename_enum!(ren, "boc_state_e" => "BocState", remove: "BOS_"); // BOS_INVALID
-    rename_enum!(ren, "director_state_e" => "DirectorState", remove: "DIR_S_", "HDRS" => "Headers"); // DIR_S_NULL
-    rename_enum!(ren, "gethdr_e" => "GetHeader", remove: "HDR_"); // HDR_REQ_TOP
-    rename_enum!(ren, "sess_attr" => "SessionAttr", remove: "SA_"); // SA_TRANSPORT
-    rename_enum!(ren, "lbody_e" => "Body", remove: "LBODY_"); // LBODY_SET_STRING
-    rename_enum!(ren, "task_prio" => "TaskPriority", remove: "TASK_QUEUE_"); // TASK_QUEUE_BO
-    rename_enum!(ren, "vas_e" => "Vas", remove: "VAS_"); // VAS_WRONG
-    rename_enum!(ren, "vcl_event_e" => "VclEvent", remove: "V(CL|DI)_EVENT_"); // VCL_EVENT_LOAD
-    rename_enum!(ren, "vcl_func_call_e" => "VclFuncCall", remove: "VSUB_"); // VSUB_STATIC
-    rename_enum!(ren, "vcl_func_fail_e" => "VclFuncFail", remove: "VSUB_E_"); // VSUB_E_OK
-    rename_enum!(ren, "vdp_action" => "VdpAction", remove: "VDP_"); // VDP_NULL
-    rename_enum!(ren, "vfp_status" => "VfpStatus", remove: "VFP_"); // VFP_ERROR
+    rustified_enum!(ren, "VSL_tag_e" => "VslTag", remove: "SLT_"); // SLT_Debug
+    rustified_enum!(ren, "boc_state_e" => "BocState", remove: "BOS_"); // BOS_INVALID
+    rustified_enum!(ren, "director_state_e" => "DirectorState", remove: "DIR_S_", "HDRS" => "Headers"); // DIR_S_NULL
+    rustified_enum!(ren, "gethdr_e" => "GetHeader", remove: "HDR_"); // HDR_REQ_TOP
+    rustified_enum!(ren, "sess_attr" => "SessionAttr", remove: "SA_"); // SA_TRANSPORT
+    rustified_enum!(ren, "lbody_e" => "Body", remove: "LBODY_"); // LBODY_SET_STRING
+    rustified_enum!(ren, "task_prio" => "TaskPriority", remove: "TASK_QUEUE_"); // TASK_QUEUE_BO
+    rustified_enum!(ren, "vas_e" => "Vas", remove: "VAS_"); // VAS_WRONG
+    rustified_enum!(ren, "vcl_event_e" => "VclEvent", remove: "V(CL|DI)_EVENT_"); // VCL_EVENT_LOAD
+    rustified_enum!(ren, "vcl_func_call_e" => "VclFuncCall", remove: "VSUB_"); // VSUB_STATIC
+    rustified_enum!(ren, "vcl_func_fail_e" => "VclFuncFail", remove: "VSUB_E_"); // VSUB_E_OK
+    rustified_enum!(ren, "vdp_action" => "VdpAction", remove: "VDP_"); // VDP_NULL
+    rustified_enum!(ren, "vfp_status" => "VfpStatus", remove: "VFP_"); // VFP_ERROR
 
     println!("cargo::rustc-link-lib=varnishapi");
     println!("cargo::rerun-if-changed=c_code/wrapper.h");
