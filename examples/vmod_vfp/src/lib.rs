@@ -13,7 +13,7 @@ varnish::run_vtc_tests!("tests/*.vtc");
 mod vfp {
     use varnish::vcl::{Event, FetchFilters};
 
-    use super::Lower;
+    use super::{Fail, Lower};
 
     /// We need the event function here to declare our VFP.
     /// However, there's no "manual" VCL function for us to implement here,
@@ -23,6 +23,7 @@ mod vfp {
     pub fn event(vfp: &mut FetchFilters, event: Event) {
         if let Event::Load = event {
             vfp.register::<Lower>();
+            vfp.register::<Fail>();
         }
     }
 }
@@ -54,5 +55,25 @@ impl FetchProcessor for Lower {
         }
 
         pull_res
+    }
+}
+
+// Fail always fails processing to verify error handling behavior in a VFP.
+struct Fail {}
+
+impl FetchProcessor for Fail {
+    // return our id
+    fn name() -> &'static CStr {
+        c"fail"
+    }
+
+    // `new` is called when the VCL specifies "fail" in `beresp.filters`
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Ok(Fail {})
+    }
+
+    fn pull(&mut self, ctx: &mut FetchProcCtx, buf: &mut [u8]) -> PullResult {
+        let _ = ctx.pull(buf);
+        PullResult::Err
     }
 }

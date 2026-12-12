@@ -5,23 +5,27 @@ server s1 {
     txresp -body "0123456789"
 
     rxreq
-    txresp -body "ABCDEF"
+    txresp -body "(expected to fail)"
 } -start
 
 varnish v1 -vcl+backend {
     import vfp from "${vmod}";
 
     sub vcl_backend_response {
-        set beresp.filters = "lower";
+        if (bereq.url == "/lower") {
+           set beresp.filters = "lower";
+        } else {
+           set beresp.filters = "fail";
+        }
     }
 } -start
 
 client c1 {
-    txreq -url "/1"
+    txreq -url "/lower"
     rxresp
     expect resp.body == "0123456789"
 
-    txreq -url "/2"
+    txreq -url "/fail"
     rxresp
-    expect resp.body == "abcdef"
+    expect resp.status == 503
 } -run
