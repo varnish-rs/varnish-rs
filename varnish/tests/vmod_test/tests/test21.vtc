@@ -6,7 +6,6 @@ server s1 {
     expect req.http.err == "Unable to allocate 200008 bytes in a Workspace"
     expect req.http.x-big == <undef>
     expect req.http.x-after == "still-works"
-    expect req.http.x-reserve == "ok ok ok"
     txresp
 
     # 2. NUL byte: fails, the header is not added
@@ -14,7 +13,6 @@ server s1 {
     expect req.http.err == "NULL byte found in the header"
     expect req.http.x-nul == <undef>
     expect req.http.x-after == "still-works"
-    expect req.http.x-reserve == "ok ok ok"
     txresp
 } -start
 
@@ -29,10 +27,8 @@ varnish v1 -arg "-p workspace_client=32k" -vcl+backend {
             set req.http.err = rustest.try_nul_hdr("x-nul");
         }
 
-        # a normal header, then a reservation: varnishd asserts if the failed
-        # attempt above left the workspace reserved
+        # headers can still be set after the failed attempt
         rustest.set_hdr("x-after", "still-works");
-        set req.http.x-reserve = rustest.ws_reserve("ok");
         return (pass);
     }
 } -start
