@@ -236,7 +236,11 @@ mod full {
         /// # Safety
         /// Allocated memory is not initialized.
         pub unsafe fn alloc(&mut self, size: NonZeroUsize) -> *mut c_void {
-            validate_ws(self.raw).alloc(size.get() as u32)
+            // `WS_Alloc` takes an `unsigned`: a truncated size would hand out too small a buffer
+            let Ok(size) = u32::try_from(size.get()) else {
+                return ptr::null_mut();
+            };
+            validate_ws(self.raw).alloc(size)
         }
 
         /// Check if a pointer is part of the current workspace
