@@ -1,12 +1,15 @@
 #![expect(clippy::unnecessary_wraps)]
 
 use std::ffi::CStr;
-use std::io::Write;
+use std::io::{self, Read, Write};
 use std::net::TcpStream;
+use std::sync::{Condvar, Mutex};
+use std::thread;
+use std::time::{Duration, SystemTime};
 
 use varnish::vcl::{
-    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PullResult,
-    StreamClose, VclBackend, VclResult,
+    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PipeRefused,
+    PipeRequest, PullResult, StreamClose, VclBackend, VclResult,
 };
 use varnish::vmod;
 
@@ -25,7 +28,7 @@ mod rustest {
         Backend, CowProbe, Ctx, Event, FetchFilters, Probe, Request, VclError, Workspace,
     };
 
-    use super::{NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest};
+    use super::{NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, ASYNC_PIPE_GO};
 
     /// A backend whose `pipe()` answers on the client connection itself, to
     /// test how the framework hands the client stream to `VclBackend::pipe()`
@@ -283,6 +286,13 @@ mod rustest {
         ctx.local_endpoint().ok().map(str::to_owned)
     }
 
+    /// Let the thread started by a `PipeTest` backend for `/async` send its
+    /// response
+    pub fn release_async_pipe() {
+        *ASYNC_PIPE_GO.0.lock().unwrap() = true;
+        ASYNC_PIPE_GO.1.notify_all();
+    }
+
     #[event]
     pub fn event(event: Event, vfp: &mut FetchFilters) {
         if let Event::Load = event {
@@ -315,34 +325,131 @@ struct PipeTest {
     backend: Backend<PipeBackend, ()>,
 }
 
-/// Not a real pipe: there's no backend to relay to. `pipe()` answers the
-/// client itself with bereq's URL as the body, then drops the stream it was
-/// handed. Varnish owns the fd and closes it once `pipe()` returns, so that
-/// drop must not close it too.
+/// Not a real pipe: there's no backend to relay to. `pipe()` talks to the
+/// client itself, which is enough to check that the stream is usable and that
+/// Varnish, which owns the fd, is still the one closing it once `pipe()`
+/// returns. What it does depends on bereq's URL:
+/// - `/echo`: answer `ready`, read 5 more bytes from the client, and send
+///   them back in a second response
+/// - `/preamble`: answer with what Varnish already consumed from the client
+///   (`PipeRequest::forward_preamble()`) as the body
+/// - `/async`: return right away, and answer from another thread, on a
+///   duplicate of the connection, once `rustest.release_async_pipe()` is
+///   called
+/// - `/pipelined`: answer with what `PipeRequest::take_pipelined()` returns, called twice
+/// - `/preamble-twice`: call `PipeRequest::forward_preamble()` twice, and answer with the
+///   preamble and the error of the second call
+/// - `/deadline`: answer with how far `PipeRequest::deadline()` is, in seconds, or `none`
+/// - `/refuse-late`: send a response, which starts the pipe, then return `PipeRefused`, too
+///   late: the framework logs it, still accounts the pipe, and ends with `TxError`
+/// - anything else: answer with the URL as the body
+///
+/// What goes through `pipe()` is counted in the `PipeAcct`.
 struct PipeBackend;
+
+/// Set by `rustest.release_async_pipe()`, so that a test decides when the
+/// `/async` thread answers: after Varnish closed its own descriptor.
+static ASYNC_PIPE_GO: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
+
+fn response(body: &[u8]) -> Vec<u8> {
+    let mut resp = format!(
+        "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    resp.extend_from_slice(body);
+    resp
+}
+
+/// Send a response to the client, counting what reaches it
+fn respond(req: &PipeRequest<'_>, body: &[u8]) -> io::Result<()> {
+    req.acct().write_out(req.client(), &response(body))
+}
+
+impl PipeBackend {
+    fn converse(url: &str, req: &mut PipeRequest<'_>) -> io::Result<()> {
+        match url {
+            "/echo" => {
+                respond(req, b"ready")?;
+                let mut buf = [0; 5];
+                req.client().read_exact(&mut buf)?;
+                req.acct().add_in(5);
+                respond(req, &buf)
+            }
+            "/preamble" => {
+                let mut preamble = Vec::new();
+                req.forward_preamble(&mut preamble)?;
+                respond(req, &preamble)
+            }
+            "/async" => {
+                let mut owned = TcpStream::from(req.client().try_clone_to_owned()?);
+                thread::spawn(move || {
+                    // Don't outlive the test if nobody releases us: the vmod
+                    // gets unloaded at some point.
+                    let (go, cond) = &ASYNC_PIPE_GO;
+                    let (mut go, _) = cond
+                        .wait_timeout_while(go.lock().unwrap(), Duration::from_secs(5), |go| !*go)
+                        .unwrap();
+                    if *go {
+                        // single-use: a second /async must wait for its own release
+                        *go = false;
+                        drop(go);
+                        let _ = owned.write_all(&response(b"async"));
+                    }
+                });
+                Ok(())
+            }
+            "/pipelined" => {
+                let first = req.take_pipelined().unwrap_or_default();
+                req.acct().add_in(first.len() as u64);
+                let second = req.take_pipelined().map_or("none", |_| "some");
+                let mut body = first.to_vec();
+                body.extend_from_slice(format!(", then {second}").as_bytes());
+                respond(req, &body)
+            }
+            "/preamble-twice" => {
+                let mut body = Vec::new();
+                req.forward_preamble(&mut body)?;
+                let mut again = Vec::new();
+                let second = match req.forward_preamble(&mut again) {
+                    Ok(()) => "ok".to_owned(),
+                    Err(e) => e.to_string(),
+                };
+                body.extend_from_slice(format!(", then {second}").as_bytes());
+                body.extend_from_slice(&again);
+                respond(req, &body)
+            }
+            "/deadline" => {
+                let left = req.deadline().map_or("none".to_owned(), |d| {
+                    let left = d.duration_since(SystemTime::now()).unwrap_or_default();
+                    format!("{:.0}", left.as_secs_f64())
+                });
+                respond(req, left.as_bytes())
+            }
+            "/refuse-late" => respond(req, b"late"),
+            _ => respond(req, url.as_bytes()),
+        }
+    }
+}
 
 impl VclBackend<()> for PipeBackend {
     fn get_response(&self, _: &mut Ctx) -> VclResult<Option<()>> {
         Ok(None)
     }
 
-    fn pipe(&self, ctx: &mut Ctx, mut stream: TcpStream) -> StreamClose {
+    fn pipe(&self, ctx: &mut Ctx, req: &mut PipeRequest<'_>) -> Result<StreamClose, PipeRefused> {
         let url = ctx.http_bereq.as_ref().and_then(HttpHeaders::url);
         let Some(url) = url.map(|u| String::from_utf8_lossy(u.as_ref()).into_owned()) else {
             ctx.log(LogTag::Error, "pipe failed: no bereq URL");
-            return StreamClose::TxError;
+            return Ok(StreamClose::TxError);
         };
-        let res = write!(
-            stream,
-            "HTTP/1.1 200 OK\r\nx-piped: 1\r\ncontent-length: {}\r\n\r\n{url}",
-            url.len()
-        )
-        .and_then(|()| stream.flush());
-        match res {
-            Ok(()) => StreamClose::TxPipe,
+        match Self::converse(&url, req) {
+            Ok(()) if url == "/refuse-late" => Err(PipeRefused),
+            Ok(()) => Ok(StreamClose::TxPipe),
             Err(e) => {
-                ctx.log(LogTag::Error, format!("pipe failed: {e}"));
-                StreamClose::TxError
+                // with the kind: an expired SO_RCVTIMEO is a WouldBlock
+                ctx.log(LogTag::Error, format!("pipe failed ({:?}): {e}", e.kind()));
+                Ok(StreamClose::TxError)
             }
         }
     }

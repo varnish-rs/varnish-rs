@@ -2,7 +2,7 @@
 
 See also: [workspace root](../AGENTS.md) · [varnish/](../varnish/AGENTS.md) · [backend subsystem](../varnish-sys/src/vcl/backend/AGENTS.md)
 
-16 minimal VMODs + `stat_tree` binary, all workspace members. Each demonstrates one framework feature in isolation — read the matching one before implementing similar functionality elsewhere.
+17 minimal VMODs + `stat_tree` binary, all workspace members. Each demonstrates one framework feature in isolation — read the matching one before implementing similar functionality elsewhere.
 
 ## Shared skeleton (most vmod_* crates)
 
