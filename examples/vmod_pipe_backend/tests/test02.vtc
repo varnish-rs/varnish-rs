@@ -1,0 +1,61 @@
+varnishtest "pipe_backend: half-close and connection failure"
+
+# c1: the origin answers and closes. The client never closes first: it only
+# learns that the origin is gone from the EOF pipe() relays (shutting down the
+# write half of the client connection), and closes in turn.
+#
+# c2: the origin doesn't accept connections. pipe() tried and failed, like
+# core does when it can't connect: TxError, accounted with PipeAcct (not
+# ReqAcct), and no Pipe timestamp since no byte moved.
+
+server s1 {
+    rxreq
+    txresp -body "bye"
+} -start
+
+varnish v1 -vcl+backend {
+    import pipe_backend from "${vmod}";
+
+    sub vcl_init {
+        new good = pipe_backend.origin("${s1_sock}");
+        new bad = pipe_backend.origin("${bad_backend}");
+    }
+
+    sub vcl_recv {
+        if (req.url == "/bad") {
+            set req.backend_hint = bad.backend();
+        } else {
+            set req.backend_hint = good.backend();
+        }
+        return (pipe);
+    }
+} -start
+
+client c1 {
+    txreq -url "/good"
+    rxresp
+    expect resp.body == "bye"
+    expect_close
+} -run
+
+varnish v1 -expect MAIN.sc_tx_pipe == 1
+
+logexpect l1 -v v1 -g request -q "ReqURL eq '/bad'" {
+    fail add *  ReqAcct
+    fail add *  Timestamp   "^Pipe:"
+    expect * *  Error       "^pipe_backend: cannot connect to "
+    expect * *  PipeAcct    "^[1-9][0-9]* 0 0 0$"
+    expect * =  End
+    fail clear
+} -start
+
+client c2 {
+    txreq -url "/bad"
+    expect_close
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MAIN.sc_tx_error == 1
+varnish v1 -expect MAIN.sc_tx_pipe == 1
+varnish v1 -expect MGT.child_panic == 0
