@@ -1,0 +1,47 @@
+varnishtest "backend: an error in VclResponse::read() fails the fetch"
+
+# FailBody sends "01234", then read() returns an error. Without streaming the
+# fetch must fail (503 from vcl_backend_error), with the error logged as
+# FetchError, and nothing may be cached: a truncated 200 must never be served.
+# No streaming client here: a Rust backend's read() can't be synchronised with
+# the client, so the outcome of a streamed failure is racy.
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new fb = rustest.new_fail_body_backend();
+    }
+
+    sub vcl_backend_fetch {
+        set bereq.backend = fb.backend();
+    }
+
+    sub vcl_backend_response {
+        set beresp.do_stream = false;
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    expect * * FetchError "^fail_body: read failed$"
+    expect * * FetchError "^fail_body: read failed$"
+} -start
+
+client c1 {
+    txreq -url "/"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# the failed object was not cached: the second request fetches (and fails) again
+client c2 {
+    txreq -url "/"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0

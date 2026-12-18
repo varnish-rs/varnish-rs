@@ -17,12 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
+- `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 
 ### Fixed
 
 - Stop closing the client fd when the `TcpStream` given to `VclBackend::pipe()` is dropped. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included. The stream is now a duplicate of the client connection: dropping it no longer closes Varnish's descriptor, but `shutdown()` and socket options still apply to the connection Varnish holds ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - Accept a VCL probe with neither `.url` nor `.request` as a `Probe` argument, treating it as a `GET /` like Varnish does, instead of panicking
 - Keep `Probe::threshold` when converting a `Probe` to a `VCL_PROBE`; it was dropped, so Varnish fell back to its default of 3
+- A `FetchProcessor` returning `PullResult::Err` now fails the fetch and logs `FetchError: Fetch filter <name> failed`. Before, Varnish treated the truncated body as complete: it cached it and sent it with the wrong length, leaving the client hanging ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
+- The error returned by a `FetchProcessor::new()` (`InitResult::Err`) is now logged as `FetchError: Fetch filter <name> failed to open: <error>`; it was dropped, leaving only a generic message ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
+- A `FetchProcessor` whose `new()` returns `InitResult::Pass` is now bypassed and the body passes through untouched; it used to fail the fetch with `Fetch filter <name> failed to open` (503)
+- A `DeliveryProcessor` returning `PushResult::Err` now logs `Error: Delivery filter <name> failed`. Delivery already stopped and the connection was closed, but nothing was logged ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
+- The error returned by a `DeliveryProcessor::new()` (`InitResult::Err`) is now logged as `Error: Delivery filter <name> failed to open: <error>`, before Varnish's generic `Failure to push processors`; it was dropped. A delivery processor whose `new()` failed no longer risks panicking the child when Varnish cleans up the pipeline ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
+- An error returned by `VclResponse::read()` now fails the fetch, and is logged as `FetchError` instead of `Error`. Before, Varnish treated the truncated body as complete: it cached it and served it as a 200 ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 
 ## [0.8.0](https://github.com/gquintard/varnish-rs-fork/compare/varnish-sys-v0.7.2...varnish-sys-v0.8.0) - 2026-09-21
 

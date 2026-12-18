@@ -1,0 +1,31 @@
+varnishtest "vfp: InitResult::Err fails the fetch and logs the error"
+
+server s1 {
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_backend_response {
+        set beresp.filters = "vfp_fail_init";
+    }
+} -start
+
+# only the first FetchError of a fetch is logged: ours must come before the core's
+# "Fetch filter vfp_fail_init failed to open" and "Fetch pipeline failed to open"
+logexpect l1 -v v1 -g raw {
+    expect * * FetchError "^Fetch filter vfp_fail_init failed to open: vfp_fail_init: refusing to start$"
+} -start
+
+# the processor is opened before anything is streamed, so even with do_stream the client gets a 503
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0
