@@ -1,0 +1,38 @@
+varnishtest "vdp: InitResult::Err fails the delivery and is logged, InitResult::Pass bypasses"
+
+server s1 -repeat 2 {
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_deliver {
+        set resp.filters = req.http.filters;
+    }
+} -start
+
+# our message comes first, immediately followed by Varnish's own generic error
+logexpect l1 -v v1 -g raw {
+    expect * * Error "^Delivery filter vdp_fail_init failed to open: vdp_fail_init: refusing to start$"
+    expect 0 = Error "^Failure to push processors$"
+} -start
+
+# the processors can't be stacked: Varnish sends no response and closes the connection
+client c1 {
+    txreq -url "/1" -hdr "filters: vdp_fail_init"
+    expect_close
+} -run
+
+logexpect l1 -wait
+
+# a passing processor is removed from the pipeline: the body is delivered untouched
+client c2 {
+    txreq -url "/2" -hdr "filters: vdp_pass"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "0123456789"
+} -run
+
+varnish v1 -expect MGT.child_panic == 0

@@ -236,6 +236,9 @@ pub trait VclResponse {
     /// fill `buf`. The transfer will stop if any of its calls returns an error, and it will
     /// complete successfully when `Ok(0)` is returned.
     ///
+    /// Returning an error fails the fetch: it is logged as `FetchError`, the object is not
+    /// cached and, without streaming, the client gets a 503.
+    ///
     /// `.read()` will never be called on an empty buffer, and the implementer must return the
     /// number of bytes written (which therefore must be less than the buffer size).
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, VclError> {
@@ -693,19 +696,18 @@ unsafe extern "C" fn vfp_pull<T: VclResponse>(
         .as_mut()
         .expect("vfp_entry priv1 must not be null during pull");
     match reader.read(buf) {
+        // Returning VFP_ERROR alone doesn't fail the fetch: vbf_stp_fetchbody() only checks
+        // `vfc->failed`, which VFP_Error() sets (it also logs `FetchError`, first error only).
+        // The message is not NUL-terminated, hence `%.*s` with an explicit, clamped length;
+        // it is an argument, never the format string.
         Err(e) => {
-            // TODO: we should grow a VSL object
-            // SAFETY: we assume ffi::VSLbt() will not store the pointer to the string's content
-            let msg = ffi::txt::from_str(e.as_str().as_ref());
-            ffi::VSLbt(
-                ctx.req
-                    .as_ref()
-                    .expect("req must be set when VFP is active")
-                    .vsl,
-                ffi::VslTag::Error,
-                msg,
-            );
-            VfpStatus::Error
+            let msg = e.as_str();
+            ffi::VFP_Error(
+                ctx,
+                c"%.*s".as_ptr(),
+                c_int::try_from(msg.len()).unwrap_or(c_int::MAX),
+                msg.as_ptr().cast::<c_char>(),
+            )
         }
         Ok(0) => {
             *len = 0;

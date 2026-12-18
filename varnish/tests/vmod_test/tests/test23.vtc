@@ -1,0 +1,30 @@
+varnishtest "vfp: InitResult::Pass bypasses the processor"
+
+server s1 {
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -arg "-p vsl_mask=+VfpAcct" -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_backend_response {
+        set beresp.filters = "vfptest";
+    }
+} -start
+
+# the bypassed processor is never called and produces nothing
+logexpect l1 -v v1 -g raw {
+    expect * * VfpAcct "^vfptest 0 0$"
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "0123456789"
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0

@@ -1,0 +1,42 @@
+varnishtest "vdp: PushResult::Err stops the delivery and is logged"
+
+server s1 -repeat 2 {
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_deliver {
+        set resp.filters = req.http.filters;
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    fail add * Error "vdp_forward"
+    expect * * Error "^Delivery filter vdp_fail_push failed$"
+    expect * * Error "^Delivery filter vdp_fail_push failed$"
+    expect * = End
+    fail clear
+} -start
+
+# headers are sent before the body is pushed: no body, and the connection is closed
+client c1 {
+    txreq -url "/1" -hdr "filters: vdp_fail_push"
+    rxresphdrs
+    expect resp.status == 200
+    expect_close
+} -run
+
+# an error relayed by an upper processor is only logged once, by the processor that raised it
+client c2 {
+    txreq -url "/2" -hdr "filters: vdp_forward vdp_fail_push"
+    rxresphdrs
+    expect resp.status == 200
+    expect_close
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0
