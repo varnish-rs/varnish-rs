@@ -119,10 +119,17 @@ pub unsafe extern "C" fn gen_vdp_fini<T: DeliveryProcessor>(
     _: *mut vdp_ctx,
     priv_: *mut *mut c_void,
 ) -> c_int {
-    // A processor whose new() failed has no state: on some Varnish versions VDP_Push()
-    // keeps its entry after a failed init, and VDP_Close() then calls fini with a NULL
-    // priv. Panicking here would abort the child (we are inside an extern "C" fn).
-    if !priv_.is_null() && !(*priv_).is_null() {
+    if !priv_.is_null() {
+        // TODO: remove this work-around once Varnish 9.0 support is dropped.
+        // Up to 9.0, VDP_Push() keeps the entry of a processor whose init failed, and
+        // VDP_Close() then calls fini with a NULL priv, as new() created no state. Panicking
+        // on the assert below would abort the child (we are inside an extern "C" fn).
+        // 9.1 removes the entry on failure (vinyl-cache 61f45d674), so fini is never called.
+        #[cfg(not(varnishsys_91_vdpinit))]
+        if (*priv_).is_null() {
+            return 0;
+        }
+        assert_ne!(*priv_, ptr::null_mut());
         drop(Box::from_raw((*priv_).cast::<T>()));
         *priv_ = ptr::null_mut();
     }
