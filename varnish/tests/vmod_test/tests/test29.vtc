@@ -1,0 +1,48 @@
+varnishtest "vfp/vdp: error() in new() followed by InitResult::Err logs only the first error"
+
+server s1 -repeat 2 {
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_backend_response {
+        if (bereq.http.vfp) {
+            set beresp.filters = bereq.http.vfp;
+            set beresp.do_stream = false;
+        }
+    }
+
+    sub vcl_deliver {
+        if (req.http.vdp) {
+            set resp.filters = req.http.vdp;
+        }
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    fail add * FetchError "second error|Fetch filter"
+    fail add * Error "second error|Delivery filter"
+    expect * * FetchError "^vfp_msg_init_err: first error$"
+    expect * * Error "^vdp_msg_init_err: first error$"
+    expect * = End
+    fail clear
+} -start
+
+client c1 {
+    txreq -url "/1" -hdr "vfp: vfp_msg_init_err"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# VDP init failure: "Failure to push processors", connection closed without a response
+client c2 {
+    txreq -url "/2" -hdr "vdp: vdp_msg_init_err"
+    expect_close
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0

@@ -30,8 +30,9 @@ mod rustest {
 
     use super::{
         FailBodyBackend, FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest,
-        VdpFailInit, VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpPass,
-        VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit,
+        VdpFailInit, VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr,
+        VdpPass, VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit,
+        VfpMsgInitErr,
     };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
@@ -320,9 +321,11 @@ mod rustest {
             vfp.register::<VfpMsg>();
             vfp.register::<VfpMsgIgnored>();
             vfp.register::<VfpMsgInit>();
+            vfp.register::<VfpMsgInitErr>();
             vdp.register::<VdpMsg>();
             vdp.register::<VdpMsgIgnored>();
             vdp.register::<VdpMsgInit>();
+            vdp.register::<VdpMsgInitErr>();
         }
     }
 }
@@ -529,6 +532,25 @@ impl FetchProcessor for VfpMsgInit {
     }
 }
 
+/// Calls `error()` in `new()`, then also returns `Err`: only the first message is logged
+struct VfpMsgInitErr;
+
+impl FetchProcessor for VfpMsgInitErr {
+    fn name() -> &'static CStr {
+        c"vfp_msg_init_err"
+    }
+
+    fn new(_: &mut Ctx, vfp_ctx: &mut FetchProcCtx) -> InitResult<Self> {
+        let _ = vfp_ctx.error("vfp_msg_init_err: first error");
+        InitResult::Err("vfp_msg_init_err: second error".into())
+    }
+
+    fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        // never called: new() always fails
+        PullResult::Err
+    }
+}
+
 /// Fails with a custom message using `DeliveryProcCtx::error()`
 struct VdpMsg;
 
@@ -575,6 +597,25 @@ impl DeliveryProcessor for VdpMsgInit {
     fn new(_: &mut Ctx, vdp_ctx: &mut DeliveryProcCtx) -> InitResult<Self> {
         let _ = vdp_ctx.error("vdp_msg_init: custom init error");
         InitResult::Ok(VdpMsgInit)
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        // never called: new() always fails
+        PushResult::Err
+    }
+}
+
+/// Calls `error()` in `new()`, then also returns `Err`: only the first message is logged
+struct VdpMsgInitErr;
+
+impl DeliveryProcessor for VdpMsgInitErr {
+    fn name() -> &'static CStr {
+        c"vdp_msg_init_err"
+    }
+
+    fn new(_: &mut Ctx, vdp_ctx: &mut DeliveryProcCtx) -> InitResult<Self> {
+        let _ = vdp_ctx.error("vdp_msg_init_err: first error");
+        InitResult::Err("vdp_msg_init_err: second error".into())
     }
 
     fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {

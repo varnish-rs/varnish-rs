@@ -80,11 +80,15 @@ pub unsafe extern "C" fn gen_vdp_init<T: DeliveryProcessor>(
     assert_ne!(priv_, ptr::null_mut());
     assert_eq!(*priv_, ptr::null_mut());
     let mut vdp_ctx = DeliveryProcCtx::from_ptr(ctx_raw);
-    match T::new(&mut Ctx::from_ptr(vrt_ctx), &mut vdp_ctx) {
-        // DeliveryProcCtx::error() was called in new(): VDP_Push() would overwrite
-        // vdc->retval with our return value (and reset it after a Pass), losing the error.
-        // The message is already logged; the processor (if any) is dropped, *priv stays NULL.
-        InitResult::Ok(_) | InitResult::Pass if vdp_ctx.raw.retval < 0 => -1,
+    let res = T::new(&mut Ctx::from_ptr(vrt_ctx), &mut vdp_ctx);
+    // DeliveryProcCtx::error() was called in new(): the message is already logged (first error
+    // wins, whatever new() returns). Return -1 even for Ok/Pass, as VDP_Push() would overwrite
+    // vdc->retval with our return value (and reset it after a Pass), losing the error. The
+    // processor (if any) is dropped, *priv stays NULL.
+    if vdp_ctx.raw.retval < 0 {
+        return -1;
+    }
+    match res {
         InitResult::Ok(proc) => {
             *priv_ = Box::into_raw(Box::new(proc)).cast::<c_void>();
             0
