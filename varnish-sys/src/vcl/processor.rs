@@ -95,19 +95,13 @@ pub unsafe extern "C" fn gen_vdp_init<T: DeliveryProcessor>(
         }
         // VDP_Push() stores the negative return in vdc->retval and VCL_StackVDP() fails;
         // cnt_transmit() then logs "Failure to push processors" and closes the connection
-        // without sending a response. Only the user's message would be lost, so log it
-        // first. The message is not NUL-terminated, hence `%.*s` with an explicit, clamped
-        // length; the name is an argument, never the format string.
+        // without sending a response. Only the user's message would be lost, so log it first.
         InitResult::Err(e) => {
-            let msg = e.as_str();
-            ffi::VSLb(
-                vdp_ctx.raw.vsl,
-                ffi::VslTag::Error,
-                c"Delivery filter %s failed to open: %.*s".as_ptr(),
-                T::name().as_ptr(),
-                c_int::try_from(msg.len()).unwrap_or(c_int::MAX),
-                msg.as_ptr().cast::<c_char>(),
-            );
+            vdp_ctx.error(format!(
+                "Delivery filter {} failed to open: {}",
+                T::name().to_string_lossy(),
+                e.as_str()
+            ));
             -1
         }
         // VDP_Push() removes the entry and resets vdc->retval when init returns > 0
@@ -149,13 +143,10 @@ pub unsafe extern "C" fn gen_vdp_push<T: DeliveryProcessor>(
     if !matches!(act, VdpAction::Null | VdpAction::Flush | VdpAction::End) {
         // Unreachable from Varnish (VDP_bytes() asserts the action), but an unknown action
         // must not be reported as a clean early stop.
-        let ctx = DeliveryProcCtx::from_ptr(ctx_raw);
-        ffi::VSLb(
-            ctx.raw.vsl,
-            ffi::VslTag::Error,
-            c"Delivery filter %s: unexpected action".as_ptr(),
-            T::name().as_ptr(),
-        );
+        DeliveryProcCtx::from_ptr(ctx_raw).error(format!(
+            "Delivery filter {}: unexpected action",
+            T::name().to_string_lossy()
+        ));
         return -1;
     }
 
@@ -168,18 +159,13 @@ pub unsafe extern "C" fn gen_vdp_push<T: DeliveryProcessor>(
     let mut ctx = DeliveryProcCtx::from_ptr(ctx_raw);
     match (*(*priv_).cast::<T>()).push(&mut ctx, act, buf) {
         // VDP_bytes() latches a negative return into vdc->retval and stops the delivery; we
-        // only have to log. A negative retval means a processor further down already failed
-        // (and logged) and this one is just relaying it: stay silent, like VFP_Error()'s
-        // first-error-wins rule. The name is an argument, never the format string.
+        // only have to log. error() stays silent if a processor further down already failed
+        // (and logged), and this one is just relaying it.
         PushResult::Err => {
-            if ctx.raw.retval >= 0 {
-                ffi::VSLb(
-                    ctx.raw.vsl,
-                    ffi::VslTag::Error,
-                    c"Delivery filter %s failed".as_ptr(),
-                    T::name().as_ptr(),
-                );
-            }
+            ctx.error(format!(
+                "Delivery filter {} failed",
+                T::name().to_string_lossy()
+            ));
             -1
         }
         PushResult::Ok => 0,
@@ -304,17 +290,14 @@ unsafe extern "C" fn wrap_vfp_init<T: FetchProcessor>(
         }
         // VFP_Open() would log a generic "Fetch filter <name> failed to open" and fail the
         // fetch; VFP_Error() keeps only the first error, so logging ours first records the
-        // user's message. The message is not NUL-terminated, hence `%.*s` with an explicit,
-        // clamped length (a negative precision would make printf read past the end).
+        // user's message.
         InitResult::Err(e) => {
-            let msg = e.as_str();
-            ffi::VFP_Error(
-                ctx,
-                c"Fetch filter %s failed to open: %.*s".as_ptr(),
-                T::name().as_ptr(),
-                c_int::try_from(msg.len()).unwrap_or(c_int::MAX),
-                msg.as_ptr().cast::<c_char>(),
-            )
+            FetchProcCtx { raw: ctx }.error(format!(
+                "Fetch filter {} failed to open: {}",
+                T::name().to_string_lossy(),
+                e.as_str()
+            ));
+            VfpStatus::Error
         }
         // VFP_Open() only treats VFP_NULL as "bypass me"; any other non-OK status
         // (VFP_END included) fails the fetch.
@@ -348,9 +331,13 @@ pub unsafe extern "C" fn wrap_vfp_pull<T: FetchProcessor>(
         // Returning VFP_ERROR alone only closes this filter; Varnish fails the fetch only when
         // `vfc->failed` is set, which VFP_Error() does. It logs only the first error of a fetch,
         // so an error already reported by a lower processor (relayed via FetchProcCtx::pull)
-        // keeps its message. The name is passed as an argument, never as the format string.
+        // keeps its message.
         PullResult::Err => {
-            ffi::VFP_Error(ctx, c"Fetch filter %s failed".as_ptr(), T::name().as_ptr())
+            FetchProcCtx { raw: ctx }.error(format!(
+                "Fetch filter {} failed",
+                T::name().to_string_lossy()
+            ));
+            VfpStatus::Error
         }
         PullResult::Ok(l) => {
             *len = l as isize;
