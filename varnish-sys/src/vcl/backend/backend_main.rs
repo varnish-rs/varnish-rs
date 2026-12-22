@@ -16,7 +16,7 @@ use crate::ffi::{
 #[cfg(varnishsys_90_sslflags)]
 use crate::ffi::{BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST};
 use crate::utils::get_backend;
-use crate::vcl::{Buffer, Ctx, IntoVCL, LogTag, VclError, VclResult, Workspace};
+use crate::vcl::{Buffer, Ctx, FetchProcCtx, IntoVCL, LogTag, VclError, VclResult, Workspace};
 use crate::{
     ffi, validate_director, validate_vdir, validate_vfp_ctx, validate_vfp_entry, validate_vrt_ctx,
 };
@@ -696,18 +696,11 @@ unsafe extern "C" fn vfp_pull<T: VclResponse>(
         .as_mut()
         .expect("vfp_entry priv1 must not be null during pull");
     match reader.read(buf) {
-        // Returning VFP_ERROR alone doesn't fail the fetch: vbf_stp_fetchbody() only checks
-        // `vfc->failed`, which VFP_Error() sets (it also logs `FetchError`, first error only).
-        // The message is not NUL-terminated, hence `%.*s` with an explicit, clamped length;
-        // it is an argument, never the format string.
+        // Returning VFP_ERROR alone doesn't fail the fetch: error() calls VFP_Error(), which
+        // sets `vfc->failed` and logs `FetchError` (first error only).
         Err(e) => {
-            let msg = e.as_str();
-            ffi::VFP_Error(
-                ctx,
-                c"%.*s".as_ptr(),
-                c_int::try_from(msg.len()).unwrap_or(c_int::MAX),
-                msg.as_ptr().cast::<c_char>(),
-            )
+            FetchProcCtx { raw: ctx }.error(e.as_str());
+            VfpStatus::Error
         }
         Ok(0) => {
             *len = 0;
