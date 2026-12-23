@@ -126,3 +126,12 @@ A backend that doesn't implement `pipe()`, to test the default one
 ### Constructor `rustest.new_no_pipe_backend()`
 
 ### Method `BACKEND <object>.backend()`
+
+## Object `FailBodyTest`
+
+A backend whose response body fails after the first chunk, to test that an error
+from `VclResponse::read()` fails the fetch
+
+### Constructor `rustest.new_fail_body_backend()`
+
+### Method `BACKEND <object>.backend()`

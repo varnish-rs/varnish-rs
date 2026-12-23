@@ -16,7 +16,7 @@ use crate::ffi::{
 #[cfg(varnishsys_90_sslflags)]
 use crate::ffi::{BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST};
 use crate::utils::get_backend;
-use crate::vcl::{Buffer, Ctx, IntoVCL, LogTag, VclError, VclResult, Workspace};
+use crate::vcl::{Buffer, Ctx, FetchProcCtx, IntoVCL, LogTag, VclError, VclResult, Workspace};
 use crate::{
     ffi, validate_director, validate_vdir, validate_vfp_ctx, validate_vfp_entry, validate_vrt_ctx,
 };
@@ -235,6 +235,9 @@ pub trait VclResponse {
     /// The only mandatory method, it will be called repeated so that the [`VclResponse`] object can
     /// fill `buf`. The transfer will stop if any of its calls returns an error, and it will
     /// complete successfully when `Ok(0)` is returned.
+    ///
+    /// Returning an error fails the fetch: it is logged as `FetchError`, the object is not
+    /// cached and, without streaming, the client gets a 503.
     ///
     /// `.read()` will never be called on an empty buffer, and the implementer must return the
     /// number of bytes written (which therefore must be less than the buffer size).
@@ -693,18 +696,10 @@ unsafe extern "C" fn vfp_pull<T: VclResponse>(
         .as_mut()
         .expect("vfp_entry priv1 must not be null during pull");
     match reader.read(buf) {
+        // Returning VFP_ERROR alone doesn't fail the fetch: error() calls VFP_Error(), which
+        // sets `vfc->failed` and logs `FetchError` (first error only).
         Err(e) => {
-            // TODO: we should grow a VSL object
-            // SAFETY: we assume ffi::VSLbt() will not store the pointer to the string's content
-            let msg = ffi::txt::from_str(e.as_str().as_ref());
-            ffi::VSLbt(
-                ctx.req
-                    .as_ref()
-                    .expect("req must be set when VFP is active")
-                    .vsl,
-                ffi::VslTag::Error,
-                msg,
-            );
+            FetchProcCtx { raw: ctx }.error(e.as_str());
             VfpStatus::Error
         }
         Ok(0) => {

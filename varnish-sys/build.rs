@@ -43,6 +43,7 @@ fn emit_version_cfgs(version: &str) {
         // Treat trunk at least as latest Varnish
         println!("cargo::rustc-cfg=varnishsys_90_sslflags");
         println!("cargo::rustc-cfg=varnishsys_91_sslcafile");
+        println!("cargo::rustc-cfg=varnishsys_91_vdpinit");
         return;
     }
     let ver = semver::Version::parse(version)
@@ -51,6 +52,7 @@ fn emit_version_cfgs(version: &str) {
         println!("cargo::rustc-cfg=varnishsys_90_sslflags");
         if ver >= semver::Version::new(9, 1, 0) {
             println!("cargo::rustc-cfg=varnishsys_91_sslcafile");
+            println!("cargo::rustc-cfg=varnishsys_91_vdpinit");
         }
     } else if ver < semver::Version::new(8, 0, 0) {
         println!(
@@ -80,6 +82,8 @@ fn detect_varnish() -> Option<VarnishInfo> {
     println!("cargo::rustc-check-cfg=cfg(varnishsys_90_sslflags)");
     // 9.1 adds ssl_ca_file to vrt_endpoint (not yet in a stable release)
     println!("cargo::rustc-check-cfg=cfg(varnishsys_91_sslcafile)");
+    // 9.1 drops the VDP entry when its init fails, so fini is never called with a NULL priv
+    println!("cargo::rustc-check-cfg=cfg(varnishsys_91_vdpinit)");
 
     let bindings =
         PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR environment variable must be set"))

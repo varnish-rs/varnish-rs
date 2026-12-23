@@ -4,9 +4,11 @@ use std::ffi::CStr;
 use std::io::Write;
 use std::net::TcpStream;
 
+use varnish::ffi::VdpAction;
 use varnish::vcl::{
-    Backend, Ctx, FetchProcCtx, FetchProcessor, HttpHeaders, InitResult, LogTag, PullResult,
-    StreamClose, VclBackend, VclResult,
+    Backend, Ctx, DeliveryProcCtx, DeliveryProcessor, FetchProcCtx, FetchProcessor, HttpHeaders,
+    InitResult, LogTag, PullResult, PushResult, StreamClose, VclBackend, VclError, VclResponse,
+    VclResult,
 };
 use varnish::vmod;
 
@@ -22,10 +24,16 @@ mod rustest {
 
     use varnish::ffi::{VCL_BACKEND, VCL_BLOB, VCL_STRING};
     use varnish::vcl::{
-        Backend, CowProbe, Ctx, Event, FetchFilters, Probe, Request, VclError, Workspace,
+        Backend, CowProbe, Ctx, DeliveryFilters, Event, FetchFilters, Probe, Request, VclError,
+        Workspace,
     };
 
-    use super::{NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest};
+    use super::{
+        FailBodyBackend, FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest,
+        VdpFailInit, VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr,
+        VdpPass, VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit,
+        VfpMsgInitErr,
+    };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
     /// test how the framework hands the client stream to `VclBackend::pipe()`
@@ -48,6 +56,22 @@ mod rustest {
         ) -> Result<Self, VclError> {
             let backend = Backend::new(ctx, "no_pipe_test", name, NoPipeBackend, false)?;
             Ok(NoPipeTest { backend })
+        }
+
+        pub unsafe fn backend(&self) -> VCL_BACKEND {
+            self.backend.as_ref().vcl_ptr()
+        }
+    }
+
+    /// A backend whose response body fails after the first chunk, to test that an error
+    /// from `VclResponse::read()` fails the fetch
+    impl FailBodyTest {
+        pub fn new_fail_body_backend(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+        ) -> Result<Self, VclError> {
+            let backend = Backend::new(ctx, "fail_body_test", name, FailBodyBackend, false)?;
+            Ok(FailBodyTest { backend })
         }
 
         pub unsafe fn backend(&self) -> VCL_BACKEND {
@@ -284,9 +308,24 @@ mod rustest {
     }
 
     #[event]
-    pub fn event(event: Event, vfp: &mut FetchFilters) {
+    pub fn event(event: Event, vfp: &mut FetchFilters, vdp: &mut DeliveryFilters) {
         if let Event::Load = event {
             vfp.register::<VFPTest>();
+            vfp.register::<VfpFailPull>();
+            vfp.register::<VfpForward>();
+            vfp.register::<VfpFailInit>();
+            vdp.register::<VdpFailPush>();
+            vdp.register::<VdpForward>();
+            vdp.register::<VdpFailInit>();
+            vdp.register::<VdpPass>();
+            vfp.register::<VfpMsg>();
+            vfp.register::<VfpMsgIgnored>();
+            vfp.register::<VfpMsgInit>();
+            vfp.register::<VfpMsgInitErr>();
+            vdp.register::<VdpMsg>();
+            vdp.register::<VdpMsgIgnored>();
+            vdp.register::<VdpMsgInit>();
+            vdp.register::<VdpMsgInitErr>();
         }
     }
 }
@@ -308,6 +347,280 @@ impl FetchProcessor for VFPTest {
 
     fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
         PullResult::Err
+    }
+}
+
+/// Relays the body unchanged, but returns `PullResult::Err` as soon as a pulled chunk contains
+/// a `!`, so a test controls exactly when the fetch fails (e.g. after some data was streamed)
+struct VfpFailPull;
+
+impl FetchProcessor for VfpFailPull {
+    fn name() -> &'static CStr {
+        c"vfp_fail_pull"
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VfpFailPull)
+    }
+
+    fn pull(&mut self, ctx: &mut FetchProcCtx, buf: &mut [u8]) -> PullResult {
+        match ctx.pull(buf) {
+            PullResult::Ok(n) | PullResult::End(n) if buf[..n].contains(&b'!') => PullResult::Err,
+            res => res,
+        }
+    }
+}
+
+/// Relays whatever the processor below returns, errors included, to check that an error
+/// coming from a lower processor is reported once, with its original message
+struct VfpForward;
+
+impl FetchProcessor for VfpForward {
+    fn name() -> &'static CStr {
+        c"vfp_forward"
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VfpForward)
+    }
+
+    fn pull(&mut self, ctx: &mut FetchProcCtx, buf: &mut [u8]) -> PullResult {
+        ctx.pull(buf)
+    }
+}
+
+/// Refuses to start, to check that the error returned by `new()` fails the fetch and is logged
+struct VfpFailInit;
+
+impl FetchProcessor for VfpFailInit {
+    fn name() -> &'static CStr {
+        c"vfp_fail_init"
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Err("vfp_fail_init: refusing to start".into())
+    }
+
+    fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        // never called: new() always fails
+        PullResult::Err
+    }
+}
+
+/// Fails on its first call, to check that `PushResult::Err` stops the delivery and is logged
+struct VdpFailPush;
+
+impl DeliveryProcessor for VdpFailPush {
+    fn name() -> &'static CStr {
+        c"vdp_fail_push"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VdpFailPush)
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        PushResult::Err
+    }
+}
+
+/// Relays everything to the next processor, errors included, to check that an error coming
+/// from a lower processor is logged once, by the processor that raised it
+struct VdpForward;
+
+impl DeliveryProcessor for VdpForward {
+    fn name() -> &'static CStr {
+        c"vdp_forward"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VdpForward)
+    }
+
+    fn push(&mut self, ctx: &mut DeliveryProcCtx, act: VdpAction, buf: &[u8]) -> PushResult {
+        ctx.push(act, buf)
+    }
+}
+
+/// Refuses to start, to check that an `InitResult::Err` message is logged and the delivery fails
+struct VdpFailInit;
+
+impl DeliveryProcessor for VdpFailInit {
+    fn name() -> &'static CStr {
+        c"vdp_fail_init"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        InitResult::Err("vdp_fail_init: refusing to start".into())
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        // never called: new() always fails
+        PushResult::Err
+    }
+}
+
+/// Always bypassed, to check that `InitResult::Pass` lets the body through untouched
+struct VdpPass;
+
+impl DeliveryProcessor for VdpPass {
+    fn name() -> &'static CStr {
+        c"vdp_pass"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        InitResult::Pass
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        // never called: new() always passes; failing makes a wrong call visible
+        PushResult::Err
+    }
+}
+
+/// Fails with a custom message using `FetchProcCtx::error()`
+struct VfpMsg;
+
+impl FetchProcessor for VfpMsg {
+    fn name() -> &'static CStr {
+        c"vfp_msg"
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VfpMsg)
+    }
+
+    fn pull(&mut self, ctx: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        ctx.error("vfp_msg: custom pull error")
+    }
+}
+
+/// Calls `error()` but returns `Ok(0)`: the fetch must still fail, without panicking the child
+struct VfpMsgIgnored;
+
+impl FetchProcessor for VfpMsgIgnored {
+    fn name() -> &'static CStr {
+        c"vfp_msg_ignored"
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VfpMsgIgnored)
+    }
+
+    fn pull(&mut self, ctx: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        let _ = ctx.error("vfp_msg_ignored: custom pull error");
+        PullResult::Ok(0)
+    }
+}
+
+/// Calls `error()` in `new()` but returns `Ok`: the fetch must still fail
+struct VfpMsgInit;
+
+impl FetchProcessor for VfpMsgInit {
+    fn name() -> &'static CStr {
+        c"vfp_msg_init"
+    }
+
+    fn new(_: &mut Ctx, vfp_ctx: &mut FetchProcCtx) -> InitResult<Self> {
+        let _ = vfp_ctx.error("vfp_msg_init: custom init error");
+        InitResult::Ok(VfpMsgInit)
+    }
+
+    fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        // never called: new() always fails
+        PullResult::Err
+    }
+}
+
+/// Calls `error()` in `new()`, then also returns `Err`: only the first message is logged
+struct VfpMsgInitErr;
+
+impl FetchProcessor for VfpMsgInitErr {
+    fn name() -> &'static CStr {
+        c"vfp_msg_init_err"
+    }
+
+    fn new(_: &mut Ctx, vfp_ctx: &mut FetchProcCtx) -> InitResult<Self> {
+        let _ = vfp_ctx.error("vfp_msg_init_err: first error");
+        InitResult::Err("vfp_msg_init_err: second error".into())
+    }
+
+    fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        // never called: new() always fails
+        PullResult::Err
+    }
+}
+
+/// Fails with a custom message using `DeliveryProcCtx::error()`
+struct VdpMsg;
+
+impl DeliveryProcessor for VdpMsg {
+    fn name() -> &'static CStr {
+        c"vdp_msg"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VdpMsg)
+    }
+
+    fn push(&mut self, ctx: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        ctx.error("vdp_msg: custom push error")
+    }
+}
+
+/// Calls `error()` but returns `Ok`: the delivery must still fail
+struct VdpMsgIgnored;
+
+impl DeliveryProcessor for VdpMsgIgnored {
+    fn name() -> &'static CStr {
+        c"vdp_msg_ignored"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VdpMsgIgnored)
+    }
+
+    fn push(&mut self, ctx: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        let _ = ctx.error("vdp_msg_ignored: custom push error");
+        PushResult::Ok
+    }
+}
+
+/// Calls `error()` in `new()` but returns `Ok`: the delivery must still fail
+struct VdpMsgInit;
+
+impl DeliveryProcessor for VdpMsgInit {
+    fn name() -> &'static CStr {
+        c"vdp_msg_init"
+    }
+
+    fn new(_: &mut Ctx, vdp_ctx: &mut DeliveryProcCtx) -> InitResult<Self> {
+        let _ = vdp_ctx.error("vdp_msg_init: custom init error");
+        InitResult::Ok(VdpMsgInit)
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        // never called: new() always fails
+        PushResult::Err
+    }
+}
+
+/// Calls `error()` in `new()`, then also returns `Err`: only the first message is logged
+struct VdpMsgInitErr;
+
+impl DeliveryProcessor for VdpMsgInitErr {
+    fn name() -> &'static CStr {
+        c"vdp_msg_init_err"
+    }
+
+    fn new(_: &mut Ctx, vdp_ctx: &mut DeliveryProcCtx) -> InitResult<Self> {
+        let _ = vdp_ctx.error("vdp_msg_init_err: first error");
+        InitResult::Err("vdp_msg_init_err: second error".into())
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        // never called: new() always fails
+        PushResult::Err
     }
 }
 
@@ -358,5 +671,38 @@ struct NoPipeBackend;
 impl VclBackend<()> for NoPipeBackend {
     fn get_response(&self, _: &mut Ctx) -> VclResult<Option<()>> {
         Ok(None)
+    }
+}
+
+struct FailBodyTest {
+    backend: Backend<FailBodyBackend, FailBody>,
+}
+
+/// Answers 200 with a body that `FailBody` fails to produce in full
+struct FailBodyBackend;
+
+impl VclBackend<FailBody> for FailBodyBackend {
+    fn get_response(&self, ctx: &mut Ctx) -> VclResult<Option<FailBody>> {
+        let beresp = ctx.http_beresp.as_mut().ok_or("fail_body: no beresp")?;
+        beresp.set_status(200);
+        Ok(Some(FailBody { first: true }))
+    }
+}
+
+/// Sends `01234`, then fails: the fetch must fail instead of keeping a truncated body
+struct FailBody {
+    first: bool,
+}
+
+impl VclResponse for FailBody {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, VclError> {
+        if !self.first {
+            return Err("fail_body: read failed".into());
+        }
+        self.first = false;
+        let chunk = b"01234";
+        let n = chunk.len().min(buf.len());
+        buf[..n].copy_from_slice(&chunk[..n]);
+        Ok(n)
     }
 }

@@ -1,0 +1,67 @@
+varnishtest "vfp/vdp: error() fails processing even if the processor ignores it"
+
+server s1 -repeat 4 {
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_backend_response {
+        if (bereq.http.vfp) {
+            set beresp.filters = bereq.http.vfp;
+            set beresp.do_stream = false;
+        }
+    }
+
+    sub vcl_deliver {
+        if (req.http.vdp) {
+            set resp.filters = req.http.vdp;
+        }
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    fail add * FetchError "Fetch filter"
+    fail add * Error "Delivery filter"
+    expect * * FetchError "^vfp_msg_ignored: custom pull error$"
+    expect * * FetchError "^vfp_msg_init: custom init error$"
+    expect * * Error "^vdp_msg_ignored: custom push error$"
+    expect * * Error "^vdp_msg_init: custom init error$"
+    expect * = End
+    fail clear
+} -start
+
+# pull() returns Ok(0) after error(): without the guard, AZ(vfc->failed) panics the child
+client c1 {
+    txreq -url "/1" -hdr "vfp: vfp_msg_ignored"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# new() returns Ok after error(): same assert without the guard
+client c2 {
+    txreq -url "/2" -hdr "vfp: vfp_msg_init"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# push() returns Ok after error(): the latched error still stops the delivery
+client c3 {
+    txreq -url "/3" -hdr "vdp: vdp_msg_ignored"
+    rxresphdrs
+    expect resp.status == 200
+    expect_close
+} -run
+
+# new() returns Ok after error(): without the guard VDP_Push() resets the error and
+# the full body is delivered; with it, "Failure to push processors" and no response
+client c4 {
+    txreq -url "/4" -hdr "vdp: vdp_msg_init"
+    expect_close
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0

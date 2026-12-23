@@ -1,0 +1,97 @@
+varnishtest "vfp: PullResult::Err fails the fetch"
+
+barrier b1 cond 2
+
+# Varnish closes the backend connection after each failed fetch
+server s1 {
+    rxreq
+    txresp -body "01234!6789"
+
+    accept
+    rxreq
+    txresp -body "01234!6789"
+
+    # send a sane first chunk, and the failing one only once the client got the first
+    accept
+    rxreq
+    txresp -nolen -hdr "Transfer-Encoding: chunked"
+    chunked "0123456789"
+    barrier b1 sync
+    chunked "!"
+    chunkedlen 0
+
+    accept
+    rxreq
+    txresp -body "01234!6789"
+
+    accept
+    rxreq
+    txresp -body "0123456789"
+} -start
+
+varnish v1 -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_backend_response {
+        set beresp.filters = bereq.http.filters;
+        if (bereq.http.no-stream) {
+            set beresp.do_stream = false;
+        }
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    fail add * FetchError "vfp_forward"
+    expect * * FetchError "^Fetch filter vfp_fail_pull failed$"
+    expect * * FetchError "^Fetch filter vfp_fail_pull failed$"
+    expect * * FetchError "^Fetch filter vfp_fail_pull failed$"
+    expect * * FetchError "^Fetch filter vfp_fail_pull failed$"
+    expect * = End
+    fail clear
+} -start
+
+# not streaming: the fetch fails before anything is sent, the client gets a 503
+client c1 {
+    txreq -url "/nostream" -hdr "filters: vfp_fail_pull" -hdr "no-stream: 1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# the failed object must not have been cached
+client c2 {
+    txreq -url "/nostream" -hdr "filters: vfp_fail_pull" -hdr "no-stream: 1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# streaming: the headers and the first chunk are already gone when the processor
+# fails, all Varnish can do is to close the connection before the end of the body
+client c3 {
+    txreq -url "/stream" -hdr "filters: vfp_fail_pull"
+    rxresphdrs
+    expect resp.status == 200
+    rxchunk
+    expect resp.chunklen == 10
+    barrier b1 sync
+    expect_close
+} -run
+
+# vfp_forward (listed last, so pulled first) relays the error of vfp_fail_pull:
+# only the original error is logged
+client c4 {
+    txreq -url "/forward" -hdr "filters: vfp_fail_pull vfp_forward" -hdr "no-stream: 1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+# no marker in the body: the processor is transparent
+client c5 {
+    txreq -url "/ok" -hdr "filters: vfp_fail_pull"
+    rxresp
+    expect resp.status == 200
+    expect resp.body == "0123456789"
+} -run
+
+varnish v1 -expect MGT.child_panic == 0
