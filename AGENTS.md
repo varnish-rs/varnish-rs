@@ -30,6 +30,10 @@ Use `just` (install: `cargo install just`). Key recipes:
 
 `just test` runs real `.vtc` files via `run_vtc_tests!`, which shells out to `varnishtest` binary and forks real `varnishd` — needs working Varnish install, not just headers.
 
+## Varnish knowledge
+
+For Varnish behaviour, VCL or VTC, use the `varnish` agent skill if it is installed (`npx skills add varnish/skill-varnish`). For this repo's own internals, these guides and the code win.
+
 ## Gotchas
 
 - **macOS linking**: VMODs reference `VRT_*`/`VSL*`/`WS_*`/`BS_*` symbols living in `varnishd` binary, not `libvarnishapi`. Linux resolves at `dlopen` (flat namespace); macOS needs `-Wl,-undefined,dynamic_lookup` at link time. Repo's `.cargo/config.toml` sets this for in-tree builds; downstream VMOD crates need same snippet. See CONTRIBUTING.md.
