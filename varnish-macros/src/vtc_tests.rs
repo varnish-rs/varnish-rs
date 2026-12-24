@@ -14,11 +14,7 @@ struct VtcTestsInput {
 impl Parse for VtcTestsInput {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let glob_pattern: LitStr = input.parse()?;
-        let debug = if input.parse::<syn::Token![,]>().is_ok() {
-            input.parse::<LitBool>()?.value()
-        } else {
-            false
-        };
+        let debug = input.parse::<syn::Token![,]>().is_ok() && input.parse::<LitBool>()?.value();
         Ok(VtcTestsInput {
             glob_pattern,
             debug,
