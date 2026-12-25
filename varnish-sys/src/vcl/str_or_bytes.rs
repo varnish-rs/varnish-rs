@@ -20,7 +20,7 @@ impl<'a> From<&'a String> for StrOrBytes<'a> {
 
 impl<'a> From<&'a [u8]> for StrOrBytes<'a> {
     fn from(value: &'a [u8]) -> Self {
-        from_utf8(value).map_or_else(|_| StrOrBytes::Bytes(value), StrOrBytes::Utf8)
+        from_utf8(value).map_or(StrOrBytes::Bytes(value), StrOrBytes::Utf8)
     }
 }
 
