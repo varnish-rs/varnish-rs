@@ -138,7 +138,7 @@ jobs:
         run: just test
 
   # This job passes only if all the previous jobs succeeded, or were skipped because they are not needed.
-  # Don't look for 'failure' and 'cancelled' instead: a job that never got a runner has neither.
+  # Don't look for 'failure' and 'cancelled' instead: a job that never got a runner is 'abandoned'.
   ci-passed:
     needs: [ test, test-varnish-ver, test-vrt-abi, test-msrv, test-docs-rs, test-macos ]
     if: always()
