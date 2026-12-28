@@ -137,15 +137,17 @@ jobs:
       - name: Run tests
         run: just test
 
-  # This job checks if any of the previous jobs failed or were canceled.
-  # This approach also allows some jobs to be skipped if they are not needed.
+  # This job passes only if all the previous jobs succeeded, or were skipped because they are not needed.
+  # Don't look for 'failure' and 'cancelled' instead: a job that never got a runner is 'abandoned'.
   ci-passed:
     needs: [ test, test-varnish-ver, test-vrt-abi, test-msrv, test-docs-rs, test-macos ]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        run: exit 1
+      - name: Check the result of each job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | ., all(. == "success" or . == "skipped")' <<< "$NEEDS"
 
   # Release unpublished packages or create a PR with changes
   release-plz:
