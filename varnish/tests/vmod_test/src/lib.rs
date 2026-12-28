@@ -23,7 +23,7 @@ mod rustest {
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
     use std::time::Duration;
 
-    use varnish::ffi::{VCL_BACKEND, VCL_BLOB, VCL_STRING};
+    use varnish::ffi::{VCL_BACKEND, VCL_BLOB, VCL_STRING, VCL_TIME};
     use varnish::vcl::{
         Backend, CowProbe, Ctx, DeliveryFilters, Director, Event, FetchFilters, Probe, Request,
         VclError, Workspace,
@@ -210,6 +210,11 @@ mod rustest {
 
     pub fn out_res_duration() -> Result<Duration, &'static str> {
         Ok(Duration::new(0, 0))
+    }
+
+    /// Return the raw number of seconds of `time`
+    pub fn time_secs(time: VCL_TIME) -> String {
+        time.0 .0.to_string()
     }
 
     pub fn build_ip4() -> SocketAddr {

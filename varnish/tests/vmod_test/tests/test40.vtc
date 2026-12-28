@@ -1,0 +1,27 @@
+varnishtest "a VCL_TIME argument receives any value, NaN and infinity included"
+
+varnish v1 -vcl {
+    import std;
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.valid = rustest.time_secs(std.time(real = 1.5));
+        set resp.http.nan = rustest.time_secs(now + 0s / 0.0);
+        set resp.http.infinity = rustest.time_secs(now - 1s / 0.0);
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+    expect resp.http.valid == "1.5"
+    expect resp.http.nan == "NaN"
+    expect resp.http.infinity == "-inf"
+} -run

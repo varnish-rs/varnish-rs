@@ -331,28 +331,30 @@ default_null_ptr!(VCL_STRANDS);
 //
 // VCL_TIME
 //
-impl From<VCL_TIME> for SystemTime {
-    fn from(value: VCL_TIME) -> Self {
+impl TryFrom<VCL_TIME> for Option<SystemTime> {
+    type Error = VclError;
+    fn try_from(value: VCL_TIME) -> Result<Self, Self::Error> {
+        value.try_into().map(Some)
+    }
+}
+/// Fails if the value is NaN, infinite or out of range for a `SystemTime`. Times before 1970 are
+/// valid.
+impl TryFrom<VCL_TIME> for SystemTime {
+    type Error = VclError;
+    fn try_from(value: VCL_TIME) -> Result<Self, Self::Error> {
         // seconds are stored in `VCL_TIME(vtim_real(f64))`
         let secs = value.0 .0;
-
-        // Reject NaN/Inf and out-of-range values by falling back to UNIX_EPOCH.
-        if !secs.is_finite() {
-            return UNIX_EPOCH;
-        }
-
-        if secs >= 0.0 {
-            Duration::try_from_secs_f64(secs)
-                .ok()
-                .and_then(|dur| UNIX_EPOCH.checked_add(dur))
-                .unwrap_or(UNIX_EPOCH)
-        } else {
-            // Allow times before UNIX_EPOCH by subtracting the positive duration.
-            Duration::try_from_secs_f64(-secs)
-                .ok()
-                .and_then(|dur| UNIX_EPOCH.checked_sub(dur))
-                .unwrap_or(UNIX_EPOCH)
-        }
+        // an error for NaN and infinity too
+        Duration::try_from_secs_f64(secs.abs())
+            .ok()
+            .and_then(|dur| {
+                if secs < 0.0 {
+                    UNIX_EPOCH.checked_sub(dur)
+                } else {
+                    UNIX_EPOCH.checked_add(dur)
+                }
+            })
+            .ok_or_else(|| VclError::new(format!("time can't be NaN or out of range, got {secs}")))
     }
 }
 
@@ -586,5 +588,29 @@ mod tests {
         assert_eq!(dur(1.5), Ok(Some(Duration::from_millis(1500))));
         // an error, not `None`, which means that the argument was left out
         assert!(dur(-1.0).is_err());
+    }
+
+    #[test]
+    fn time_from_vcl() {
+        let time =
+            |secs| SystemTime::try_from(VCL_TIME(vtim_real(secs))).map_err(|e| e.to_string());
+
+        assert_eq!(time(0.0), Ok(UNIX_EPOCH));
+        assert_eq!(time(1.5), Ok(UNIX_EPOCH + Duration::from_millis(1500)));
+        assert_eq!(time(-1.5), Ok(UNIX_EPOCH - Duration::from_millis(1500)));
+    }
+
+    #[test]
+    fn nan_or_out_of_range_time_from_vcl_is_an_error() {
+        let time =
+            |secs| SystemTime::try_from(VCL_TIME(vtim_real(secs))).map_err(|e| e.to_string());
+        let err = |secs| Err(format!("time can't be NaN or out of range, got {secs}"));
+
+        assert_eq!(time(f64::NAN), err("NaN"));
+        assert_eq!(time(f64::INFINITY), err("inf"));
+        assert_eq!(time(f64::NEG_INFINITY), err("-inf"));
+        // too large for a `SystemTime`, but not for the `Duration` since 1970
+        assert_eq!(time(1e19), err("10000000000000000000"));
+        assert_eq!(time(-1e19), err("-10000000000000000000"));
     }
 }

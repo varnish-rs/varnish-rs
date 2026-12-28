@@ -396,6 +396,8 @@ impl ParamTy {
                 return Some(Self::VclType("VCL_DURATION"));
             } else if ident == "VCL_SUB" {
                 return Some(Self::VclType("VCL_SUB"));
+            } else if ident == "VCL_TIME" {
+                return Some(Self::VclType("VCL_TIME"));
             } else if ident == "Subroutine" {
                 return Some(Self::Sub);
             }

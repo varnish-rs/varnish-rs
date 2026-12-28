@@ -72,7 +72,8 @@ impl BackendRef {
     pub fn probe(&self, ctx: &crate::vcl::Ctx) -> ProbeResult {
         let mut changed = VCL_TIME::default();
         let healthy = unsafe { ffi::VRT_Healthy(ctx.raw, self.bep, &raw mut changed).into() };
-        let last_changed = <VCL_TIME as Into<SystemTime>>::into(changed);
+        // This comes from the director, not from VCL: a bad value isn't worth an error
+        let last_changed = changed.try_into().unwrap_or(SystemTime::UNIX_EPOCH);
         ProbeResult {
             healthy,
             last_changed,

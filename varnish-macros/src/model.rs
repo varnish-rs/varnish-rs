@@ -303,12 +303,11 @@ impl ParamTy {
             | Self::CStr
             | Self::F64
             | Self::I64
-            | Self::SystemTime
             | Self::SocketAddr
             | Self::Sub
             | Self::VclType(_) => false,
             // `Probe` and `ProbeCow` hold durations
-            Self::Duration | Self::Probe | Self::ProbeCow | Self::Str => true,
+            Self::Duration | Self::Probe | Self::ProbeCow | Self::Str | Self::SystemTime => true,
         }
     }
 }

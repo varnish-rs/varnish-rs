@@ -19,6 +19,41 @@ mod args {
         unsafe extern "C" fn vmod_c_arg_subroutine(__ctx: *mut vrt_ctx, _sub: VCL_SUB) {
             super::arg_subroutine(_sub.into())
         }
+        unsafe extern "C" fn vmod_c_arg_time(__ctx: *mut vrt_ctx, _v: VCL_TIME) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::arg_time(_v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        #[repr(C)]
+        struct arg_vmod_args_opt_time {
+            valid__v: c_char,
+            _v: VCL_TIME,
+        }
+        unsafe extern "C" fn vmod_c_opt_time(
+            __ctx: *mut vrt_ctx,
+            __args: *const arg_vmod_args_opt_time,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::opt_time(
+                        if __args.valid__v != 0 { __args._v.try_into()? } else { None },
+                    ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
         unsafe extern "C" fn vmod_c_arg_vcl_duration(
             __ctx: *mut vrt_ctx,
             _v: VCL_DURATION,
@@ -41,10 +76,38 @@ mod args {
                 if __args.valid__v != 0 { __args._v.into() } else { None },
             )
         }
+        unsafe extern "C" fn vmod_c_arg_vcl_time(__ctx: *mut vrt_ctx, _v: VCL_TIME) {
+            super::arg_vcl_time(_v.into())
+        }
+        #[repr(C)]
+        struct arg_vmod_args_opt_vcl_time {
+            valid__v: c_char,
+            _v: VCL_TIME,
+        }
+        unsafe extern "C" fn vmod_c_opt_vcl_time(
+            __ctx: *mut vrt_ctx,
+            __args: *const arg_vmod_args_opt_vcl_time,
+        ) {
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            super::opt_vcl_time(
+                if __args.valid__v != 0 { __args._v.into() } else { None },
+            )
+        }
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_arg_subroutine: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, _sub: VCL_SUB),
+            >,
+            vmod_c_arg_time: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _v: VCL_TIME),
+            >,
+            vmod_c_opt_time: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __args: *const arg_vmod_args_opt_time,
+                ),
             >,
             vmod_c_arg_vcl_duration: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, _v: VCL_DURATION),
@@ -55,18 +118,31 @@ mod args {
                     __args: *const arg_vmod_args_opt_vcl_duration,
                 ),
             >,
+            vmod_c_arg_vcl_time: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _v: VCL_TIME),
+            >,
+            vmod_c_opt_vcl_time: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __args: *const arg_vmod_args_opt_vcl_time,
+                ),
+            >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
             vmod_c_arg_subroutine: Some(vmod_c_arg_subroutine),
+            vmod_c_arg_time: Some(vmod_c_arg_time),
+            vmod_c_opt_time: Some(vmod_c_opt_time),
             vmod_c_arg_vcl_duration: Some(vmod_c_arg_vcl_duration),
             vmod_c_opt_vcl_duration: Some(vmod_c_opt_vcl_duration),
+            vmod_c_arg_vcl_time: Some(vmod_c_arg_vcl_time),
+            vmod_c_opt_vcl_time: Some(vmod_c_opt_vcl_time),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]
         pub static Vmod_args_Data: vmod_data = vmod_data {
             vrt_major: 0,
             vrt_minor: 0,
-            file_id: c"5c5e266e3e6327b2e4a00deb671063c916cce5212690b22b48e1a999399effcc"
+            file_id: c"2dc8eb17827b7177c08f5455e29b1fdf200b8a267f11577192bbce557d3510ef"
                 .as_ptr(),
             name: c"args".as_ptr(),
             func_name: c"Vmod_vmod_args_Func".as_ptr(),
@@ -80,9 +156,14 @@ mod args {
         };
         const JSON: &CStr = c"(moved to @json.snap files)";
     }
-    use varnish::ffi::VCL_DURATION;
+    use std::time::SystemTime;
+    use varnish::ffi::{VCL_DURATION, VCL_TIME};
     use varnish::vcl::subroutine::Subroutine;
     pub fn arg_subroutine(_sub: Subroutine) {}
+    pub fn arg_time(_v: SystemTime) {}
+    pub fn opt_time(_v: Option<SystemTime>) {}
     pub fn arg_vcl_duration(_v: VCL_DURATION) {}
     pub fn opt_vcl_duration(_v: Option<VCL_DURATION>) {}
+    pub fn arg_vcl_time(_v: VCL_TIME) {}
+    pub fn opt_vcl_time(_v: Option<VCL_TIME>) {}
 }
