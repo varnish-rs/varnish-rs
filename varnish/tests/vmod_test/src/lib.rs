@@ -3,12 +3,13 @@
 use std::ffi::CStr;
 use std::io::Write;
 use std::net::TcpStream;
+use std::time::SystemTime;
 
 use varnish::ffi::VdpAction;
 use varnish::vcl::{
-    Backend, Ctx, DeliveryProcCtx, DeliveryProcessor, FetchProcCtx, FetchProcessor, HttpHeaders,
-    InitResult, LogTag, PullResult, PushResult, StreamClose, VclBackend, VclError, VclResponse,
-    VclResult,
+    Backend, BackendRef, Ctx, DeliveryProcCtx, DeliveryProcessor, Director, FetchProcCtx,
+    FetchProcessor, HttpHeaders, InitResult, LogTag, ProbeResult, PullResult, PushResult,
+    StreamClose, VclBackend, VclDirector, VclError, VclResponse, VclResult,
 };
 use varnish::vmod;
 
@@ -24,15 +25,15 @@ mod rustest {
 
     use varnish::ffi::{VCL_BACKEND, VCL_BLOB, VCL_STRING};
     use varnish::vcl::{
-        Backend, CowProbe, Ctx, DeliveryFilters, Event, FetchFilters, Probe, Request, VclError,
-        Workspace,
+        Backend, CowProbe, Ctx, DeliveryFilters, Director, Event, FetchFilters, Probe, Request,
+        VclError, Workspace,
     };
 
     use super::{
-        FailBodyBackend, FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest,
-        VdpFailInit, VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr,
-        VdpPass, VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit,
-        VfpMsgInitErr,
+        DefaultReportDirector, DefaultReportDirectorTest, FailBodyBackend, FailBodyTest,
+        NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, VdpFailInit, VdpFailPush,
+        VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr, VdpPass, VfpFailInit,
+        VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit, VfpMsgInitErr,
     };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
@@ -76,6 +77,17 @@ mod rustest {
 
         pub unsafe fn backend(&self) -> VCL_BACKEND {
             self.backend.as_ref().vcl_ptr()
+        }
+    }
+
+    /// A director that keeps the default `report*()` callbacks, to test `backend.list`
+    impl DefaultReportDirectorTest {
+        pub fn new_default_report_director(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+        ) -> Result<Self, VclError> {
+            let director = Director::new(ctx, "default_report_test", name, DefaultReportDirector)?;
+            Ok(DefaultReportDirectorTest { director })
         }
     }
 
@@ -704,5 +716,26 @@ impl VclResponse for FailBody {
         let n = chunk.len().min(buf.len());
         buf[..n].copy_from_slice(&chunk[..n]);
         Ok(n)
+    }
+}
+
+struct DefaultReportDirectorTest {
+    #[expect(dead_code)]
+    director: Director<DefaultReportDirector>,
+}
+
+/// Keeps the default `report*()` callbacks, to test what `backend.list` prints for them.
+struct DefaultReportDirector;
+
+impl VclDirector for DefaultReportDirector {
+    fn resolve(&self, _: &mut Ctx) -> Option<BackendRef> {
+        None
+    }
+
+    fn probe(&self, _: &mut Ctx) -> ProbeResult {
+        ProbeResult {
+            healthy: true,
+            last_changed: SystemTime::UNIX_EPOCH,
+        }
     }
 }

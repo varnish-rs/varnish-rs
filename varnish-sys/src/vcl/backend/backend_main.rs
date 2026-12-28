@@ -208,16 +208,16 @@ pub trait VclBackend<T: VclResponse> {
     /// Corresponds to the `list` callback in `vdi_methods` when `-j` is passed.
     fn report_json(&self, ctx: &mut Ctx, vsb: &mut Buffer) {
         let state = if self.probe(ctx).0 { "healthy" } else { "sick" };
-        vsb.write(&"[0, 0, ").expect("VSB write must succeed");
+        vsb.write(&"[0, 0, \"").expect("VSB write must succeed");
         vsb.write(&state).expect("VSB write must succeed");
-        vsb.write(&"]").expect("VSB write must succeed");
+        vsb.write(&"\"]").expect("VSB write must succeed");
     }
 
     /// Generate detailed JSON report output for `varnishadm backend.list -j -p`
     ///
     /// Corresponds to the `list` callback in `vdi_methods` when both `-j` and `-p` are passed.
     fn report_details_json(&self, _ctx: &mut Ctx, vsb: &mut Buffer) {
-        let _ = vsb.write(&"{}");
+        let _ = vsb.write(&"{},\n");
     }
 }
 

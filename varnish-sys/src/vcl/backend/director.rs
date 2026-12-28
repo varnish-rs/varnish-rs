@@ -54,7 +54,7 @@ pub trait VclDirector {
     ///
     /// Corresponds to the `list` callback in `vdi_methods` when both `-j` and `-p` are passed.
     fn report_details_json(&self, _ctx: &mut Ctx, vsb: &mut Buffer) {
-        let _ = vsb.write(&"{}");
+        let _ = vsb.write(&"{},\n");
     }
 
     /// Called when the VCL temperature changes or is discarded

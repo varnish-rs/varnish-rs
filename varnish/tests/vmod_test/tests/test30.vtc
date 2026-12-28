@@ -1,0 +1,23 @@
+varnishtest "backend.list -j is valid JSON with the default report callbacks"
+
+# NoPipeBackend and DefaultReportDirector keep the default report_json() and
+# report_details_json(). What they write must stay valid JSON once Varnish has
+# wrapped it, in the shape Varnish's own backends use without a probe.
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new be = rustest.new_no_pipe_backend();
+        new dir = rustest.new_default_report_director();
+    }
+} -start
+
+# -clijson fails the test when the answer isn't valid JSON
+varnish v1 -clijson "backend.list -j"
+varnish v1 -cliexpect {"probe_message": \[0, 0, "healthy"\]} "backend.list -j"
+
+varnish v1 -clijson "backend.list -j -p"
+varnish v1 -cliexpect {"probe_details": \{\},} "backend.list -j -p"
