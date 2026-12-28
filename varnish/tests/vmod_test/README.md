@@ -135,3 +135,9 @@ from `VclResponse::read()` fails the fetch
 ### Constructor `rustest.new_fail_body_backend()`
 
 ### Method `BACKEND <object>.backend()`
+
+## Object `DefaultReportDirectorTest`
+
+A director that keeps the default `report*()` callbacks, to test `backend.list`
+
+### Constructor `rustest.new_default_report_director()`
