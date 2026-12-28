@@ -201,48 +201,33 @@ mod tests {
 
     #[test]
     fn probe_round_trips_through_vcl() {
-        let mut test_ws = TestWS::new(256);
-        let mut ws = test_ws.workspace();
-        let probe = Probe {
-            request: Request::Url("/health"),
-            timeout: Duration::from_secs(1),
-            interval: Duration::from_secs(2),
-            exp_status: 204,
-            window: 6,
-            threshold: 4,
-            initial: 3,
-            expect_close: false,
-        };
-        let back: CowProbe<'_> = from_vcl_probe(into_vcl_probe(probe, &mut ws).unwrap()).unwrap();
-        assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
-        assert_eq!(back.timeout, Duration::from_secs(1));
-        assert_eq!(back.interval, Duration::from_secs(2));
-        assert_eq!(back.exp_status, 204);
-        assert_eq!(back.window, 6);
-        assert_eq!(back.threshold, 4);
-        assert_eq!(back.initial, 3);
-        assert!(!back.expect_close);
-        assert!(!back.to_owned().expect_close);
-    }
-
-    #[test]
-    fn probe_expect_close_sets_exp_close() {
         for (expect_close, exp_close) in [(true, 1), (false, 0)] {
             let mut test_ws = TestWS::new(256);
             let mut ws = test_ws.workspace();
             let probe = Probe {
                 request: Request::Url("/health"),
-                timeout: Duration::ZERO,
-                interval: Duration::ZERO,
-                exp_status: 0,
-                window: 0,
-                threshold: 0,
-                initial: c_uint::MAX,
+                timeout: Duration::from_secs(1),
+                interval: Duration::from_secs(2),
+                exp_status: 204,
+                window: 6,
+                threshold: 4,
+                initial: 3,
                 expect_close,
             };
             let vcl_probe = into_vcl_probe(probe, &mut ws).unwrap();
             let raw = unsafe { vcl_probe.0.as_ref() }.unwrap();
-            assert_eq!(raw.exp_close, exp_close, "expect_close: {expect_close}");
+            assert_eq!(raw.exp_close, exp_close);
+
+            let back: CowProbe<'_> = from_vcl_probe(vcl_probe).unwrap();
+            assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
+            assert_eq!(back.timeout, Duration::from_secs(1));
+            assert_eq!(back.interval, Duration::from_secs(2));
+            assert_eq!(back.exp_status, 204);
+            assert_eq!(back.window, 6);
+            assert_eq!(back.threshold, 4);
+            assert_eq!(back.initial, 3);
+            assert_eq!(back.expect_close, expect_close);
+            assert_eq!(back.to_owned().expect_close, expect_close);
         }
     }
 
