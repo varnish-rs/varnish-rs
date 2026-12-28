@@ -106,6 +106,8 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 
 ### Function `BLOB rustest.copy_blob()`
 
+### Function `BLOB rustest.build_blob()`
+
 ### Function `STRING rustest.local_socket()`
 
 ### Function `STRING rustest.local_endpoint()`
