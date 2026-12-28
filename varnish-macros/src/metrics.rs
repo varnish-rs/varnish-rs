@@ -223,9 +223,11 @@ fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetric
         };
 
         let doc_str = parse_doc_str(&field.attrs);
-        let mut doc_lines = doc_str.split('\n').filter(|s| !s.is_empty());
-        let oneliner = doc_lines.next().unwrap_or_default().to_string();
-        let docs = doc_lines.next().unwrap_or_default().to_string();
+        // First line: the oneliner. Other lines: the long description, joined by `\n` and with
+        // its inner blank lines, as Varnish's vsctool.py does for the built-in counters.
+        let (oneliner, docs) = doc_str.split_once('\n').unwrap_or((&doc_str, ""));
+        let oneliner = oneliner.to_string();
+        let docs = docs.trim_matches('\n').to_string();
 
         let (level, format) = parse_metric_attributes(
             field,
@@ -335,4 +337,58 @@ pub fn has_repr_c(input: &DeriveInput) -> bool {
 
         matches!(meta, syn::Meta::Path(path) if path.is_ident("C"))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::{parse_quote, DeriveInput};
+
+    use super::{generate_metrics, get_struct_fields};
+
+    #[test]
+    fn field_docs_keep_every_line() {
+        let input: DeriveInput = parse_quote! {
+            struct Stats {
+                /// Short description
+                ///
+                /// First paragraph, line one,
+                /// first paragraph, line two.
+                ///
+                /// Second paragraph.
+                #[counter]
+                paragraphs: AtomicU64,
+
+                /// Short description
+                /// directly followed
+                /// by two more lines.
+                #[counter]
+                no_blank_line: AtomicU64,
+
+                /// Short description
+                #[counter]
+                oneliner_only: AtomicU64,
+
+                #[counter]
+                undocumented: AtomicU64,
+            }
+        };
+        let Ok(metrics) = generate_metrics(get_struct_fields(&input.data)) else {
+            panic!("generate_metrics() failed");
+        };
+        // (oneliner, docs)
+        let texts = |name: &str| (metrics[name].oneliner.as_str(), metrics[name].docs.as_str());
+        assert_eq!(
+            texts("paragraphs"),
+            (
+                "Short description",
+                "First paragraph, line one,\nfirst paragraph, line two.\n\nSecond paragraph."
+            )
+        );
+        assert_eq!(
+            texts("no_blank_line"),
+            ("Short description", "directly followed\nby two more lines.")
+        );
+        assert_eq!(texts("oneliner_only"), ("Short description", ""));
+        assert_eq!(texts("undocumented"), ("", ""));
+    }
 }
