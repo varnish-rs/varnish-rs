@@ -27,7 +27,12 @@ the same value for a given subroutine.
 
 ### Function `TIME timestamp.add_duration(TIME time, DURATION duration)`
 
-Add `time` and `duration` and return the resulting time
+Add `time` and `duration` and return the resulting time. A negative `duration` fails the VCL.
+
+### Function `DURATION timestamp.abs(DURATION duration)`
+
+Return the absolute value of `duration`, e.g. to compare two times whatever their order:
+`timestamp.abs(t1 - t2) < 5s`
 
 ### Function `DURATION timestamp.timestamp()`
 

@@ -234,7 +234,14 @@ mod types {
             __ctx: *mut vrt_ctx,
             _v: VCL_DURATION,
         ) {
-            super::type_duration(_v.into())
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::type_duration(_v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
         }
         #[repr(C)]
         struct arg_vmod_types_opt_duration {
@@ -245,12 +252,21 @@ mod types {
             __ctx: *mut vrt_ctx,
             __args: *const arg_vmod_types_opt_duration,
         ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            super::opt_duration(
-                if __args.valid__v != 0 { __args._v.into() } else { None },
-            )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::opt_duration(
+                        if __args.valid__v != 0 { __args._v.try_into()? } else { None },
+                    ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
         }
         unsafe extern "C" fn vmod_c_to_duration(__ctx: *mut vrt_ctx) -> VCL_DURATION {
             let mut __ctx = Ctx::from_ptr(__ctx);
@@ -517,13 +533,31 @@ mod types {
             __ctx: *mut vrt_ctx,
             __args: *const arg_vmod_types_type_probe,
         ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            super::type_probe(if __args.valid__v != 0 { __args._v.into() } else { None })
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::type_probe(
+                        if __args.valid__v != 0 { __args._v.try_into()? } else { None },
+                    ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
         }
         unsafe extern "C" fn vmod_c_type_probe_req(__ctx: *mut vrt_ctx, _v: VCL_PROBE) {
-            super::type_probe_req(_v.into())
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::type_probe_req(_v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
         }
         unsafe extern "C" fn vmod_c_to_probe(__ctx: *mut vrt_ctx) -> VCL_PROBE {
             let mut __ctx = Ctx::from_ptr(__ctx);
@@ -556,18 +590,34 @@ mod types {
             __ctx: *mut vrt_ctx,
             __args: *const arg_vmod_types_type_cow_probe,
         ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            super::type_cow_probe(
-                if __args.valid__v != 0 { __args._v.into() } else { None },
-            )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::type_cow_probe(
+                        if __args.valid__v != 0 { __args._v.try_into()? } else { None },
+                    ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
         }
         unsafe extern "C" fn vmod_c_type_cow_probe_req(
             __ctx: *mut vrt_ctx,
             _v: VCL_PROBE,
         ) {
-            super::type_cow_probe_req(_v.into())
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::type_cow_probe_req(_v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
         }
         unsafe extern "C" fn vmod_c_to_cow_probe(__ctx: *mut vrt_ctx) -> VCL_PROBE {
             let mut __ctx = Ctx::from_ptr(__ctx);

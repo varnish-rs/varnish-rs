@@ -19,21 +19,54 @@ mod args {
         unsafe extern "C" fn vmod_c_arg_subroutine(__ctx: *mut vrt_ctx, _sub: VCL_SUB) {
             super::arg_subroutine(_sub.into())
         }
+        unsafe extern "C" fn vmod_c_arg_vcl_duration(
+            __ctx: *mut vrt_ctx,
+            _v: VCL_DURATION,
+        ) {
+            super::arg_vcl_duration(_v.into())
+        }
+        #[repr(C)]
+        struct arg_vmod_args_opt_vcl_duration {
+            valid__v: c_char,
+            _v: VCL_DURATION,
+        }
+        unsafe extern "C" fn vmod_c_opt_vcl_duration(
+            __ctx: *mut vrt_ctx,
+            __args: *const arg_vmod_args_opt_vcl_duration,
+        ) {
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            super::opt_vcl_duration(
+                if __args.valid__v != 0 { __args._v.into() } else { None },
+            )
+        }
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_arg_subroutine: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, _sub: VCL_SUB),
             >,
+            vmod_c_arg_vcl_duration: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _v: VCL_DURATION),
+            >,
+            vmod_c_opt_vcl_duration: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __args: *const arg_vmod_args_opt_vcl_duration,
+                ),
+            >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
             vmod_c_arg_subroutine: Some(vmod_c_arg_subroutine),
+            vmod_c_arg_vcl_duration: Some(vmod_c_arg_vcl_duration),
+            vmod_c_opt_vcl_duration: Some(vmod_c_opt_vcl_duration),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]
         pub static Vmod_args_Data: vmod_data = vmod_data {
             vrt_major: 0,
             vrt_minor: 0,
-            file_id: c"34176cf6dcb520aaf98d4735d50abf7d0bdadaa2684e4fee87b6134a14e5f673"
+            file_id: c"5c5e266e3e6327b2e4a00deb671063c916cce5212690b22b48e1a999399effcc"
                 .as_ptr(),
             name: c"args".as_ptr(),
             func_name: c"Vmod_vmod_args_Func".as_ptr(),
@@ -47,6 +80,9 @@ mod args {
         };
         const JSON: &CStr = c"(moved to @json.snap files)";
     }
+    use varnish::ffi::VCL_DURATION;
     use varnish::vcl::subroutine::Subroutine;
     pub fn arg_subroutine(_sub: Subroutine) {}
+    pub fn arg_vcl_duration(_v: VCL_DURATION) {}
+    pub fn opt_vcl_duration(_v: Option<VCL_DURATION>) {}
 }
