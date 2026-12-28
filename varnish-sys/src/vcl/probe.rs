@@ -11,6 +11,7 @@
 
 use std::borrow::Cow;
 use std::ffi::{c_char, c_uint, CStr};
+use std::ptr::null;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -102,8 +103,12 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
     src: Probe<T>,
     ws: &mut Workspace,
 ) -> Result<VCL_PROBE, VclError> {
+    // Every field is listed on purpose: `..Default::default()` would silently zero one that we
+    // forgot, or that a new Varnish added.
     let probe = ws.copy_value(vrt_backend_probe {
         magic: VRT_BACKEND_PROBE_MAGIC,
+        url: null(),
+        request: null(),
         timeout: src.timeout.into(),
         interval: src.interval.into(),
         exp_status: src.exp_status,
@@ -111,7 +116,8 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
         threshold: src.threshold,
         initial: src.initial,
         exp_close: src.expect_close.into(),
-        ..Default::default()
+        #[cfg(varnishsys_90_sslflags)]
+        vcl_name: null(),
     })?;
 
     match src.request {
