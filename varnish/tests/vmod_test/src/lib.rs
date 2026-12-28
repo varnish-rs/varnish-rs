@@ -63,6 +63,31 @@ mod rustest {
         }
     }
 
+    use super::{GetIpBackend, GetIpTest};
+
+    /// A backend whose response gives a fixed address through `VclResponse::get_ip()`, or that
+    /// has no response object at all, to test `beresp.backend.ip`
+    impl GetIpTest {
+        pub fn new_getip_backend(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+            has_response: bool,
+        ) -> Result<Self, VclError> {
+            let backend = Backend::new(
+                ctx,
+                "getip_test",
+                name,
+                GetIpBackend { has_response },
+                false,
+            )?;
+            Ok(GetIpTest { backend })
+        }
+
+        pub unsafe fn backend(&self) -> VCL_BACKEND {
+            self.backend.as_ref().vcl_ptr()
+        }
+    }
+
     /// A backend whose response body fails after the first chunk, to test that an error
     /// from `VclResponse::read()` fails the fetch
     impl FailBodyTest {
@@ -671,6 +696,36 @@ struct NoPipeBackend;
 impl VclBackend<()> for NoPipeBackend {
     fn get_response(&self, _: &mut Ctx) -> VclResult<Option<()>> {
         Ok(None)
+    }
+}
+
+struct GetIpTest {
+    backend: Backend<GetIpBackend, GetIpResponse>,
+}
+
+/// Answers 200 with an empty body. With `has_response`, it comes with a `VclResponse` reporting
+/// a fixed address; without, `get_response()` returns `Ok(None)`
+struct GetIpBackend {
+    has_response: bool,
+}
+
+impl VclBackend<GetIpResponse> for GetIpBackend {
+    fn get_response(&self, _: &mut Ctx) -> VclResult<Option<GetIpResponse>> {
+        Ok(self.has_response.then(|| GetIpResponse {
+            addr: ([192, 0, 2, 1], 8080).into(),
+        }))
+    }
+}
+
+/// An empty body said to come from `addr`. It is not zero-sized on purpose: `get_ip()` has to
+/// read through the pointer that the framework kept
+struct GetIpResponse {
+    addr: std::net::SocketAddr,
+}
+
+impl VclResponse for GetIpResponse {
+    fn get_ip(&self) -> Result<Option<std::net::SocketAddr>, VclError> {
+        Ok(Some(self.addr))
     }
 }
 

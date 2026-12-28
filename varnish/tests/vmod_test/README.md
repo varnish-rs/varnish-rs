@@ -127,6 +127,15 @@ A backend that doesn't implement `pipe()`, to test the default one
 
 ### Method `BACKEND <object>.backend()`
 
+## Object `GetIpTest`
+
+A backend whose response gives a fixed address through `VclResponse::get_ip()`, or that
+has no response object at all, to test `beresp.backend.ip`
+
+### Constructor `rustest.new_getip_backend(BOOL has_response)`
+
+### Method `BACKEND <object>.backend()`
+
 ## Object `FailBodyTest`
 
 A backend whose response body fails after the first chunk, to test that an error

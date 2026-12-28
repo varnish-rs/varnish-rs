@@ -835,6 +835,9 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
             htc.magic = ffi::HTTP_CONN_MAGIC;
             htc.doclose = &raw const ffi::SC_REM_CLOSE[0];
             htc.content_length = 0;
+            // `WS_Alloc()` doesn't zero the memory, and `wrap_getip()` and `wrap_finish()` both
+            // take a non-null `priv_` for a response object
+            htc.priv_ = null_mut();
             match res {
                 None => {
                     htc.body_status = ffi::BS_NONE.as_ptr();
@@ -929,13 +932,11 @@ unsafe extern "C" fn wrap_getip<T: VclResponse>(ctxp: *const vrt_ctx, _be: VCL_B
         .htc
         .as_ref()
         .expect("http_conn must not be null during getip");
-    // FIXME: document why htc does not use a different magic number
-    assert_eq!(htc.magic, ffi::BUSYOBJ_MAGIC);
-    let transfer = htc
-        .priv_
-        .cast::<T>()
-        .as_ref()
-        .expect("http_conn priv_ must not be null during getip");
+    assert_eq!(htc.magic, ffi::HTTP_CONN_MAGIC);
+    // no response object (`get_response()` returned `Ok(None)`): no IP to give
+    let Some(transfer) = htc.priv_.cast::<T>().as_ref() else {
+        return VCL_IP(null());
+    };
 
     let mut ctx = Ctx::from_ptr(ctxp);
 
