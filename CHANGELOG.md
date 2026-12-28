@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
+- **Breaking**: `Probe` has a new `expect_close` field, to be set when building one from Rust. With `true`, the VCL default, the probe fails if the backend does not close the connection within `timeout`, so a `Request::Text` HTTP request should include `Connection: close`. Until now Varnish was always told `false` ([#365](https://github.com/varnish-rs/varnish-rs/issues/365))
 - `varnish_sys::ffi`: libc helpers pulled in from system headers (`strncpy`, `memchr`, `strndup`, ...) now take and return `usize` for `size_t` instead of `c_ulong`. Bindgen now runs with `-fno-builtin`, so that clang >= 23 no longer turns these into opaque `__BindgenOpaqueArray8` types.
 - The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe.
 
@@ -21,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Probes built from a `Probe` now expect the backend to close the connection, like VCL probes do by default: a backend answering the expected status but keeping the connection open past `timeout` was counted as healthy. A VCL probe with `.expect_close = false` passed through a `Probe` now expects the close too, and a `Request::Text` HTTP request should include `Connection: close` ([#365](https://github.com/varnish-rs/varnish-rs/issues/365))
+- A VCL probe now keeps its `.expect_close` when it goes through a `Probe`. It was always turned into `false`, while VCL defaults to `true`, so a backend answering the expected status but keeping the connection open past `timeout` was counted as healthy ([#365](https://github.com/varnish-rs/varnish-rs/issues/365))
 - Keep the indentation of doc comments in the generated VMOD docs: code blocks and nested lists were flattened to the left margin
 - Stop closing the client fd when the `TcpStream` given to `VclBackend::pipe()` is dropped. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included. The stream is now a duplicate of the client connection: dropping it no longer closes Varnish's descriptor, but `shutdown()` and socket options still apply to the connection Varnish holds ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - Accept a VCL probe with neither `.url` nor `.request` as a `Probe` argument, treating it as a `GET /` like Varnish does, instead of panicking

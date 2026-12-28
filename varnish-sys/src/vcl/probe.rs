@@ -28,8 +28,8 @@ pub enum Request<T> {
     Url(T),
     /// Send a raw request string verbatim (e.g. a full HTTP request or a custom protocol message).
     ///
-    /// Varnish waits for the backend to close the connection, so an HTTP request should
-    /// include `Connection: close`.
+    /// With [`Probe::expect_close`], the probe fails unless the backend closes the connection,
+    /// so an HTTP request should include `Connection: close`.
     Text(T),
 }
 
@@ -40,12 +40,8 @@ pub enum Request<T> {
 ///
 /// Apart from the request, a probe coming from VCL is passed through as is: fields left out
 /// of the VCL definition hold the "unset" values documented on each field, not the defaults
-/// Varnish substitutes for them when it starts probing.
-///
-/// The exception is `.expect_close`: Varnish is always given the VCL default, `true`, so the
-/// backend must close the connection within [`timeout`](Self::timeout), or the probe fails.
-/// `Probe` has no field for it, so `.expect_close = false` is lost when a VCL probe goes
-/// through a `Probe`.
+/// Varnish substitutes for them when it starts probing. [`expect_close`](Self::expect_close)
+/// has no "unset" value: it is `true` when left out.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Probe<T = String> {
     /// The request to send on each probe attempt.
@@ -67,6 +63,16 @@ pub struct Probe<T = String> {
     /// [`c_uint::MAX`] means unset: Varnish uses one less than [`threshold`](Self::threshold).
     /// Varnish caps this at the threshold.
     pub initial: c_uint,
+    /// Whether the probe fails if the backend does not close the connection within
+    /// [`timeout`](Self::timeout). `true` is the VCL default. With `false`, Varnish checks
+    /// the response once the backend closes the connection or the timeout is reached.
+    #[serde(default = "default_expect_close")]
+    pub expect_close: bool,
+}
+
+/// The VCL default, for probes serialized without `expect_close`.
+fn default_expect_close() -> bool {
+    true
 }
 
 /// A [`Probe`] that borrows its request string to avoid allocation when converting from VCL.
@@ -86,6 +92,7 @@ impl CowProbe<'_> {
             window: self.window,
             threshold: self.threshold,
             initial: self.initial,
+            expect_close: self.expect_close,
         }
     }
 }
@@ -103,8 +110,7 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
         window: src.window,
         threshold: src.threshold,
         initial: src.initial,
-        // Like a VCL `probe {}`: a poll timeout fails the probe even if a status came in
-        exp_close: 1,
+        exp_close: src.expect_close.into(),
         ..Default::default()
     })?;
 
@@ -139,6 +145,7 @@ pub(crate) fn from_vcl_probe<'a, T: From<Cow<'a, str>>>(value: VCL_PROBE) -> Opt
         window: pr.window,
         threshold: pr.threshold,
         initial: pr.initial,
+        expect_close: pr.exp_close != 0,
     })
 }
 
@@ -169,6 +176,7 @@ mod tests {
             window: 6,
             threshold: 4,
             initial: 3,
+            expect_close: false,
         };
         let back: CowProbe<'_> = from_vcl_probe(into_vcl_probe(probe, &mut ws).unwrap()).unwrap();
         assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
@@ -178,24 +186,47 @@ mod tests {
         assert_eq!(back.window, 6);
         assert_eq!(back.threshold, 4);
         assert_eq!(back.initial, 3);
+        assert!(!back.expect_close);
+        assert!(!back.to_owned().expect_close);
     }
 
     #[test]
-    fn probe_into_vcl_expects_close() {
-        let mut test_ws = TestWS::new(256);
-        let mut ws = test_ws.workspace();
-        let probe = Probe {
-            request: Request::Url("/health"),
-            timeout: Duration::ZERO,
-            interval: Duration::ZERO,
-            exp_status: 0,
-            window: 0,
-            threshold: 0,
-            initial: c_uint::MAX,
-        };
-        let vcl_probe = into_vcl_probe(probe, &mut ws).unwrap();
-        let exp_close = unsafe { vcl_probe.0.as_ref() }.unwrap().exp_close;
-        assert_eq!(exp_close, 1);
+    fn probe_expect_close_sets_exp_close() {
+        for (expect_close, exp_close) in [(true, 1), (false, 0)] {
+            let mut test_ws = TestWS::new(256);
+            let mut ws = test_ws.workspace();
+            let probe = Probe {
+                request: Request::Url("/health"),
+                timeout: Duration::ZERO,
+                interval: Duration::ZERO,
+                exp_status: 0,
+                window: 0,
+                threshold: 0,
+                initial: c_uint::MAX,
+                expect_close,
+            };
+            let vcl_probe = into_vcl_probe(probe, &mut ws).unwrap();
+            let raw = unsafe { vcl_probe.0.as_ref() }.unwrap();
+            assert_eq!(raw.exp_close, exp_close, "expect_close: {expect_close}");
+        }
+    }
+
+    /// Probes serialized before `expect_close` existed must get the VCL default, not `false`.
+    #[test]
+    fn probe_deserialized_without_expect_close_expects_it() {
+        let probe: Probe = serde_json::from_str(
+            r#"{
+                "request": {"Url": "/health"},
+                "timeout": {"secs": 1, "nanos": 0},
+                "interval": {"secs": 5, "nanos": 0},
+                "exp_status": 200,
+                "window": 8,
+                "threshold": 3,
+                "initial": 2
+            }"#,
+        )
+        .unwrap();
+        assert!(probe.expect_close);
     }
 
     #[test]
