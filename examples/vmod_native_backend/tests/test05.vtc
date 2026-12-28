@@ -1,0 +1,36 @@
+varnishtest "A probe built from Rust fails if the backend does not close the connection"
+
+# Answer with the expected status, then keep the connection open past .timeout
+server s0 {
+    rxreq
+    txresp
+    delay 2
+} -dispatch
+
+varnish v1 -vcl {
+    import native_backend from "${vmod}";
+
+    backend default none;
+
+    probe p1 {
+        .url = "/";
+        .timeout = 0.5s;
+        .interval = 0.1s;
+        .initial = 0;
+        .window = 1;
+        .threshold = 1;
+    }
+
+    sub vcl_init {
+        new be1 = native_backend.new("${s0_addr}:${s0_port}", probe=p1);
+    }
+} -start
+
+delay 2
+
+varnish v1 -cliexpect "be1_\\S+\\s+probe\\s+0/1\\s+sick" "backend.list"
+
+# The probe did run, and failed on the missing close
+logexpect l1 -v v1 -d 1 -g raw {
+    expect * 0 Backend_health {^be1_\S+ Still sick 4---Xr-- .* "Poll error }
+} -run

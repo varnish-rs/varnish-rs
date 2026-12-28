@@ -27,6 +27,9 @@ pub enum Request<T> {
     /// what Varnish sends for it.
     Url(T),
     /// Send a raw request string verbatim (e.g. a full HTTP request or a custom protocol message).
+    ///
+    /// Varnish waits for the backend to close the connection, so an HTTP request should
+    /// include `Connection: close`.
     Text(T),
 }
 
@@ -38,6 +41,11 @@ pub enum Request<T> {
 /// Apart from the request, a probe coming from VCL is passed through as is: fields left out
 /// of the VCL definition hold the "unset" values documented on each field, not the defaults
 /// Varnish substitutes for them when it starts probing.
+///
+/// The exception is `.expect_close`: Varnish is always given the VCL default, `true`, so the
+/// backend must close the connection within [`timeout`](Self::timeout), or the probe fails.
+/// `Probe` has no field for it, so `.expect_close = false` is lost when a VCL probe goes
+/// through a `Probe`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Probe<T = String> {
     /// The request to send on each probe attempt.
@@ -95,6 +103,8 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
         window: src.window,
         threshold: src.threshold,
         initial: src.initial,
+        // Like a VCL `probe {}`: a poll timeout fails the probe even if a status came in
+        exp_close: 1,
         ..Default::default()
     })?;
 
@@ -168,6 +178,24 @@ mod tests {
         assert_eq!(back.window, 6);
         assert_eq!(back.threshold, 4);
         assert_eq!(back.initial, 3);
+    }
+
+    #[test]
+    fn probe_into_vcl_expects_close() {
+        let mut test_ws = TestWS::new(256);
+        let mut ws = test_ws.workspace();
+        let probe = Probe {
+            request: Request::Url("/health"),
+            timeout: Duration::ZERO,
+            interval: Duration::ZERO,
+            exp_status: 0,
+            window: 0,
+            threshold: 0,
+            initial: c_uint::MAX,
+        };
+        let vcl_probe = into_vcl_probe(probe, &mut ws).unwrap();
+        let exp_close = unsafe { vcl_probe.0.as_ref() }.unwrap().exp_close;
+        assert_eq!(exp_close, 1);
     }
 
     #[test]
