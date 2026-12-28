@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1](https://github.com/varnish-rs/varnish-rs/compare/v0.8.0...v0.8.1) - 2026-12-28
+
+### Fixed
+
+- fail fetch/delivery when a processor returns an error ([#360](https://github.com/varnish-rs/varnish-rs/pull/360))
+- fix comment ([#326](https://github.com/varnish-rs/varnish-rs/pull/326))
+
+### Other
+
+- Fix the `getip` callback and the partly initialized `http_conn` of Rust backends ([#381](https://github.com/varnish-rs/varnish-rs/pull/381))
+- Pass the `Vsc::new()` prefix as a printf argument, not as the format ([#380](https://github.com/varnish-rs/varnish-rs/pull/380))
+- Emit valid JSON from the default `backend.list` callbacks ([#377](https://github.com/varnish-rs/varnish-rs/pull/377))
+- 0.8+ supports libvarnish 9.0 and 9.1 ([#348](https://github.com/varnish-rs/varnish-rs/pull/348))
+- add snapshots link for Varnish 9.1.1 ([#357](https://github.com/varnish-rs/varnish-rs/pull/357))
+- Fix the double close in VclBackend::pipe() ([#345](https://github.com/varnish-rs/varnish-rs/pull/345))
+- Treat a probe with no .url or .request as GET / ([#335](https://github.com/varnish-rs/varnish-rs/pull/335))
+- Add `full` Cargo feature for $ABI vrt VMOD support ([#324](https://github.com/varnish-rs/varnish-rs/pull/324))
+- Fix clippy lints that break CI on Rust 1.101 ([#363](https://github.com/varnish-rs/varnish-rs/pull/363))
+- *(deps)* update bindgen_helpers to 0.8.0 ([#354](https://github.com/varnish-rs/varnish-rs/pull/354))
+- post release tweaks ([#328](https://github.com/varnish-rs/varnish-rs/pull/328))
+- Keep every line of a VSC counter's long description ([#383](https://github.com/varnish-rs/varnish-rs/pull/383))
+- Keep the indentation of doc comments in generated VMOD docs ([#349](https://github.com/varnish-rs/varnish-rs/pull/349))
+- Fix clippy lints that break CI on Rust 1.99 ([#334](https://github.com/varnish-rs/varnish-rs/pull/334))
+
 ### Changed
 
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
