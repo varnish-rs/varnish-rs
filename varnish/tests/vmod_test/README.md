@@ -88,6 +88,10 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 
 ### Function `STRING rustest.probe_prop([PROBE probe])`
 
+### Function `STRING rustest.probe_or_default([PROBE probe])`
+
+Every field of `probe`, or of `Probe::default()` without one
+
 ### Function `VOID rustest.weaken_etag()`
 
 ### Function `BOOL rustest.hash_always_miss()`

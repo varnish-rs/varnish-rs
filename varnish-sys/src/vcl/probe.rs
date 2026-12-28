@@ -43,6 +43,19 @@ pub enum Request<T> {
 /// of the VCL definition hold the "unset" values documented on each field, not the defaults
 /// Varnish substitutes for them when it starts probing. [`expect_close`](Self::expect_close)
 /// has no "unset" value: it is `true` when left out.
+///
+/// [`Probe::default()`](Self::default) holds the same values as an empty VCL `probe {}`. Use it
+/// to set only the fields you need:
+///
+/// ```
+/// # mod varnish { pub use varnish_sys::vcl; }
+/// use varnish::vcl::{Probe, Request};
+///
+/// let probe = Probe {
+///     request: Request::Url("/health".to_string()),
+///     ..Default::default()
+/// };
+/// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Probe<T = String> {
     /// The request to send on each probe attempt.
@@ -71,9 +84,25 @@ pub struct Probe<T = String> {
     pub expect_close: bool,
 }
 
-/// The VCL default, for probes serialized without `expect_close`.
+/// The VCL default, also used for probes serialized without `expect_close`.
 fn default_expect_close() -> bool {
     true
+}
+
+impl Default for Probe {
+    /// The same probe as an empty VCL `probe {}`: a `GET /` with every other setting left out.
+    fn default() -> Self {
+        Self {
+            request: Request::Url("/".to_string()),
+            timeout: Duration::ZERO,
+            interval: Duration::ZERO,
+            exp_status: 0,
+            window: 0,
+            threshold: 0,
+            initial: c_uint::MAX,
+            expect_close: default_expect_close(),
+        }
+    }
 }
 
 /// A [`Probe`] that borrows its request string to avoid allocation when converting from VCL.

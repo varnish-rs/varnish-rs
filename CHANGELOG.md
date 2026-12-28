@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
-- **Breaking**: `Probe` has a new `expect_close` field, to be set when building one from Rust. With `true`, the VCL default, the probe fails if the backend does not close the connection within `timeout`, so a `Request::Text` HTTP request should include `Connection: close`. Until now Varnish was always told `false` ([#365](https://github.com/varnish-rs/varnish-rs/issues/365))
+- **Breaking**: `Probe` has a new `expect_close` field: code building one must set it, or end with `..Default::default()`. With `true`, the VCL default, the probe fails if the backend does not close the connection within `timeout`, so a `Request::Text` HTTP request should include `Connection: close`. Until now Varnish was always told `false` ([#365](https://github.com/varnish-rs/varnish-rs/issues/365))
 - `varnish_sys::ffi`: libc helpers pulled in from system headers (`strncpy`, `memchr`, `strndup`, ...) now take and return `usize` for `size_t` instead of `c_ulong`. Bindgen now runs with `-fno-builtin`, so that clang >= 23 no longer turns these into opaque `__BindgenOpaqueArray8` types.
 - The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe.
 
@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
 - `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
+- `Probe` implements `Default`, with the same values as an empty VCL `probe {}`. Set only the fields you need and end with `..Default::default()`: that code also keeps compiling when `Probe` gets a new field
 
 ### Fixed
 
