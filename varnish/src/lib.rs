@@ -237,14 +237,28 @@
 ///
 /// All types can in addition be wrapped in an `Option` to make the argument optional.
 ///
-/// `Duration` cannot be negative: a negative or NaN `VCL_DURATION` is passed as zero, and one too large as `Duration::MAX`.
-///
 /// **Note:** some types, like `VCL_PROBE` are nullable (they can be a `NULL` pointer in C), so `Option<Option<Probe>>` is valid, meaning your function can receive three different values:
 /// - `None`: the VCL code didn't provide a `VCL_PROBE`
 /// - `Some(None)`: the VCL code provided a `NULL` `VCL_PROBE`
 /// - `Some(Some(probe))`: the VCL code provided a non-`NULL` `VCL_PROBE`
 ///
-/// VCL types can also be ingested natively, at the cost of marking the function `unsafe`.
+/// `VCL_ACL`, `VCL_BACKEND`, `VCL_BLOB`, `VCL_DURATION` and `VCL_SUB` can also be used as argument types, to receive the value as is, without any conversion.
+///
+/// ## Durations
+///
+/// A VCL duration can be negative (`-1s`, or `obj.ttl` once the object is stale) or NaN, but a `Duration` can't. If a `Duration` argument is given such a value, the VCL fails with an error and your function isn't called. The same goes for the `timeout` and `interval` of a `Probe`. A value too large for a `Duration` is passed as `Duration::MAX`.
+///
+/// If your function needs to accept negative or NaN values, take a `VCL_DURATION` instead, and handle them yourself. It holds the raw number of seconds, as an `f64`. Example from [vmod_timestamp](https://github.com/varnish-rs/varnish-rs/tree/main/examples/vmod_timestamp):
+///
+/// ```rust,ignore
+/// use varnish::ffi::VCL_DURATION;
+///
+/// /// Return the absolute value of `duration`
+/// pub fn abs(duration: VCL_DURATION) -> Result<Duration, String> {
+///     let secs: f64 = duration.0.0;
+///     Duration::try_from_secs_f64(secs.abs()).map_err(|e| format!("abs: {e}"))
+/// }
+/// ```
 ///
 /// ## Context
 ///

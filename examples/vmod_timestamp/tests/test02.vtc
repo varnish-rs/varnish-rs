@@ -1,4 +1,4 @@
-varnishtest "a negative duration counts as 0s"
+varnishtest "a negative or NaN value for a Duration argument fails the VCL"
 
 server s1 {} -start
 
@@ -6,23 +6,41 @@ varnish v1 -vcl+backend {
     import timestamp from "${vmod}";
 
     sub vcl_recv {
-        return (synth(200));
-    }
-
-    sub vcl_synth {
-        # A negative duration is legal VCL, but a Rust Duration can't hold it: it used to
-        # panic the child, add_duration() now gets 0s. Margins instead of an equality, as the
-        # time goes through f64 conversions.
-        if (timestamp.add_duration(now, -1s) > now - 0.5s &&
-            timestamp.add_duration(now, -1s) < now + 0.5s) {
-            set resp.http.negative = "clamped";
+        # Both are legal VCL, but a Rust Duration can't hold them. It used to panic the child.
+        if (req.url == "/negative") {
+            set req.http.time = timestamp.add_duration(now, -1s);
+        } else if (req.url == "/nan") {
+            set req.http.time = timestamp.add_duration(now, 0s / 0.0);
+        } else {
+            set req.http.time = timestamp.add_duration(now, 1s);
         }
+        return (synth(200));
     }
 } -start
 
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "^duration can't be negative or NaN, got -1$"
+    expect * * VCL_Error "^duration can't be negative or NaN, got NaN$"
+} -start
+
 client c1 {
-    txreq
+    txreq -url "/negative"
+    rxresp
+    expect resp.status == 503
+} -run
+
+client c2 {
+    txreq -url "/nan"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+client c3 {
+    txreq -url "/positive"
     rxresp
     expect resp.status == 200
-    expect resp.http.negative == "clamped"
 } -run
+
+varnish v1 -expect MGT.child_panic == 0

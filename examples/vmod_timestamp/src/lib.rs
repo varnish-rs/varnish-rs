@@ -7,6 +7,8 @@ mod timestamp {
     use std::ops::Add;
     use std::time::{Duration, Instant, SystemTime};
 
+    use varnish::ffi::VCL_DURATION;
+
     /// Just return the current system time. This will actually return different values if called
     /// multiple times in the same VCL subroutine, contrary to the `now` keyword that always has
     /// the same value for a given subroutine.
@@ -14,9 +16,19 @@ mod timestamp {
         SystemTime::now()
     }
 
-    /// Add `time` and `duration` and return the resulting time
+    /// Add `time` and `duration` and return the resulting time. A negative `duration` fails the VCL.
     pub fn add_duration(time: SystemTime, duration: Duration) -> SystemTime {
+        // No check needed: a `Duration` is never negative, the VCL fails before we get called
         time.add(duration)
+    }
+
+    /// Return the absolute value of `duration`, e.g. to compare two times whatever their order:
+    /// `timestamp.abs(t1 - t2) < 5s`
+    pub fn abs(duration: VCL_DURATION) -> Result<Duration, String> {
+        // Unlike a `Duration`, a `VCL_DURATION` can be negative or NaN, and it's up to us to handle
+        // it. This is the raw number of seconds, as an `f64`.
+        let secs = duration.0 .0;
+        Duration::try_from_secs_f64(secs.abs()).map_err(|e| format!("abs: {e}"))
     }
 
     /// Returns the duration since the same function was called for the last time (in the same task).

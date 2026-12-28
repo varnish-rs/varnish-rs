@@ -176,10 +176,18 @@ impl From<VCL_BOOL> for bool {
 // VCL_DURATION
 //
 into_vcl_using_from!(Duration, VCL_DURATION);
-from_vcl_to_opt_rust!(VCL_DURATION, Duration);
-impl From<VCL_DURATION> for Duration {
-    fn from(value: VCL_DURATION) -> Self {
-        value.0.into()
+impl TryFrom<VCL_DURATION> for Option<Duration> {
+    type Error = VclError;
+    fn try_from(value: VCL_DURATION) -> Result<Self, Self::Error> {
+        value.try_into().map(Some)
+    }
+}
+/// Fails if the value is negative or NaN. A value too large for a `Duration`, `+infinity`
+/// included, becomes [`Duration::MAX`].
+impl TryFrom<VCL_DURATION> for Duration {
+    type Error = VclError;
+    fn try_from(value: VCL_DURATION) -> Result<Self, Self::Error> {
+        value.0.try_into()
     }
 }
 impl From<Duration> for VCL_DURATION {
@@ -191,17 +199,19 @@ impl From<Duration> for VCL_DURATION {
 //
 // vtim_dur -- this is a sub-structure of VCL_DURATION, equal to f64
 //
-impl From<vtim_dur> for Duration {
-    fn from(value: vtim_dur) -> Self {
-        // `Duration::from_secs_f64` panics on a negative, NaN or too large value, and VCL
-        // accepts negative durations (`-1s`): saturate instead of aborting the child.
-        if value.0 > 0.0 {
-            // the only possible error is an overflow, +infinity included
-            Self::try_from_secs_f64(value.0).unwrap_or(Self::MAX)
-        } else {
-            // negative, zero or NaN
-            Self::ZERO
+/// Same rules as for a [`VCL_DURATION`]
+impl TryFrom<vtim_dur> for Duration {
+    type Error = VclError;
+    fn try_from(value: vtim_dur) -> Result<Self, Self::Error> {
+        let secs = value.0;
+        // Both are legal in VCL: `-1s`, `0s / 0.0`
+        if secs < 0.0 || secs.is_nan() {
+            return Err(VclError::new(format!(
+                "duration can't be negative or NaN, got {secs}"
+            )));
         }
+        // the only error left is an overflow, +infinity included
+        Ok(Self::try_from_secs_f64(secs).unwrap_or(Self::MAX))
     }
 }
 impl From<Duration> for vtim_dur {
@@ -451,13 +461,17 @@ mod full {
             into_vcl_probe(self, ws)
         }
     }
-    impl From<VCL_PROBE> for Option<CowProbe<'_>> {
-        fn from(value: VCL_PROBE) -> Self {
+    /// Fails if the timeout or the interval is negative or NaN
+    impl TryFrom<VCL_PROBE> for Option<CowProbe<'_>> {
+        type Error = VclError;
+        fn try_from(value: VCL_PROBE) -> Result<Self, Self::Error> {
             from_vcl_probe(value)
         }
     }
-    impl From<VCL_PROBE> for Option<Probe> {
-        fn from(value: VCL_PROBE) -> Self {
+    /// Fails if the timeout or the interval is negative or NaN
+    impl TryFrom<VCL_PROBE> for Option<Probe> {
+        type Error = VclError;
+        fn try_from(value: VCL_PROBE) -> Result<Self, Self::Error> {
             from_vcl_probe(value)
         }
     }
@@ -541,16 +555,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn duration_from_vcl_saturates() {
-        let dur = |secs: f64| Duration::from(VCL_DURATION(vtim_dur(secs)));
+    fn duration_from_vcl() {
+        let dur =
+            |secs| Duration::try_from(VCL_DURATION(vtim_dur(secs))).map_err(|e| e.to_string());
 
-        assert_eq!(dur(1.5), Duration::from_millis(1500));
-        assert_eq!(dur(0.0), Duration::ZERO);
-        // `-1s` is legal VCL; all of these used to panic in `Duration::from_secs_f64`
-        assert_eq!(dur(-1.0), Duration::ZERO);
-        assert_eq!(dur(f64::NEG_INFINITY), Duration::ZERO);
-        assert_eq!(dur(f64::NAN), Duration::ZERO);
-        assert_eq!(dur(f64::INFINITY), Duration::MAX);
-        assert_eq!(dur(f64::MAX), Duration::MAX);
+        assert_eq!(dur(1.5), Ok(Duration::from_millis(1500)));
+        assert_eq!(dur(0.0), Ok(Duration::ZERO));
+        assert_eq!(dur(-0.0), Ok(Duration::ZERO));
+        assert_eq!(dur(f64::MAX), Ok(Duration::MAX));
+        assert_eq!(dur(f64::INFINITY), Ok(Duration::MAX));
+    }
+
+    #[test]
+    fn negative_or_nan_duration_from_vcl_is_an_error() {
+        let dur =
+            |secs| Duration::try_from(VCL_DURATION(vtim_dur(secs))).map_err(|e| e.to_string());
+        let err = |secs| Err(format!("duration can't be negative or NaN, got {secs}"));
+
+        assert_eq!(dur(-1.0), err("-1"));
+        assert_eq!(dur(f64::NEG_INFINITY), err("-inf"));
+        assert_eq!(dur(f64::NAN), err("NaN"));
+    }
+
+    #[test]
+    fn optional_duration_from_vcl() {
+        let dur = |secs| {
+            <Option<Duration>>::try_from(VCL_DURATION(vtim_dur(secs))).map_err(|e| e.to_string())
+        };
+
+        assert_eq!(dur(1.5), Ok(Some(Duration::from_millis(1500))));
+        // an error, not `None`, which means that the argument was left out
+        assert!(dur(-1.0).is_err());
     }
 }

@@ -1,0 +1,44 @@
+varnishtest "abs(): a VCL_DURATION argument receives negative and NaN values"
+
+server s1 {} -start
+
+varnish v1 -vcl+backend {
+    import timestamp from "${vmod}";
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        if (req.url == "/nan") {
+            set resp.http.nan = timestamp.abs(0s / 0.0);
+        } else {
+            set resp.http.negative = timestamp.abs(-1.5s);
+            set resp.http.positive = timestamp.abs(1.5s);
+        }
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+    expect resp.http.negative == "1.500"
+    expect resp.http.positive == "1.500"
+} -run
+
+# the error comes from abs() itself, not from the conversion of its argument
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "^abs: "
+} -start
+
+client c2 {
+    txreq -url "/nan"
+    rxresp
+    expect resp.status == 500
+    expect resp.http.nan == <undef>
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect MGT.child_panic == 0

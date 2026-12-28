@@ -8,7 +8,7 @@ VMOD_JSON_SPEC
     "2.0",
     "args",
     "Vmod_vmod_args_Func",
-    "34176cf6dcb520aaf98d4735d50abf7d0bdadaa2684e4fee87b6134a14e5f673",
+    "5c5e266e3e6327b2e4a00deb671063c916cce5212690b22b48e1a999399effcc",
     "Varnish (version) (hash)",
     "0",
     "0"
@@ -21,8 +21,25 @@ typedef VCL_VOID td_vmod_args_arg_subroutine(
     VCL_SUB
 );
 
+typedef VCL_VOID td_vmod_args_arg_vcl_duration(
+    VRT_CTX,
+    VCL_DURATION
+);
+
+struct arg_vmod_args_opt_vcl_duration {
+  char valid__v;
+  VCL_DURATION _v;
+};
+
+typedef VCL_VOID td_vmod_args_opt_vcl_duration(
+    VRT_CTX,
+    struct arg_vmod_args_opt_vcl_duration *
+);
+
 struct Vmod_vmod_args_Func {
   td_vmod_args_arg_subroutine *f_arg_subroutine;
+  td_vmod_args_arg_vcl_duration *f_arg_vcl_duration;
+  td_vmod_args_opt_vcl_duration *f_opt_vcl_duration;
 };
 
 static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
@@ -40,6 +57,41 @@ static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
         "SUB",
         "_sub",
         "_sub"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "arg_vcl_duration",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_args_Func.f_arg_vcl_duration",
+      "",
+      [
+        "DURATION",
+        "_v",
+        "_v"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "opt_vcl_duration",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_args_Func.f_opt_vcl_duration",
+      "struct arg_vmod_args_opt_vcl_duration",
+      [
+        "DURATION",
+        "_v",
+        "_v",
+        null,
+        null,
+        true
       ]
     ]
   ]
