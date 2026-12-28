@@ -72,12 +72,6 @@ client c3 {
     expect resp.status == 503
 } -run
 
-varnish v1 -expect MGT.child_panic == 0
-
-# with the workspace emulator there are no used bytes to land on, and Varnish
-# doesn't run its own rollback tests on it
-feature !workspace_emulator
-
 # still a NULL IP when the http_conn is allocated over bytes that aren't zero:
 # WS_Alloc() doesn't clear them
 client c4 {
@@ -86,3 +80,5 @@ client c4 {
     expect resp.status == 200
     expect resp.http.be-print == "0.0.0.0"
 } -run
+
+varnish v1 -expect MGT.child_panic == 0
