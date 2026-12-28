@@ -255,6 +255,13 @@ pub trait VclResponse {
 
     /// Potentially return the IP:port pair that the backend is using to transfer the body. It
     /// might not make sense for your implementation.
+    ///
+    /// It is only called when VCL reads `beresp.backend.ip`, which is only available in
+    /// `vcl_backend_response`, and only with `vcl 4.0;`: VCL 4.1 removed it.
+    ///
+    /// `Ok(None)` gives a NULL IP to VCL, and so does a [`VclBackend::get_response`] that returned
+    /// `Ok(None)`. Varnish fails the VCL when asked to convert a NULL IP to a string, or to match
+    /// it against an ACL: the client gets a 503.
     fn get_ip(&self) -> Result<Option<SocketAddr>, VclError> {
         Ok(None)
     }
