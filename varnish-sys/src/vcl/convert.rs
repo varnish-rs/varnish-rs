@@ -193,7 +193,15 @@ impl From<Duration> for VCL_DURATION {
 //
 impl From<vtim_dur> for Duration {
     fn from(value: vtim_dur) -> Self {
-        Self::from_secs_f64(value.0)
+        // `Duration::from_secs_f64` panics on a negative, NaN or too large value, and VCL
+        // accepts negative durations (`-1s`): saturate instead of aborting the child.
+        if value.0 > 0.0 {
+            // the only possible error is an overflow, +infinity included
+            Self::try_from_secs_f64(value.0).unwrap_or(Self::MAX)
+        } else {
+            // negative, zero or NaN
+            Self::ZERO
+        }
     }
 }
 impl From<Duration> for vtim_dur {
@@ -525,5 +533,24 @@ mod full {
                 Ok(VCL_IP(p.cast()))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duration_from_vcl_saturates() {
+        let dur = |secs: f64| Duration::from(VCL_DURATION(vtim_dur(secs)));
+
+        assert_eq!(dur(1.5), Duration::from_millis(1500));
+        assert_eq!(dur(0.0), Duration::ZERO);
+        // `-1s` is legal VCL; all of these used to panic in `Duration::from_secs_f64`
+        assert_eq!(dur(-1.0), Duration::ZERO);
+        assert_eq!(dur(f64::NEG_INFINITY), Duration::ZERO);
+        assert_eq!(dur(f64::NAN), Duration::ZERO);
+        assert_eq!(dur(f64::INFINITY), Duration::MAX);
+        assert_eq!(dur(f64::MAX), Duration::MAX);
     }
 }

@@ -237,6 +237,8 @@
 ///
 /// All types can in addition be wrapped in an `Option` to make the argument optional.
 ///
+/// `Duration` cannot be negative: a negative or NaN `VCL_DURATION` is passed as zero, and one too large as `Duration::MAX`.
+///
 /// **Note:** some types, like `VCL_PROBE` are nullable (they can be a `NULL` pointer in C), so `Option<Option<Probe>>` is valid, meaning your function can receive three different values:
 /// - `None`: the VCL code didn't provide a `VCL_PROBE`
 /// - `Some(None)`: the VCL code provided a `NULL` `VCL_PROBE`

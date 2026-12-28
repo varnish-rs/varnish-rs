@@ -1,0 +1,28 @@
+varnishtest "a negative duration counts as 0s"
+
+server s1 {} -start
+
+varnish v1 -vcl+backend {
+    import timestamp from "${vmod}";
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        # A negative duration is legal VCL, but a Rust Duration can't hold it: it used to
+        # panic the child, add_duration() now gets 0s. Margins instead of an equality, as the
+        # time goes through f64 conversions.
+        if (timestamp.add_duration(now, -1s) > now - 0.5s &&
+            timestamp.add_duration(now, -1s) < now + 0.5s) {
+            set resp.http.negative = "clamped";
+        }
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+    expect resp.http.negative == "clamped"
+} -run
