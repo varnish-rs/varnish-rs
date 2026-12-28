@@ -832,12 +832,14 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                 ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
                 return -1;
             };
-            htc.magic = ffi::HTTP_CONN_MAGIC;
-            htc.doclose = &raw const ffi::SC_REM_CLOSE[0];
-            htc.content_length = 0;
-            // `WS_Alloc()` doesn't zero the memory, and `wrap_getip()` and `wrap_finish()` both
-            // take a non-null `priv_` for a response object
-            htc.priv_ = null_mut();
+            // `WS_Alloc()` doesn't zero the memory, so set every field, like `INIT_OBJ()` in C:
+            // `wrap_getip()` and `wrap_finish()` take a non-null `priv_` for a response object, and
+            // Varnish follows the other pointers when it writes a panic message
+            *htc = ffi::http_conn {
+                magic: ffi::HTTP_CONN_MAGIC,
+                doclose: &raw const ffi::SC_REM_CLOSE[0],
+                ..Default::default()
+            };
             match res {
                 None => {
                     htc.body_status = ffi::BS_NONE.as_ptr();
