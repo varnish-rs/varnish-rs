@@ -1,11 +1,16 @@
 [workspace]
 changelog_path = "./CHANGELOG.md"
+# All crates share one version and this one changelog. Only `varnish` writes it (see below);
+# otherwise each crate adds its own section for the same version.
+changelog_update = false
 dependencies_update = true
 git_release_enable = false
 git_tag_enable = false
 
 [[package]]
 name = "varnish"
+changelog_update = true
+changelog_include = ["varnish-sys", "varnish-macros"]
 git_release_enable = true
 git_release_name = "v{{ version }}"
 git_tag_enable = true
