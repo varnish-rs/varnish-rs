@@ -1,0 +1,84 @@
+varnishtest "backend: beresp.backend.ip comes from VclResponse::get_ip()"
+
+# Reading beresp.backend.ip calls the backend's getip callback. It checked the
+# wrong magic number on the http_conn, panicking the child for any Rust
+# backend. And when get_response() returns Ok(None) there is no response
+# object to ask: Varnish must get a NULL IP, not a panic.
+# beresp.backend.ip only exists in VCL 4.0, hence -syntax.
+
+varnish v1 -syntax 4.0 -vcl {
+    import std;
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new withip = rustest.new_getip_backend(true);
+        new noip = rustest.new_getip_backend(false);
+    }
+
+    sub vcl_backend_fetch {
+        if (bereq.url ~ "^/ip") {
+            set bereq.backend = withip.backend();
+        } else {
+            set bereq.backend = noip.backend();
+        }
+        if (bereq.retries > 0) {
+            # moves what this attempt allocates onto the bytes that the first
+            # one filled, see /noip/dirty below
+            set bereq.http.shift = "${string,repeat,1024,y}";
+        }
+    }
+
+    sub vcl_backend_response {
+        if (bereq.url == "/noip/dirty" && bereq.retries == 0) {
+            # fill the workspace with non-zero bytes, then start over from
+            # its beginning
+            set beresp.http.pad = "${string,repeat,4096,x}";
+            std.rollback(bereq);
+            return (retry);
+        }
+        # print_ip() gets the IP as it is, and prints a NULL one as 0.0.0.0
+        set beresp.http.be-print = rustest.print_ip(beresp.backend.ip);
+        if (bereq.url ~ "/string$") {
+            # Varnish fails the VCL when asked to turn a NULL IP into a string
+            set beresp.http.be-ip = beresp.backend.ip;
+        }
+    }
+} -start
+
+# the address returned by get_ip()
+client c1 {
+    txreq -url "/ip/string"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.be-ip == "192.0.2.1"
+    expect resp.http.be-print == "192.0.2.1:8080"
+} -run
+
+# no response object: a NULL IP, the fetch goes through
+client c2 {
+    txreq -url "/noip"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.be-print == "0.0.0.0"
+} -run
+
+# same as c2, plus the conversion of that NULL IP to a string: Varnish fails
+# the fetch for it, and the child survives
+client c3 {
+    txreq -url "/noip/string"
+    rxresp
+    expect resp.status == 503
+} -run
+
+# still a NULL IP when the http_conn is allocated over bytes that aren't zero:
+# WS_Alloc() doesn't clear them
+client c4 {
+    txreq -url "/noip/dirty"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.be-print == "0.0.0.0"
+} -run
+
+varnish v1 -expect MGT.child_panic == 0
