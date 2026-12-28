@@ -1,5 +1,5 @@
 use darling::ast::NestedMeta;
-use serde_json::Value;
+use serde_json::{Number, Value};
 use syn::Type::Tuple;
 use syn::{FnArg, GenericArgument, Lit, Meta, Pat, PatType, Type};
 
@@ -315,11 +315,29 @@ impl ParamType {
             }
             Lit::Int(v) => {
                 only! { ParamTy::I64, "Only `i64` arguments can have a default integer value" }
-                serde_json::from_str(&v.to_string()).expect("integer literal must be valid JSON")
+                if !matches!(v.suffix(), "" | "i64") {
+                    Err(error(
+                        &pat_ty,
+                        "Default integer value can only have an `i64` suffix",
+                    ))?;
+                }
+                let Ok(n) = v.base10_parse::<i64>() else {
+                    Err(error(&pat_ty, "Default integer value must fit in an `i64`"))?
+                };
+                Value::Number(n.into())
             }
             Lit::Float(v) => {
                 only! { ParamTy::F64, "Only `f64` arguments can have a default float value" }
-                serde_json::from_str(&v.to_string()).expect("float literal must be valid JSON")
+                if !matches!(v.suffix(), "" | "f64") {
+                    Err(error(
+                        &pat_ty,
+                        "Default float value can only have an `f64` suffix",
+                    ))?;
+                }
+                let Some(n) = v.base10_parse::<f64>().ok().and_then(Number::from_f64) else {
+                    Err(error(&pat_ty, "Default float value must be a finite `f64`"))?
+                };
+                Value::Number(n)
             }
             Lit::Bool(v) => {
                 only! { ParamTy::Bool, "Only `bool` arguments can have a default boolean value" }
@@ -498,5 +516,84 @@ impl OutputTy {
         }
 
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::{parse_quote, FnArg};
+
+    use crate::model::{ParamTy, ParamType};
+
+    const INT_SUFFIX: &str = "Default integer value can only have an `i64` suffix";
+    const INT_RANGE: &str = "Default integer value must fit in an `i64`";
+    const FLOAT_SUFFIX: &str = "Default float value can only have an `f64` suffix";
+    const FLOAT_RANGE: &str = "Default float value must be a finite `f64`";
+
+    /// Default value as rendered in the VCC JSON and the docs, or the compile error message.
+    fn default_of(arg: FnArg) -> Result<String, String> {
+        let FnArg::Typed(mut pat_ty) = arg else {
+            panic!("the test argument must not be `self`");
+        };
+        let ty = ParamTy::try_parse(&pat_ty.ty).expect("unsupported test argument type");
+        match ParamType::get_arg_opts(&mut pat_ty, ty) {
+            Ok(value) => Ok(value.to_string()),
+            Err(err) => Err(err.to_string()),
+        }
+    }
+
+    #[test]
+    fn default_numeric_literal_forms() {
+        let cases: [(FnArg, &str); 16] = [
+            (parse_quote!(#[default(10)] v: i64), "10"),
+            (parse_quote!(#[default(10i64)] v: i64), "10"),
+            (parse_quote!(#[default(1_000)] v: i64), "1000"),
+            (parse_quote!(#[default(0x10)] v: i64), "16"),
+            (parse_quote!(#[default(0b101)] v: i64), "5"),
+            (parse_quote!(#[default(0o17)] v: i64), "15"),
+            (parse_quote!(#[default(-5)] v: i64), "-5"),
+            (parse_quote!(#[default(-0)] v: i64), "0"),
+            (
+                parse_quote!(#[default(9223372036854775807)] v: i64),
+                "9223372036854775807",
+            ),
+            (
+                parse_quote!(#[default(-9223372036854775808)] v: i64),
+                "-9223372036854775808",
+            ),
+            (parse_quote!(#[default(42.3)] v: f64), "42.3"),
+            (parse_quote!(#[default(1.)] v: f64), "1.0"),
+            (parse_quote!(#[default(1.5f64)] v: f64), "1.5"),
+            (parse_quote!(#[default(1_0.5)] v: f64), "10.5"),
+            (parse_quote!(#[default(-1.5)] v: f64), "-1.5"),
+            (parse_quote!(#[default(1e3)] v: f64), "1000.0"),
+        ];
+        for (arg, expected) in cases {
+            assert_eq!(default_of(arg), Ok(expected.to_string()));
+        }
+    }
+
+    #[test]
+    fn default_numeric_literal_errors() {
+        let cases: [(FnArg, &str); 6] = [
+            (
+                parse_quote!(#[default(9223372036854775808)] v: i64),
+                INT_RANGE,
+            ),
+            (
+                parse_quote!(#[default(99999999999999999999)] v: i64),
+                INT_RANGE,
+            ),
+            (
+                parse_quote!(#[default(-9223372036854775809)] v: i64),
+                INT_RANGE,
+            ),
+            (parse_quote!(#[default(10u8)] v: i64), INT_SUFFIX),
+            (parse_quote!(#[default(1e999)] v: f64), FLOAT_RANGE),
+            (parse_quote!(#[default(1.5f32)] v: f64), FLOAT_SUFFIX),
+        ];
+        for (arg, expected) in cases {
+            assert_eq!(default_of(arg), Err(expected.to_string()));
+        }
     }
 }
