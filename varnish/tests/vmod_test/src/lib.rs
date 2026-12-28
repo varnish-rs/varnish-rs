@@ -48,6 +48,23 @@ mod rustest {
         }
     }
 
+    use super::VscTest;
+
+    /// A VSC segment whose prefix is given in VCL, to test how `Vsc::new()` names it
+    impl VscTest {
+        pub fn new_vsc(prefix: &str) -> Self {
+            VscTest {
+                stats: varnish::Vsc::new("rustest", prefix),
+            }
+        }
+
+        pub fn inc(&self) {
+            self.stats
+                .hits
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
     /// A backend that doesn't implement `pipe()`, to test the default one
     impl NoPipeTest {
         pub fn new_no_pipe_backend(
@@ -622,6 +639,18 @@ impl DeliveryProcessor for VdpMsgInitErr {
         // never called: new() always fails
         PushResult::Err
     }
+}
+
+#[derive(varnish::VscMetric)]
+#[repr(C)] // required for correct memory layout
+struct VscTestStats {
+    /// Number of `inc()` calls
+    #[counter]
+    hits: std::sync::atomic::AtomicU64,
+}
+
+struct VscTest {
+    stats: varnish::Vsc<VscTestStats>,
 }
 
 struct PipeTest {

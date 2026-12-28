@@ -119,6 +119,14 @@ test how the framework hands the client stream to `VclBackend::pipe()`
 
 ### Method `BACKEND <object>.backend()`
 
+## Object `VscTest`
+
+A VSC segment whose prefix is given in VCL, to test how `Vsc::new()` names it
+
+### Constructor `rustest.new_vsc(STRING prefix)`
+
+### Method `VOID <object>.inc()`
+
 ## Object `NoPipeTest`
 
 A backend that doesn't implement `pipe()`, to test the default one
