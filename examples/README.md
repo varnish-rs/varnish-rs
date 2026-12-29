@@ -13,6 +13,7 @@ This is a small collection of vmods, written using the [varnish crate](https://c
 - [vmod_event](vmod_event): be notified when the vmod is loaded/discarded and store information
 - [vmod_subcall](vmod_subcall): call VCL subroutines from a vmod, with per-task context storage
 - [vmod_restricted_callsites](vmod_restricted_callsites): limit which VCL subroutines can call a function with `#[restrict(...)]`
+- [vmod_enum](vmod_enum): only accept some names as an argument, with an `enum`
 - [vmod_counters](vmod_counters): expose custom Varnish statistics counters
 - [vmod_blobutils](vmod_blobutils): work with `VCL_BLOB` arguments
 - [vmod_vdp](vmod_vdp) and [vmod_vfp](vmod_vfp): inject Fetch/Delivery processor to modify response body content
