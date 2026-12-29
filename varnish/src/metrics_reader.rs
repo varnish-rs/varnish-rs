@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::{c_char, c_int, c_void, CStr, CString, NulError};
 use std::marker::PhantomData;
@@ -271,6 +272,14 @@ impl From<MetricFormat> for char {
     }
 }
 
+/// What the `&str`s of a [`Metric`] point to: the strings of the C point, or a copy of those that
+/// aren't valid UTF-8, with the invalid bytes replaced
+struct PointText<'a> {
+    name: Cow<'a, str>,
+    short_desc: Cow<'a, str>,
+    long_desc: Cow<'a, str>,
+}
+
 unsafe extern "C" fn add_point(ptr: *mut c_void, point: *const ffi::VSC_point) -> *mut c_void {
     // FIXME: handle errors without panic
     let internal = ptr
@@ -280,24 +289,24 @@ unsafe extern "C" fn add_point(ptr: *mut c_void, point: *const ffi::VSC_point) -
     let k = point as usize;
     let point = point.as_ref().expect("VSC point pointer must not be null");
 
+    let text = Box::into_raw(Box::new(PointText {
+        name: CStr::from_ptr(point.name).to_string_lossy(),
+        short_desc: CStr::from_ptr(point.sdesc).to_string_lossy(),
+        long_desc: CStr::from_ptr(point.ldesc).to_string_lossy(),
+    }));
     let stat = Metric {
         value: point.ptr,
-        name: CStr::from_ptr(point.name)
-            .to_str()
-            .expect("VSC point name must be valid UTF-8"),
-        short_desc: CStr::from_ptr(point.sdesc)
-            .to_str()
-            .expect("VSC point short description must be valid UTF-8"),
-        long_desc: CStr::from_ptr(point.ldesc)
-            .to_str()
-            .expect("VSC point long description must be valid UTF-8"),
+        name: &(*text).name,
+        short_desc: &(*text).short_desc,
+        long_desc: &(*text).long_desc,
         semantics: point.semantics.into(),
         format: point.format.into(),
     };
     // FIXME: needs to be documented: pointer is used as a key?
     assert_eq!(internal.points.insert(k, stat), None);
     internal.added.push(k);
-    ptr::null_mut()
+    // Varnish keeps this in `point.priv_`, for `del_point()` to free
+    text.cast::<c_void>()
 }
 
 unsafe extern "C" fn del_point(ptr: *mut c_void, point: *const ffi::VSC_point) {
@@ -309,11 +318,16 @@ unsafe extern "C" fn del_point(ptr: *mut c_void, point: *const ffi::VSC_point) {
     assert!(internal.points.contains_key(&k));
     internal.deleted.push(k);
     assert!(internal.points.remove(&k).is_some());
+    // nothing borrows it anymore, the `Metric` is gone
+    drop(Box::from_raw((*point).priv_.cast::<PointText>()));
 }
 
 /// A live statistic
 ///
 /// Describes a live value, with little overhead over the C struct
+///
+/// Varnish doesn't require its strings to be UTF-8: `U+FFFD` replaces any invalid sequence in
+/// `name`, `short_desc` and `long_desc`.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct Metric<'a> {
     value: *const u64,

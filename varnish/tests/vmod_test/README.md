@@ -102,6 +102,11 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 
 ### Function `VOID rustest.set_hash_ignore_vary(BOOL val)`
 
+### Function `STRING rustest.metrics_reader_latin1(STRING work_dir)`
+
+Create a counter whose name isn't valid UTF-8, and return that name as listed by a
+`MetricsReader` attached to `work_dir`
+
 ### Function `STRING rustest.merge_all_names()`
 
 ### Function `BLOB rustest.copy_blob()`
