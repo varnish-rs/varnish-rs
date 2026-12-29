@@ -1,0 +1,401 @@
+---
+source: varnish-macros/src/tests.rs
+---
+VmodInfo {
+    params: VmodParams {
+        docs: None,
+    },
+    ident: "enums",
+    docs: "",
+    funcs: [
+        FuncInfo {
+            func_type: Function,
+            ident: "arg_enum",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: false,
+            args: [
+                ParamTypeInfo {
+                    ident: "_v",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Level",
+                                    docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Debug",
+                                            vcl_name: "Debug",
+                                            docs: "Only for developers",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Info",
+                                            vcl_name: "Info",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Error",
+                                            vcl_name: "ERROR",
+                                            docs: "Something is wrong,\nsomeone should look",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "arg_enum_docs",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: false,
+            args: [
+                ParamTypeInfo {
+                    ident: "_v",
+                    docs: "The level of the message",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Level",
+                                    docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Debug",
+                                            vcl_name: "Debug",
+                                            docs: "Only for developers",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Info",
+                                            vcl_name: "Info",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Error",
+                                            vcl_name: "ERROR",
+                                            docs: "Something is wrong,\nsomeone should look",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "dflt_enum",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: false,
+            args: [
+                ParamTypeInfo {
+                    ident: "_v",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: String("ERROR"),
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Level",
+                                    docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Debug",
+                                            vcl_name: "Debug",
+                                            docs: "Only for developers",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Info",
+                                            vcl_name: "Info",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Error",
+                                            vcl_name: "ERROR",
+                                            docs: "Something is wrong,\nsomeone should look",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "opt_enum",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: true,
+            args: [
+                ParamTypeInfo {
+                    ident: "_v",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Level",
+                                    docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Debug",
+                                            vcl_name: "Debug",
+                                            docs: "Only for developers",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Info",
+                                            vcl_name: "Info",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Error",
+                                            vcl_name: "ERROR",
+                                            docs: "Something is wrong,\nsomeone should look",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "two_enums",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: true,
+            args: [
+                ParamTypeInfo {
+                    ident: "level",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Level",
+                                    docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Debug",
+                                            vcl_name: "Debug",
+                                            docs: "Only for developers",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Info",
+                                            vcl_name: "Info",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Error",
+                                            vcl_name: "ERROR",
+                                            docs: "Something is wrong,\nsomeone should look",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "kind",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: String("static"),
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Kind",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Debug",
+                                            vcl_name: "Debug",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Match",
+                                            vcl_name: "match",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "r#static",
+                                            vcl_name: "static",
+                                            docs: "Only this one has docs",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+    ],
+    objects: [
+        ObjInfo {
+            ident: "Logger",
+            docs: "",
+            constructors: [
+                FuncInfo {
+                    func_type: Constructor,
+                    ident: "new",
+                    vcl_name: None,
+                    docs: "",
+                    has_optional_args: false,
+                    args: [
+                        ParamTypeInfo {
+                            ident: "level",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Regular,
+                                    default: Null,
+                                    ty_info: Enum(
+                                        EnumInfo {
+                                            ident: "Level",
+                                            docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                            variants: [
+                                                EnumVariantInfo {
+                                                    ident: "Debug",
+                                                    vcl_name: "Debug",
+                                                    docs: "Only for developers",
+                                                },
+                                                EnumVariantInfo {
+                                                    ident: "Info",
+                                                    vcl_name: "Info",
+                                                    docs: "",
+                                                },
+                                                EnumVariantInfo {
+                                                    ident: "Error",
+                                                    vcl_name: "ERROR",
+                                                    docs: "Something is wrong,\nsomeone should look",
+                                                },
+                                            ],
+                                        },
+                                    ),
+                                },
+                            ),
+                        },
+                    ],
+                    output_ty: SelfType,
+                    out_result: false,
+                    restrict: [],
+                },
+            ],
+            destructor: FuncInfo {
+                func_type: Destructor,
+                ident: "_fini",
+                vcl_name: None,
+                docs: "",
+                has_optional_args: false,
+                args: [],
+                output_ty: Default,
+                out_result: false,
+                restrict: [],
+            },
+            funcs: [
+                FuncInfo {
+                    func_type: Method,
+                    ident: "log",
+                    vcl_name: None,
+                    docs: "",
+                    has_optional_args: true,
+                    args: [
+                        ParamTypeInfo {
+                            ident: "self",
+                            docs: "",
+                            ty: SelfType,
+                        },
+                        ParamTypeInfo {
+                            ident: "msg",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Regular,
+                                    default: Null,
+                                    ty_info: Str,
+                                },
+                            ),
+                        },
+                        ParamTypeInfo {
+                            ident: "level",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Optional,
+                                    default: Null,
+                                    ty_info: Enum(
+                                        EnumInfo {
+                                            ident: "Level",
+                                            docs: "How bad things are\n\n# Order\n\nFrom the noisiest to the worst",
+                                            variants: [
+                                                EnumVariantInfo {
+                                                    ident: "Debug",
+                                                    vcl_name: "Debug",
+                                                    docs: "Only for developers",
+                                                },
+                                                EnumVariantInfo {
+                                                    ident: "Info",
+                                                    vcl_name: "Info",
+                                                    docs: "",
+                                                },
+                                                EnumVariantInfo {
+                                                    ident: "Error",
+                                                    vcl_name: "ERROR",
+                                                    docs: "Something is wrong,\nsomeone should look",
+                                                },
+                                            ],
+                                        },
+                                    ),
+                                },
+                            ),
+                        },
+                    ],
+                    output_ty: Default,
+                    out_result: false,
+                    restrict: [],
+                },
+            ],
+        },
+    ],
+    shared_types: SharedTypes {
+        shared_per_task_ty: None,
+        shared_per_vcl_ty: None,
+    },
+}

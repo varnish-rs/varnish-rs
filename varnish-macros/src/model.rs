@@ -214,6 +214,18 @@ pub struct ParamInfo {
     pub ty_info: ParamTy,
 }
 
+impl ParamInfo {
+    /// The default value for the VCL compiler: C code like `10` or `"foo"`, except for an `ENUM`
+    /// where it is the bare name of a value
+    pub fn default_vcl(&self) -> Option<String> {
+        match (&self.ty_info, &self.default) {
+            (_, serde_json::Value::Null) => None,
+            (ParamTy::Enum(_), serde_json::Value::String(name)) => Some(name.clone()),
+            (_, value) => Some(value.to_string()),
+        }
+    }
+}
+
 /// Represents the common function argument types. These could also be returned, except for `Enum`.
 #[derive(Debug, Clone)]
 pub enum ParamTy {
@@ -252,6 +264,14 @@ impl ParamTy {
             Self::Sub => "SUB",
             Self::Enum(_) => "ENUM",
             Self::VclType(ty) => &ty[4..],
+        }
+    }
+
+    /// Same as [`to_vcc_type`](Self::to_vcc_type), with the values of an `ENUM`: `ENUM {foo, bar}`
+    pub fn to_vcc_doc(&self) -> String {
+        match self {
+            Self::Enum(info) => format!("ENUM {{{}}}", info.vcl_names().join(", ")),
+            _ => self.to_vcc_type().into(),
         }
     }
 
@@ -355,6 +375,10 @@ impl ParamTy {
 }
 
 impl EnumInfo {
+    pub fn vcl_names(&self) -> Vec<&str> {
+        self.variants.iter().map(|v| v.vcl_name.as_str()).collect()
+    }
+
     /// Find a variant by its Rust path: `MyEnum::MyVariant`
     pub fn find_variant(&self, path: &syn::Path) -> Option<&EnumVariantInfo> {
         let mut idents = path.segments.iter().map(|s| &s.ident);

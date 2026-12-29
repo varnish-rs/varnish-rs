@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 use syn::{Item, ItemMod, Type};
 
+use crate::gen_enums::EnumProcessor;
 use crate::gen_func::FuncProcessor;
 use crate::gen_objects::ObjProcessor;
 use crate::model::{FuncInfo, ParamType, VmodInfo};
@@ -40,6 +41,7 @@ pub struct Generator {
     pub file_id: CString,
     pub functions: Vec<FuncProcessor>,
     pub objects: Vec<ObjProcessor>,
+    pub enums: EnumProcessor,
     /// The `vmod_data.vrt_major`/`vrt_minor` values, and the matching JSON header
     /// `major`/`minor` fields (see [`gen_json`](Self::gen_json)). `(0, 0)` for `$ABI strict`
     /// (built with the `full` feature — checked via an exact `VMOD_ABI_Version` match), or the
@@ -62,6 +64,7 @@ impl Generator {
         let mut obj = Self {
             names: Names::new(&vmod.ident),
             file_id: Self::calc_file_id(vmod).force_cstr(),
+            enums: EnumProcessor::from_info(&vmod.enums()),
             vrt_version,
             ..Self::default()
         };
@@ -191,12 +194,34 @@ impl Generator {
         for func in self.iter_all_funcs() {
             cproto.push_str(&func.cproto_typedef_init);
         }
+        cproto.push_str(&self.enums.cproto_fields);
         let _ = write!(
             cproto,
             "}};\n\nstatic struct {struct_name} {struct_name};",
             struct_name = self.names.func_struct_name()
         );
         cproto
+    }
+
+    /// The struct shared with the VCL compiler. Must have the same fields as the C one, in the same
+    /// order, see [`generate_proto`](Self::generate_proto).
+    fn gen_exports(&self) -> TokenStream {
+        let func_decls = self.iter_all_funcs().map(|f| &f.export_decl);
+        let func_inits = self.iter_all_funcs().map(|f| &f.export_init);
+        let enum_decls = &self.enums.export_decls;
+        let enum_inits = &self.enums.export_inits;
+        quote! {
+            #[repr(C)]
+            pub struct VmodExports {
+                #(#func_decls,)*
+                #(#enum_decls,)*
+            }
+
+            pub static VMOD_EXPORTS: VmodExports = VmodExports {
+                #(#func_inits,)*
+                #(#enum_inits,)*
+            };
+        }
     }
 
     /// A vrt vmod must not be able to reach the cache.h API. `varnish-macros` and `varnish-sys`
@@ -248,8 +273,8 @@ impl Generator {
 
         let functions = self.iter_all_funcs().map(|f| &f.wrapper_function_body);
         let json = &self.gen_json().force_cstr();
-        let export_decls: Vec<_> = self.iter_all_funcs().map(|f| &f.export_decl).collect();
-        let export_inits: Vec<_> = self.iter_all_funcs().map(|f| &f.export_init).collect();
+        let enum_conversions = &self.enums.conversions;
+        let exports = self.gen_exports();
 
         // WARNING: This list must match the list in varnish-macros/src/lib.rs
         let mut use_ffi_items = quote![
@@ -272,6 +297,9 @@ impl Generator {
             vmod_priv,
             vrt_ctx,
         ];
+        if !self.enums.is_empty() {
+            use_ffi_items.append_all(quote![VCL_ENUM,]);
+        }
         use_ffi_items.append_all(quote![VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods]);
         // WARNING: This list must match the list in varnish-macros/src/lib.rs
 
@@ -307,16 +335,10 @@ impl Generator {
                 use super::*;
 
                 #( #priv_structs )*
+                #( #enum_conversions )*
                 #( #functions )*
 
-                #[repr(C)]
-                pub struct VmodExports {
-                    #(#export_decls,)*
-                }
-
-                pub static VMOD_EXPORTS: VmodExports = VmodExports {
-                    #(#export_inits,)*
-                };
+                #exports
 
                 // This name must be in the format `Vmod_{modulename}_Data`.
                 #[allow(non_upper_case_globals)]

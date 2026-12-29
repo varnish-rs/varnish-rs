@@ -12,6 +12,7 @@ use crate::parser::tokens_to_model;
 
 mod errors;
 mod gen_docs;
+mod gen_enums;
 mod gen_func;
 mod gen_objects;
 mod generator;

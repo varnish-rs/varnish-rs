@@ -1,0 +1,310 @@
+---
+source: varnish-macros/src/tests.rs
+---
+mod enums {
+    #[allow(non_snake_case, unused_imports, unused_qualifications, unused_variables)]
+    #[allow(clippy::needless_question_mark, clippy::new_without_default)]
+    #[automatically_derived]
+    mod varnish_generated {
+        use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
+        use std::ptr::null;
+        use varnish::ffi::{
+            VCL_ACL, VCL_BACKEND, VCL_BLOB, VCL_BOOL, VCL_DURATION, VCL_INT, VCL_IP,
+            VCL_PROBE, VCL_REAL, VCL_STRING, VCL_SUB, VCL_TIME, VCL_VOID,
+            VMOD_ABI_Version, VclEvent, vmod_data, vmod_priv, vrt_ctx, VCL_ENUM,
+            VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
+        };
+        use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
+        use super::*;
+        impl TryFrom<VCL_ENUM> for super::Level {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(__value: VCL_ENUM) -> Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_Debug.0 {
+                    return Ok(Self::Debug);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_Info.0 {
+                    return Ok(Self::Info);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_ERROR.0 {
+                    return Ok(Self::Error);
+                }
+                Err("unknown value for enum `Level`".into())
+            }
+        }
+        impl TryFrom<VCL_ENUM> for super::Kind {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(__value: VCL_ENUM) -> Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_Debug.0 {
+                    return Ok(Self::Debug);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_match.0 {
+                    return Ok(Self::Match);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_static.0 {
+                    return Ok(Self::r#static);
+                }
+                Err("unknown value for enum `Kind`".into())
+            }
+        }
+        unsafe extern "C" fn vmod_c_arg_enum(__ctx: *mut vrt_ctx, arg__v: VCL_ENUM) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::arg_enum(arg__v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_arg_enum_docs(
+            __ctx: *mut vrt_ctx,
+            arg__v: VCL_ENUM,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::arg_enum_docs(arg__v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_dflt_enum(__ctx: *mut vrt_ctx, arg__v: VCL_ENUM) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::dflt_enum(arg__v.try_into()?))
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        #[repr(C)]
+        struct arg_vmod_enums_opt_enum {
+            valid_arg__v: c_char,
+            arg__v: VCL_ENUM,
+        }
+        unsafe extern "C" fn vmod_c_opt_enum(
+            __ctx: *mut vrt_ctx,
+            __args: *const arg_vmod_enums_opt_enum,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::opt_enum(
+                        if __args.valid_arg__v != 0 {
+                            Some(__args.arg__v.try_into()?)
+                        } else {
+                            None
+                        },
+                    ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        #[repr(C)]
+        struct arg_vmod_enums_two_enums {
+            arg_level: VCL_ENUM,
+            valid_arg_kind: c_char,
+            arg_kind: VCL_ENUM,
+        }
+        unsafe extern "C" fn vmod_c_two_enums(
+            __ctx: *mut vrt_ctx,
+            __args: *const arg_vmod_enums_two_enums,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::two_enums(
+                        __args.arg_level.try_into()?,
+                        if __args.valid_arg_kind != 0 {
+                            Some(__args.arg_kind.try_into()?)
+                        } else {
+                            None
+                        },
+                    ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_Logger_new(
+            __ctx: *mut vrt_ctx,
+            __objp: *mut *mut Logger,
+            __vcl_name: *const c_char,
+            arg_level: VCL_ENUM,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                let __result = Box::new(super::Logger::new(arg_level.try_into()?));
+                *__objp = Box::into_raw(__result);
+                Ok(())
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_Logger__fini(__objp: *mut *mut Logger) {
+            drop(Box::from_raw(*__objp));
+            *__objp = ::std::ptr::null_mut();
+        }
+        #[repr(C)]
+        struct arg_vmod_enums_Logger_log {
+            arg_msg: VCL_STRING,
+            valid_arg_level: c_char,
+            arg_level: VCL_ENUM,
+        }
+        unsafe extern "C" fn vmod_c_Logger_log(
+            __ctx: *mut vrt_ctx,
+            __obj: *const super::Logger,
+            __args: *const arg_vmod_enums_Logger_log,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let __obj = __obj.as_ref().expect("object pointer must not be null");
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    __obj
+                        .log(
+                            __args.arg_msg.try_into()?,
+                            if __args.valid_arg_level != 0 {
+                                Some(__args.arg_level.try_into()?)
+                            } else {
+                                None
+                            },
+                        ),
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        #[repr(C)]
+        pub struct VmodExports {
+            vmod_c_arg_enum: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_ENUM),
+            >,
+            vmod_c_arg_enum_docs: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_ENUM),
+            >,
+            vmod_c_dflt_enum: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_ENUM),
+            >,
+            vmod_c_opt_enum: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __args: *const arg_vmod_enums_opt_enum,
+                ),
+            >,
+            vmod_c_two_enums: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __args: *const arg_vmod_enums_two_enums,
+                ),
+            >,
+            vmod_c_Logger_new: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __objp: *mut *mut Logger,
+                    __vcl_name: *const c_char,
+                    arg_level: VCL_ENUM,
+                ),
+            >,
+            vmod_c_Logger__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Logger)>,
+            vmod_c_Logger_log: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __obj: *const super::Logger,
+                    __args: *const arg_vmod_enums_Logger_log,
+                ),
+            >,
+            enum_Debug: &'static VCL_ENUM,
+            enum_ERROR: &'static VCL_ENUM,
+            enum_Info: &'static VCL_ENUM,
+            enum_match: &'static VCL_ENUM,
+            enum_static: &'static VCL_ENUM,
+        }
+        pub static VMOD_EXPORTS: VmodExports = VmodExports {
+            vmod_c_arg_enum: Some(vmod_c_arg_enum),
+            vmod_c_arg_enum_docs: Some(vmod_c_arg_enum_docs),
+            vmod_c_dflt_enum: Some(vmod_c_dflt_enum),
+            vmod_c_opt_enum: Some(vmod_c_opt_enum),
+            vmod_c_two_enums: Some(vmod_c_two_enums),
+            vmod_c_Logger_new: Some(vmod_c_Logger_new),
+            vmod_c_Logger__fini: Some(vmod_c_Logger__fini),
+            vmod_c_Logger_log: Some(vmod_c_Logger_log),
+            enum_Debug: &VCL_ENUM(c"Debug".as_ptr()),
+            enum_ERROR: &VCL_ENUM(c"ERROR".as_ptr()),
+            enum_Info: &VCL_ENUM(c"Info".as_ptr()),
+            enum_match: &VCL_ENUM(c"match".as_ptr()),
+            enum_static: &VCL_ENUM(c"static".as_ptr()),
+        };
+        #[allow(non_upper_case_globals)]
+        #[no_mangle]
+        pub static Vmod_enums_Data: vmod_data = vmod_data {
+            vrt_major: 0,
+            vrt_minor: 0,
+            file_id: c"efdb4a10b47dd73d9fdf8f2f60d908970555940f1242ea1580c8130c177b450e"
+                .as_ptr(),
+            name: c"enums".as_ptr(),
+            func_name: c"Vmod_vmod_enums_Func".as_ptr(),
+            func_len: ::std::mem::size_of::<VmodExports>() as c_int,
+            func: &VMOD_EXPORTS as *const _ as *const c_void,
+            abi: VMOD_ABI_Version.as_ptr(),
+            json: JSON.as_ptr(),
+            proto: null(),
+            vcs: c"".as_ptr(),
+            version: c"".as_ptr(),
+        };
+        const JSON: &CStr = c"(moved to @json.snap files)";
+    }
+    use super::Logger;
+    /// How bad things are
+    ///
+    /// # Order
+    ///
+    /// From the noisiest to the worst
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Level {
+        /// Only for developers
+        Debug = 7,
+        Info = 6,
+        /// Something is wrong,
+        /// someone should look
+        Error = 3,
+    }
+    pub fn arg_enum(_v: Level) {}
+    pub fn arg_enum_docs(_v: Level) {}
+    pub fn dflt_enum(_v: Level) {}
+    pub fn opt_enum(_v: Option<Level>) {}
+    pub fn two_enums(level: Level, kind: Option<Kind>) {}
+    impl Logger {
+        pub fn new(level: Level) -> Self {
+            Self { level }
+        }
+        pub fn log(&self, msg: &str, level: Option<Level>) {}
+    }
+    #[expect(non_camel_case_types)]
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum Kind {
+        Debug,
+        Match,
+        /// Only this one has docs
+        r#static,
+    }
+}
