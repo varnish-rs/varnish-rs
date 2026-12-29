@@ -121,6 +121,8 @@ impl FuncType {
 /// Represents the information about a single function argument.
 #[derive(Debug)]
 pub struct ParamTypeInfo {
+    /// Name of the argument in VCL and in the docs: `type` for `r#type`.
+    /// The generated code uses [`Names::arg_name`](crate::names::Names::arg_name) instead.
     pub ident: String,
     pub docs: String,
     pub ty: ParamType,

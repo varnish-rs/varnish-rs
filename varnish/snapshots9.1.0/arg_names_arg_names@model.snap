@@ -1,0 +1,265 @@
+---
+source: varnish-macros/src/tests.rs
+---
+VmodInfo {
+    params: VmodParams {
+        docs: None,
+    },
+    ident: "arg_names",
+    docs: "",
+    funcs: [
+        FuncInfo {
+            func_type: Function,
+            ident: "mandatory",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: false,
+            args: [
+                ParamTypeInfo {
+                    ident: "type",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "default",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "static",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "optional",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: true,
+            args: [
+                ParamTypeInfo {
+                    ident: "type",
+                    docs: "Docs of `type`",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "default",
+                    docs: "Docs of `default`",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "static",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: Null,
+                            ty_info: Str,
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "flag",
+            vcl_name: None,
+            docs: "In C, `valid_n` is also the name of the flag telling that `n` is set",
+            has_optional_args: true,
+            args: [
+                ParamTypeInfo {
+                    ident: "n",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "valid_n",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "shared",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: true,
+            args: [
+                ParamTypeInfo {
+                    ident: "static",
+                    docs: "",
+                    ty: SharedPerTaskMut,
+                },
+                ParamTypeInfo {
+                    ident: "default",
+                    docs: "",
+                    ty: SharedPerVclRef,
+                },
+                ParamTypeInfo {
+                    ident: "type",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: Null,
+                            ty_info: I64,
+                        },
+                    ),
+                },
+            ],
+            output_ty: Default,
+            out_result: false,
+            restrict: [],
+        },
+    ],
+    objects: [
+        ObjInfo {
+            ident: "Obj",
+            docs: "",
+            constructors: [
+                FuncInfo {
+                    func_type: Constructor,
+                    ident: "new",
+                    vcl_name: None,
+                    docs: "",
+                    has_optional_args: true,
+                    args: [
+                        ParamTypeInfo {
+                            ident: "default",
+                            docs: "",
+                            ty: SharedPerVclMut,
+                        },
+                        ParamTypeInfo {
+                            ident: "type",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Optional,
+                                    default: Null,
+                                    ty_info: I64,
+                                },
+                            ),
+                        },
+                    ],
+                    output_ty: SelfType,
+                    out_result: false,
+                    restrict: [],
+                },
+            ],
+            destructor: FuncInfo {
+                func_type: Destructor,
+                ident: "_fini",
+                vcl_name: None,
+                docs: "",
+                has_optional_args: false,
+                args: [],
+                output_ty: Default,
+                out_result: false,
+                restrict: [],
+            },
+            funcs: [
+                FuncInfo {
+                    func_type: Method,
+                    ident: "method",
+                    vcl_name: None,
+                    docs: "",
+                    has_optional_args: true,
+                    args: [
+                        ParamTypeInfo {
+                            ident: "self",
+                            docs: "",
+                            ty: SelfType,
+                        },
+                        ParamTypeInfo {
+                            ident: "default",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Regular,
+                                    default: Null,
+                                    ty_info: I64,
+                                },
+                            ),
+                        },
+                        ParamTypeInfo {
+                            ident: "static",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Optional,
+                                    default: Null,
+                                    ty_info: I64,
+                                },
+                            ),
+                        },
+                    ],
+                    output_ty: Default,
+                    out_result: false,
+                    restrict: [],
+                },
+            ],
+        },
+    ],
+    shared_types: SharedTypes {
+        shared_per_task_ty: Some(
+            "i64",
+        ),
+        shared_per_vcl_ty: Some(
+            "i64",
+        ),
+    },
+}

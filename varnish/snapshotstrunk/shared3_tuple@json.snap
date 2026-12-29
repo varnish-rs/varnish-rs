@@ -38,8 +38,8 @@ static struct Vmod_vmod_tuple_Func Vmod_vmod_tuple_Func;"
       "",
       [
         "PRIV_TASK",
-        "tsk_vals",
-        "tsk_vals"
+        "arg_tsk_vals",
+        "arg_tsk_vals"
       ]
     ]
   ]

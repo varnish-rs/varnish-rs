@@ -40,10 +40,10 @@ mod task {
         }
         unsafe extern "C" fn vmod_c_per_vcl_val(
             __ctx: *mut vrt_ctx,
-            vcl: *const vmod_priv,
+            arg_vcl: *const vmod_priv,
         ) {
             super::per_vcl_val(
-                vcl
+                arg_vcl
                     .as_ref()
                     .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                     .and_then(|v| v.get_user_data()),
@@ -51,9 +51,9 @@ mod task {
         }
         #[repr(C)]
         struct arg_vmod_task_per_vcl_opt {
-            vcl: *const vmod_priv,
-            valid_op: c_char,
-            op: VCL_INT,
+            arg_vcl: *const vmod_priv,
+            valid_arg_op: c_char,
+            arg_op: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_per_vcl_opt(
             __ctx: *mut vrt_ctx,
@@ -64,29 +64,29 @@ mod task {
                 .expect("optional args pointer must not be null");
             super::per_vcl_opt(
                 __args
-                    .vcl
+                    .arg_vcl
                     .as_ref()
                     .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                     .and_then(|v| v.get_user_data()),
-                if __args.valid_op != 0 { __args.op.into() } else { None },
+                if __args.valid_arg_op != 0 { __args.arg_op.into() } else { None },
             )
         }
         unsafe extern "C" fn vmod_c_per_tsk_val(
             __ctx: *mut vrt_ctx,
-            tsk: *mut vmod_priv,
+            arg_tsk: *mut vmod_priv,
         ) {
-            let mut __obj_per_task = (*tsk).take();
+            let mut __obj_per_task = (*arg_tsk).take();
             let __result = super::per_tsk_val(&mut __obj_per_task);
             if let Some(obj) = __obj_per_task {
-                (*tsk).put(obj, &PRIV_TASK_METHODS);
+                (*arg_tsk).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
         #[repr(C)]
         struct arg_vmod_task_per_tsk_opt {
-            tsk: *mut vmod_priv,
-            valid_op: c_char,
-            op: VCL_INT,
+            arg_tsk: *mut vmod_priv,
+            valid_arg_op: c_char,
+            arg_op: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_per_tsk_opt(
             __ctx: *mut vrt_ctx,
@@ -95,27 +95,27 @@ mod task {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let mut __obj_per_task = (*__args.tsk).take();
+            let mut __obj_per_task = (*__args.arg_tsk).take();
             let __result = super::per_tsk_opt(
                 &mut __obj_per_task,
-                if __args.valid_op != 0 { __args.op.into() } else { None },
+                if __args.valid_arg_op != 0 { __args.arg_op.into() } else { None },
             );
             if let Some(obj) = __obj_per_task {
-                (*__args.tsk).put(obj, &PRIV_TASK_METHODS);
+                (*__args.arg_tsk).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
         unsafe extern "C" fn vmod_c_per_tsk_ref(
             __ctx: *mut vrt_ctx,
-            tsk: *const vmod_priv,
+            arg_tsk: *const vmod_priv,
         ) {
-            super::per_tsk_ref(tsk.as_ref().and_then(|v| v.get_ref()))
+            super::per_tsk_ref(arg_tsk.as_ref().and_then(|v| v.get_ref()))
         }
         #[repr(C)]
         struct arg_vmod_task_per_tsk_ref_opt {
-            tsk: *const vmod_priv,
-            valid_op: c_char,
-            op: VCL_INT,
+            arg_tsk: *const vmod_priv,
+            valid_arg_op: c_char,
+            arg_op: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_per_tsk_ref_opt(
             __ctx: *mut vrt_ctx,
@@ -125,8 +125,8 @@ mod task {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             super::per_tsk_ref_opt(
-                __args.tsk.as_ref().and_then(|v| v.get_ref()),
-                if __args.valid_op != 0 { __args.op.into() } else { None },
+                __args.arg_tsk.as_ref().and_then(|v| v.get_ref()),
+                if __args.valid_arg_op != 0 { __args.arg_op.into() } else { None },
             )
         }
         unsafe extern "C" fn vmod_c_PerVcl_new(
@@ -147,53 +147,53 @@ mod task {
         unsafe extern "C" fn vmod_c_PerVcl_both(
             __ctx: *mut vrt_ctx,
             __obj: *const super::PerVcl,
-            tsk: *mut vmod_priv,
-            vcl: *const vmod_priv,
+            arg_tsk: *mut vmod_priv,
+            arg_vcl: *const vmod_priv,
         ) {
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __obj_per_task = (*tsk).take();
+            let mut __obj_per_task = (*arg_tsk).take();
             let __result = __obj
                 .both(
                     &mut __obj_per_task,
-                    vcl
+                    arg_vcl
                         .as_ref()
                         .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                         .and_then(|v| v.get_user_data()),
                 );
             if let Some(obj) = __obj_per_task {
-                (*tsk).put(obj, &PRIV_TASK_METHODS);
+                (*arg_tsk).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
         unsafe extern "C" fn vmod_c_PerVcl_both_pos(
             __ctx: *mut vrt_ctx,
             __obj: *const super::PerVcl,
-            tsk: *mut vmod_priv,
-            vcl: *const vmod_priv,
-            val: VCL_INT,
+            arg_tsk: *mut vmod_priv,
+            arg_vcl: *const vmod_priv,
+            arg_val: VCL_INT,
         ) {
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __obj_per_task = (*tsk).take();
+            let mut __obj_per_task = (*arg_tsk).take();
             let __result = __obj
                 .both_pos(
                     &mut __obj_per_task,
-                    vcl
+                    arg_vcl
                         .as_ref()
                         .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                         .and_then(|v| v.get_user_data()),
-                    val.into(),
+                    arg_val.into(),
                 );
             if let Some(obj) = __obj_per_task {
-                (*tsk).put(obj, &PRIV_TASK_METHODS);
+                (*arg_tsk).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
         #[repr(C)]
         struct arg_vmod_task_PerVcl_both_opt {
-            tsk: *mut vmod_priv,
-            vcl: *const vmod_priv,
-            valid_opt: c_char,
-            opt: VCL_INT,
+            arg_tsk: *mut vmod_priv,
+            arg_vcl: *const vmod_priv,
+            valid_arg_opt: c_char,
+            arg_opt: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_PerVcl_both_opt(
             __ctx: *mut vrt_ctx,
@@ -204,19 +204,19 @@ mod task {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __obj_per_task = (*__args.tsk).take();
+            let mut __obj_per_task = (*__args.arg_tsk).take();
             let __result = __obj
                 .both_opt(
                     &mut __obj_per_task,
                     __args
-                        .vcl
+                        .arg_vcl
                         .as_ref()
                         .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                         .and_then(|v| v.get_user_data()),
-                    if __args.valid_opt != 0 { __args.opt.into() } else { None },
+                    if __args.valid_arg_opt != 0 { __args.arg_opt.into() } else { None },
                 );
             if let Some(obj) = __obj_per_task {
-                (*__args.tsk).put(obj, &PRIV_TASK_METHODS);
+                (*__args.arg_tsk).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
@@ -230,7 +230,7 @@ mod task {
                 ) -> VCL_INT,
             >,
             vmod_c_per_vcl_val: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, vcl: *const vmod_priv),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_vcl: *const vmod_priv),
             >,
             vmod_c_per_vcl_opt: Option<
                 unsafe extern "C" fn(
@@ -239,7 +239,7 @@ mod task {
                 ),
             >,
             vmod_c_per_tsk_val: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, tsk: *mut vmod_priv),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
             vmod_c_per_tsk_opt: Option<
                 unsafe extern "C" fn(
@@ -248,7 +248,7 @@ mod task {
                 ),
             >,
             vmod_c_per_tsk_ref: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, tsk: *const vmod_priv),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *const vmod_priv),
             >,
             vmod_c_per_tsk_ref_opt: Option<
                 unsafe extern "C" fn(
@@ -269,17 +269,17 @@ mod task {
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::PerVcl,
-                    tsk: *mut vmod_priv,
-                    vcl: *const vmod_priv,
+                    arg_tsk: *mut vmod_priv,
+                    arg_vcl: *const vmod_priv,
                 ),
             >,
             vmod_c_PerVcl_both_pos: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::PerVcl,
-                    tsk: *mut vmod_priv,
-                    vcl: *const vmod_priv,
-                    val: VCL_INT,
+                    arg_tsk: *mut vmod_priv,
+                    arg_vcl: *const vmod_priv,
+                    arg_val: VCL_INT,
                 ),
             >,
             vmod_c_PerVcl_both_opt: Option<

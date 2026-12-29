@@ -86,8 +86,8 @@ static struct Vmod_vmod_event3_Func Vmod_vmod_event3_Func;"
       "",
       [
         "PRIV_VCL",
-        "vcl",
-        "vcl"
+        "arg_vcl",
+        "arg_vcl"
       ]
     ]
   ],
@@ -134,8 +134,8 @@ static struct Vmod_vmod_event3_Func Vmod_vmod_event3_Func;"
         "",
         [
           "PRIV_VCL",
-          "vcl",
-          "vcl"
+          "arg_vcl",
+          "arg_vcl"
         ]
       ]
     ]

@@ -18,11 +18,11 @@ mod abi_vrt {
         use super::*;
         unsafe extern "C" fn vmod_c_scalar_fn(
             __ctx: *mut vrt_ctx,
-            x: VCL_INT,
+            arg_x: VCL_INT,
         ) -> VCL_INT {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::scalar_fn(x.into()).into_vcl(&mut __ctx.ws)?)
+                Ok(super::scalar_fn(arg_x.into()).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -32,11 +32,11 @@ mod abi_vrt {
         }
         unsafe extern "C" fn vmod_c_echo(
             __ctx: *mut vrt_ctx,
-            s: VCL_STRING,
+            arg_s: VCL_STRING,
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::echo(s.try_into()?).into_vcl(&mut __ctx.ws)?)
+                Ok(super::echo(arg_s.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -47,10 +47,13 @@ mod abi_vrt {
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_scalar_fn: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, x: VCL_INT) -> VCL_INT,
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_x: VCL_INT) -> VCL_INT,
             >,
             vmod_c_echo: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, s: VCL_STRING) -> VCL_STRING,
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    arg_s: VCL_STRING,
+                ) -> VCL_STRING,
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {

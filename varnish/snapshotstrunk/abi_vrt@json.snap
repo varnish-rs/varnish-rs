@@ -45,7 +45,7 @@ static struct Vmod_vmod_abi_vrt_Func Vmod_vmod_abi_vrt_Func;"
       [
         "INT",
         "x",
-        "x"
+        "arg_x"
       ]
     ]
   ],
@@ -61,7 +61,7 @@ static struct Vmod_vmod_abi_vrt_Func Vmod_vmod_abi_vrt_Func;"
       [
         "STRING",
         "s",
-        "s"
+        "arg_s"
       ]
     ]
   ]

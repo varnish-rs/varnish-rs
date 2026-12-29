@@ -39,7 +39,7 @@ pub struct FuncProcessor {
     cproto_fn_arg_decl: Vec<String>,
 
     /// List of arguments as published in the JSON, with up to five values each e.g. `[[INT, ...], [STRING]]`
-    /// Order:  `[VCC_type, arg_name, default_value, spec(?), is_optional]`
+    /// Order:  `[VCC_type, vcl_name, c_name, default_value, spec(?), is_optional]`
     /// Any arg after the first one is optional - `NULL`, and all trailing `NULLs` should be removed.
     args_json: Vec<Value>,
 
@@ -132,7 +132,7 @@ impl FuncProcessor {
                 // Release ownership back to Varnish
                 (* #arg_value).put(__obj_per_vcl, &PRIV_VCL_METHODS);
             });
-            let json = Self::arg_to_json("__vp".to_string(), false, "PRIV_VCL", Value::Null);
+            let json = Self::arg_to_json("__vp", "__vp", false, "PRIV_VCL", Value::Null);
             self.args_json.push(json);
             self.add_cproto_arg(info, "struct vmod_priv *", "__vp");
         }
@@ -165,8 +165,8 @@ impl FuncProcessor {
                 if info.has_optional_args {
                     // This corresponds to the Rust declaration created in `gen_callback_fn`
                     // struct arg_vmod_example_captain_obvious {
-                    //    char    valid_n;
-                    //    VCL_INT n;
+                    //    char    valid_arg_n;
+                    //    VCL_INT arg_n;
                     // };
                     // typedef VCL_STRING td_vmod_example_captain_obvious(VRT_CTX, struct arg_vmod_example_captain_obvious*);
                     let _ = writeln!(decl, "struct {} {{", self.opt_args_ty_name);
@@ -215,7 +215,8 @@ impl FuncProcessor {
         arg_info: &ParamTypeInfo,
         shared_types: &SharedTypes,
     ) {
-        let arg_name_ident = arg_info.ident.to_ident();
+        let c_name = Names::arg_name(&arg_info.ident);
+        let arg_name_ident = c_name.to_ident();
         let arg_value = Self::get_arg_value(func_info, &arg_name_ident);
 
         match &arg_info.ty {
@@ -241,7 +242,7 @@ impl FuncProcessor {
             }
             ParamType::Event => {
                 self.func_call_vars.push(quote! { __ev });
-                let json = Self::arg_to_json(arg_info.ident.clone(), false, "EVENT", Value::Null);
+                let json = Self::arg_to_json(&c_name, &c_name, false, "EVENT", Value::Null);
                 self.args_json.push(json);
             }
             ParamType::VclName(pi) => {
@@ -260,10 +261,9 @@ impl FuncProcessor {
                         .as_ref()
                         .and_then(|v| v.get_ref())
                 });
-                let json =
-                    Self::arg_to_json(arg_info.ident.clone(), false, "PRIV_TASK", Value::Null);
+                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", Value::Null);
                 self.args_json.push(json);
-                self.add_cproto_arg(func_info, "struct vmod_priv *", &arg_info.ident);
+                self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
             ParamType::SharedPerTaskMut => {
                 self.add_wrapper_arg(func_info, quote! { #arg_name_ident: *mut vmod_priv });
@@ -278,10 +278,9 @@ impl FuncProcessor {
                     }
                 });
 
-                let json =
-                    Self::arg_to_json(arg_info.ident.clone(), false, "PRIV_TASK", Value::Null);
+                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", Value::Null);
                 self.args_json.push(json);
-                self.add_cproto_arg(func_info, "struct vmod_priv *", &arg_info.ident);
+                self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
             ParamType::SharedPerTaskRefCell => {
                 self.add_wrapper_arg(func_info, quote! { #arg_name_ident: *mut vmod_priv });
@@ -305,10 +304,9 @@ impl FuncProcessor {
                 });
                 self.func_call_vars.push(quote! { #temp_var });
 
-                let json =
-                    Self::arg_to_json(arg_info.ident.clone(), false, "PRIV_TASK", Value::Null);
+                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", Value::Null);
                 self.args_json.push(json);
-                self.add_cproto_arg(func_info, "struct vmod_priv *", &arg_info.ident);
+                self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
             ParamType::SharedPerVclRef => {
                 self.add_wrapper_arg(func_info, quote! { #arg_name_ident: *const vmod_priv });
@@ -320,10 +318,9 @@ impl FuncProcessor {
                         .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                         .and_then(|v| v.get_user_data())
                 });
-                let json =
-                    Self::arg_to_json(arg_info.ident.clone(), false, "PRIV_VCL", Value::Null);
+                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_VCL", Value::Null);
                 self.args_json.push(json);
-                self.add_cproto_arg(func_info, "struct vmod_priv *", &arg_info.ident);
+                self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
             ParamType::SharedPerVclMut => {
                 self.func_call_vars
@@ -349,7 +346,7 @@ impl FuncProcessor {
                     quote! { #arg_value.into() }
                 };
                 if matches!(pi.kind, ParamKind::Optional) {
-                    let arg_valid = format_ident!("valid_{}", arg_info.ident);
+                    let arg_valid = format_ident!("valid_{c_name}");
                     let is_arg_valid = quote! { __args.#arg_valid != 0 };
                     input_expr = quote! { if #is_arg_valid { #input_expr } else { None } };
                     self.add_wrapper_arg(func_info, quote! { #arg_valid: c_char });
@@ -361,13 +358,14 @@ impl FuncProcessor {
                 self.func_call_vars.push(quote! { #input_expr });
 
                 let json = Self::arg_to_json(
-                    arg_info.ident.clone(),
+                    &arg_info.ident,
+                    &c_name,
                     matches!(pi.kind, ParamKind::Optional),
                     pi.ty_info.to_vcc_type(),
                     pi.default.clone(),
                 );
                 self.args_json.push(json);
-                self.add_cproto_arg(func_info, pi.ty_info.to_c_type(), &arg_info.ident);
+                self.add_cproto_arg(func_info, pi.ty_info.to_c_type(), &c_name);
             }
         }
     }
@@ -400,14 +398,18 @@ impl FuncProcessor {
         }
     }
 
+    /// `vcl_name` is for calls like `vmod.func(vcl_name=1)`, `c_name` is the name of the member in
+    /// the C struct of optional arguments. VCC expects the C name in both for `PRIV_*` arguments,
+    /// which VCL can't set.
     fn arg_to_json(
-        arg_name: String,
+        vcl_name: &str,
+        c_name: &str,
         is_optional_arg: bool,
         vcc_type: &str,
         mut default: Value,
     ) -> Value {
         // JSON data for each argument:
-        //   [VCC_type, arg_name, default_value, spec(?), is_optional]
+        //   [VCC_type, vcl_name, c_name, default_value, spec(?), is_optional]
         if !default.is_null() {
             // The default value must be a string containing C code (?)
             // This ensures the string is properly escaped and surrounded by quotes
@@ -416,8 +418,8 @@ impl FuncProcessor {
 
         let mut json_arg: Vec<Value> = vec![
             vcc_type.into(),
-            arg_name.clone().into(),
-            arg_name.into(),
+            vcl_name.into(),
+            c_name.into(),
             default,
             Value::Null, // spec param is not used at this point
         ];

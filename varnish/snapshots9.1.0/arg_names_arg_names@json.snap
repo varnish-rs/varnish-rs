@@ -1,0 +1,282 @@
+---
+source: varnish-macros/src/tests.rs
+---
+VMOD_JSON_SPEC
+[
+  [
+    "$VMOD",
+    "2.0",
+    "arg_names",
+    "Vmod_vmod_arg_names_Func",
+    "f411f338a8caa6460eab7b78ba6d8f3e6a3e8951d1d0712ca54aafbb5917a4bb",
+    "Varnish (version) (hash)",
+    "0",
+    "0"
+  ],
+  [
+    "$CPROTO",
+    "
+struct vmod_arg_names_Obj;
+
+typedef VCL_VOID td_vmod_arg_names_mandatory(
+    VRT_CTX,
+    VCL_INT,
+    VCL_INT,
+    VCL_INT
+);
+
+struct arg_vmod_arg_names_optional {
+  VCL_INT arg_type;
+  char valid_arg_default;
+  VCL_INT arg_default;
+  char valid_arg_static;
+  VCL_STRING arg_static;
+};
+
+typedef VCL_VOID td_vmod_arg_names_optional(
+    VRT_CTX,
+    struct arg_vmod_arg_names_optional *
+);
+
+struct arg_vmod_arg_names_flag {
+  char valid_arg_n;
+  VCL_INT arg_n;
+  VCL_INT arg_valid_n;
+};
+
+typedef VCL_VOID td_vmod_arg_names_flag(
+    VRT_CTX,
+    struct arg_vmod_arg_names_flag *
+);
+
+struct arg_vmod_arg_names_shared {
+  struct vmod_priv * arg_static;
+  struct vmod_priv * arg_default;
+  char valid_arg_type;
+  VCL_INT arg_type;
+};
+
+typedef VCL_VOID td_vmod_arg_names_shared(
+    VRT_CTX,
+    struct arg_vmod_arg_names_shared *
+);
+
+struct arg_vmod_arg_names_Obj_new {
+  struct vmod_priv * __vp;
+  char valid_arg_type;
+  VCL_INT arg_type;
+};
+
+typedef VCL_VOID td_vmod_arg_names_Obj_new(
+    VRT_CTX,
+    struct vmod_arg_names_Obj **,
+    const char *,
+    struct arg_vmod_arg_names_Obj_new *
+);
+
+typedef VCL_VOID td_vmod_arg_names_Obj__fini(
+    struct vmod_arg_names_Obj **
+);
+
+struct arg_vmod_arg_names_Obj_method {
+  VCL_INT arg_default;
+  char valid_arg_static;
+  VCL_INT arg_static;
+};
+
+typedef VCL_VOID td_vmod_arg_names_Obj_method(
+    VRT_CTX,
+    struct vmod_arg_names_Obj *,
+    struct arg_vmod_arg_names_Obj_method *
+);
+
+struct Vmod_vmod_arg_names_Func {
+  td_vmod_arg_names_mandatory *f_mandatory;
+  td_vmod_arg_names_optional *f_optional;
+  td_vmod_arg_names_flag *f_flag;
+  td_vmod_arg_names_shared *f_shared;
+  td_vmod_arg_names_Obj_new *f_Obj_new;
+  td_vmod_arg_names_Obj__fini *f_Obj__fini;
+  td_vmod_arg_names_Obj_method *f_Obj_method;
+};
+
+static struct Vmod_vmod_arg_names_Func Vmod_vmod_arg_names_Func;"
+  ],
+  [
+    "$FUNC",
+    "mandatory",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_arg_names_Func.f_mandatory",
+      "",
+      [
+        "INT",
+        "type",
+        "arg_type"
+      ],
+      [
+        "INT",
+        "default",
+        "arg_default"
+      ],
+      [
+        "INT",
+        "static",
+        "arg_static"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "optional",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_arg_names_Func.f_optional",
+      "struct arg_vmod_arg_names_optional",
+      [
+        "INT",
+        "type",
+        "arg_type"
+      ],
+      [
+        "INT",
+        "default",
+        "arg_default",
+        null,
+        null,
+        true
+      ],
+      [
+        "STRING",
+        "static",
+        "arg_static",
+        null,
+        null,
+        true
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "flag",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_arg_names_Func.f_flag",
+      "struct arg_vmod_arg_names_flag",
+      [
+        "INT",
+        "n",
+        "arg_n",
+        null,
+        null,
+        true
+      ],
+      [
+        "INT",
+        "valid_n",
+        "arg_valid_n"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "shared",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_arg_names_Func.f_shared",
+      "struct arg_vmod_arg_names_shared",
+      [
+        "PRIV_TASK",
+        "arg_static",
+        "arg_static"
+      ],
+      [
+        "PRIV_VCL",
+        "arg_default",
+        "arg_default"
+      ],
+      [
+        "INT",
+        "type",
+        "arg_type",
+        null,
+        null,
+        true
+      ]
+    ]
+  ],
+  [
+    "$OBJ",
+    "new",
+    {
+      "NULL_OK": false
+    },
+    "struct vmod_arg_names_Obj",
+    [
+      "$INIT",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_arg_names_Func.f_Obj_new",
+        "struct arg_vmod_arg_names_Obj_new",
+        [
+          "PRIV_VCL",
+          "__vp",
+          "__vp"
+        ],
+        [
+          "INT",
+          "type",
+          "arg_type",
+          null,
+          null,
+          true
+        ]
+      ]
+    ],
+    [
+      "$FINI",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_arg_names_Func.f_Obj__fini",
+        ""
+      ]
+    ],
+    [
+      "$METHOD",
+      "method",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_arg_names_Func.f_Obj_method",
+        "struct arg_vmod_arg_names_Obj_method",
+        [
+          "INT",
+          "default",
+          "arg_default"
+        ],
+        [
+          "INT",
+          "static",
+          "arg_static",
+          null,
+          null,
+          true
+        ]
+      ]
+    ]
+  ]
+]
+

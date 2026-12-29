@@ -19,8 +19,8 @@ VMOD_JSON_SPEC
 struct vmod_non_new_constructor_kv;
 
 struct arg_vmod_non_new_constructor_kv_create {
-  char valid_cap;
-  VCL_INT cap;
+  char valid_arg_cap;
+  VCL_INT arg_cap;
 };
 
 typedef VCL_VOID td_vmod_non_new_constructor_kv_create(
@@ -66,7 +66,7 @@ static struct Vmod_vmod_non_new_constructor_Func Vmod_vmod_non_new_constructor_F
         [
           "INT",
           "cap",
-          "cap",
+          "arg_cap",
           null,
           null,
           true
@@ -95,7 +95,7 @@ static struct Vmod_vmod_non_new_constructor_Func Vmod_vmod_non_new_constructor_F
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ]
       ]
     ]

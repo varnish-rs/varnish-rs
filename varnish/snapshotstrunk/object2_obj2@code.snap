@@ -24,8 +24,8 @@ mod obj2 {
         #[repr(C)]
         struct arg_vmod_obj2_Obj1_obj1 {
             __vp: *mut vmod_priv,
-            valid_val: c_char,
-            val: VCL_INT,
+            valid_arg_val: c_char,
+            arg_val: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_Obj1_obj1(
             __ctx: *mut vrt_ctx,
@@ -40,7 +40,7 @@ mod obj2 {
             let __result = Box::new(
                 super::Obj1::obj1(
                     &mut __obj_per_vcl.user_data,
-                    if __args.valid_val != 0 { __args.val.into() } else { None },
+                    if __args.valid_arg_val != 0 { __args.arg_val.into() } else { None },
                 ),
             );
             *__objp = Box::into_raw(__result);
@@ -55,11 +55,11 @@ mod obj2 {
             __objp: *mut *mut Obj2,
             __vcl_name: *const c_char,
             __vp: *mut vmod_priv,
-            val: VCL_INT,
+            arg_val: VCL_INT,
         ) {
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
             let __result = Box::new(
-                super::Obj2::obj2(&mut __obj_per_vcl.user_data, val.into()),
+                super::Obj2::obj2(&mut __obj_per_vcl.user_data, arg_val.into()),
             );
             *__objp = Box::into_raw(__result);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
@@ -71,8 +71,8 @@ mod obj2 {
         #[repr(C)]
         struct arg_vmod_obj2_Obj3_obj3 {
             __vp: *mut vmod_priv,
-            valid_val: c_char,
-            val: VCL_INT,
+            valid_arg_val: c_char,
+            arg_val: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_Obj3_obj3(
             __ctx: *mut vrt_ctx,
@@ -89,7 +89,7 @@ mod obj2 {
                 super::Obj3::obj3(
                     &mut __ctx,
                     &mut __obj_per_vcl.user_data,
-                    if __args.valid_val != 0 { __args.val.into() } else { None },
+                    if __args.valid_arg_val != 0 { __args.arg_val.into() } else { None },
                 ),
             );
             *__objp = Box::into_raw(__result);
@@ -104,12 +104,16 @@ mod obj2 {
             __objp: *mut *mut Obj4,
             __vcl_name: *const c_char,
             __vp: *mut vmod_priv,
-            val: VCL_INT,
+            arg_val: VCL_INT,
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
             let __result = Box::new(
-                super::Obj4::obj4(&mut __ctx, &mut __obj_per_vcl.user_data, val.into()),
+                super::Obj4::obj4(
+                    &mut __ctx,
+                    &mut __obj_per_vcl.user_data,
+                    arg_val.into(),
+                ),
             );
             *__objp = Box::into_raw(__result);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
@@ -135,7 +139,7 @@ mod obj2 {
                     __objp: *mut *mut Obj2,
                     __vcl_name: *const c_char,
                     __vp: *mut vmod_priv,
-                    val: VCL_INT,
+                    arg_val: VCL_INT,
                 ),
             >,
             vmod_c_Obj2__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj2)>,
@@ -154,7 +158,7 @@ mod obj2 {
                     __objp: *mut *mut Obj4,
                     __vcl_name: *const c_char,
                     __vp: *mut vmod_priv,
-                    val: VCL_INT,
+                    arg_val: VCL_INT,
                 ),
             >,
             vmod_c_Obj4__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj4)>,

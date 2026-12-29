@@ -38,8 +38,8 @@ static struct Vmod_vmod_refcell_task_map_Func Vmod_vmod_refcell_task_map_Func;"
       "",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ]
     ]
   ]

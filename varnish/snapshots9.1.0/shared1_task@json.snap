@@ -24,9 +24,9 @@ typedef VCL_VOID td_vmod_task_per_vcl_val(
 );
 
 struct arg_vmod_task_per_vcl_opt {
-  struct vmod_priv * vcl;
-  char valid_op;
-  VCL_INT op;
+  struct vmod_priv * arg_vcl;
+  char valid_arg_op;
+  VCL_INT arg_op;
 };
 
 typedef VCL_VOID td_vmod_task_per_vcl_opt(
@@ -40,9 +40,9 @@ typedef VCL_VOID td_vmod_task_per_tsk_val(
 );
 
 struct arg_vmod_task_per_tsk_opt {
-  struct vmod_priv * tsk;
-  char valid_op;
-  VCL_INT op;
+  struct vmod_priv * arg_tsk;
+  char valid_arg_op;
+  VCL_INT arg_op;
 };
 
 typedef VCL_VOID td_vmod_task_per_tsk_opt(
@@ -56,9 +56,9 @@ typedef VCL_VOID td_vmod_task_per_tsk_ref(
 );
 
 struct arg_vmod_task_per_tsk_ref_opt {
-  struct vmod_priv * tsk;
-  char valid_op;
-  VCL_INT op;
+  struct vmod_priv * arg_tsk;
+  char valid_arg_op;
+  VCL_INT arg_op;
 };
 
 typedef VCL_VOID td_vmod_task_per_tsk_ref_opt(
@@ -93,10 +93,10 @@ typedef VCL_VOID td_vmod_task_PerVcl_both_pos(
 );
 
 struct arg_vmod_task_PerVcl_both_opt {
-  struct vmod_priv * tsk;
-  struct vmod_priv * vcl;
-  char valid_opt;
-  VCL_INT opt;
+  struct vmod_priv * arg_tsk;
+  struct vmod_priv * arg_vcl;
+  char valid_arg_opt;
+  VCL_INT arg_opt;
 };
 
 typedef VCL_VOID td_vmod_task_PerVcl_both_opt(
@@ -137,8 +137,8 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
       "",
       [
         "PRIV_VCL",
-        "vcl",
-        "vcl"
+        "arg_vcl",
+        "arg_vcl"
       ]
     ]
   ],
@@ -153,13 +153,13 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
       "struct arg_vmod_task_per_vcl_opt",
       [
         "PRIV_VCL",
-        "vcl",
-        "vcl"
+        "arg_vcl",
+        "arg_vcl"
       ],
       [
         "INT",
         "op",
-        "op",
+        "arg_op",
         null,
         null,
         true
@@ -177,8 +177,8 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
       "",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ]
     ]
   ],
@@ -193,13 +193,13 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
       "struct arg_vmod_task_per_tsk_opt",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ],
       [
         "INT",
         "op",
-        "op",
+        "arg_op",
         null,
         null,
         true
@@ -217,8 +217,8 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
       "",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ]
     ]
   ],
@@ -233,13 +233,13 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
       "struct arg_vmod_task_per_tsk_ref_opt",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ],
       [
         "INT",
         "op",
-        "op",
+        "arg_op",
         null,
         null,
         true
@@ -289,13 +289,13 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
         "",
         [
           "PRIV_TASK",
-          "tsk",
-          "tsk"
+          "arg_tsk",
+          "arg_tsk"
         ],
         [
           "PRIV_VCL",
-          "vcl",
-          "vcl"
+          "arg_vcl",
+          "arg_vcl"
         ]
       ]
     ],
@@ -310,18 +310,18 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
         "",
         [
           "PRIV_TASK",
-          "tsk",
-          "tsk"
+          "arg_tsk",
+          "arg_tsk"
         ],
         [
           "PRIV_VCL",
-          "vcl",
-          "vcl"
+          "arg_vcl",
+          "arg_vcl"
         ],
         [
           "INT",
           "val",
-          "val"
+          "arg_val"
         ]
       ]
     ],
@@ -336,18 +336,18 @@ static struct Vmod_vmod_task_Func Vmod_vmod_task_Func;"
         "struct arg_vmod_task_PerVcl_both_opt",
         [
           "PRIV_TASK",
-          "tsk",
-          "tsk"
+          "arg_tsk",
+          "arg_tsk"
         ],
         [
           "PRIV_VCL",
-          "vcl",
-          "vcl"
+          "arg_vcl",
+          "arg_vcl"
         ],
         [
           "INT",
           "opt",
-          "opt",
+          "arg_opt",
           null,
           null,
           true

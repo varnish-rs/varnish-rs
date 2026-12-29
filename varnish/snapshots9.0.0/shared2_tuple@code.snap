@@ -39,19 +39,19 @@ mod tuple {
         }
         unsafe extern "C" fn vmod_c_per_tsk_val(
             __ctx: *mut vrt_ctx,
-            tsk_vals: *mut vmod_priv,
-            vcl_vals: *const vmod_priv,
+            arg_tsk_vals: *mut vmod_priv,
+            arg_vcl_vals: *const vmod_priv,
         ) {
-            let mut __obj_per_task = (*tsk_vals).take();
+            let mut __obj_per_task = (*arg_tsk_vals).take();
             let __result = super::per_tsk_val(
                 &mut __obj_per_task,
-                vcl_vals
+                arg_vcl_vals
                     .as_ref()
                     .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                     .and_then(|v| v.get_user_data()),
             );
             if let Some(obj) = __obj_per_task {
-                (*tsk_vals).put(obj, &PRIV_TASK_METHODS);
+                (*arg_tsk_vals).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
@@ -67,8 +67,8 @@ mod tuple {
             vmod_c_per_tsk_val: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    tsk_vals: *mut vmod_priv,
-                    vcl_vals: *const vmod_priv,
+                    arg_tsk_vals: *mut vmod_priv,
+                    arg_vcl_vals: *const vmod_priv,
                 ),
             >,
         }

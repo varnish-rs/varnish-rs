@@ -1,7 +1,7 @@
 use darling::ast::NestedMeta;
 use serde_json::Value;
 use syn::Type::Tuple;
-use syn::{FnArg, GenericArgument, Lit, Meta, Pat, PatType, Type};
+use syn::{ext::IdentExt as _, FnArg, GenericArgument, Lit, Meta, Pat, PatType, Type};
 
 use crate::errors::error;
 use crate::model::FuncType::{Constructor, Event, Function, Method};
@@ -82,7 +82,7 @@ impl ParamTypeInfo {
                     Err(error(&pat_ty, "unsupported argument pattern"))?
                 };
                 Ok(Self {
-                    ident: ident.ident.to_string(),
+                    ident: ident.ident.unraw().to_string(),
                     docs: parse_and_rm_doc(&mut pat_ty.attrs),
                     ty,
                 })

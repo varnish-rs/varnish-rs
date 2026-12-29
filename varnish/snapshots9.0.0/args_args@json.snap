@@ -27,8 +27,8 @@ typedef VCL_VOID td_vmod_args_arg_vcl_duration(
 );
 
 struct arg_vmod_args_opt_vcl_duration {
-  char valid__v;
-  VCL_DURATION _v;
+  char valid_arg__v;
+  VCL_DURATION arg__v;
 };
 
 typedef VCL_VOID td_vmod_args_opt_vcl_duration(
@@ -56,7 +56,7 @@ static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
       [
         "SUB",
         "_sub",
-        "_sub"
+        "arg__sub"
       ]
     ]
   ],
@@ -72,7 +72,7 @@ static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
       [
         "DURATION",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -88,7 +88,7 @@ static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
       [
         "DURATION",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true

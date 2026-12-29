@@ -26,8 +26,8 @@ struct vmod_obj2_Obj4;
 
 struct arg_vmod_obj2_Obj1_obj1 {
   struct vmod_priv * __vp;
-  char valid_val;
-  VCL_INT val;
+  char valid_arg_val;
+  VCL_INT arg_val;
 };
 
 typedef VCL_VOID td_vmod_obj2_Obj1_obj1(
@@ -55,8 +55,8 @@ typedef VCL_VOID td_vmod_obj2_Obj2__fini(
 
 struct arg_vmod_obj2_Obj3_obj3 {
   struct vmod_priv * __vp;
-  char valid_val;
-  VCL_INT val;
+  char valid_arg_val;
+  VCL_INT arg_val;
 };
 
 typedef VCL_VOID td_vmod_obj2_Obj3_obj3(
@@ -118,7 +118,7 @@ static struct Vmod_vmod_obj2_Func Vmod_vmod_obj2_Func;"
         [
           "INT",
           "val",
-          "val",
+          "arg_val",
           null,
           null,
           true
@@ -159,7 +159,7 @@ static struct Vmod_vmod_obj2_Func Vmod_vmod_obj2_Func;"
         [
           "INT",
           "val",
-          "val"
+          "arg_val"
         ]
       ]
     ],
@@ -197,7 +197,7 @@ static struct Vmod_vmod_obj2_Func Vmod_vmod_obj2_Func;"
         [
           "INT",
           "val",
-          "val",
+          "arg_val",
           null,
           null,
           true
@@ -238,7 +238,7 @@ static struct Vmod_vmod_obj2_Func Vmod_vmod_obj2_Func;"
         [
           "INT",
           "val",
-          "val"
+          "arg_val"
         ]
       ]
     ],

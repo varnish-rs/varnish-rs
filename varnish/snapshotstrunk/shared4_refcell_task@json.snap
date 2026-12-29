@@ -27,9 +27,9 @@ typedef VCL_VOID td_vmod_refcell_task_write(
 );
 
 struct arg_vmod_refcell_task_read_with_opt {
-  struct vmod_priv * tsk;
-  char valid_op;
-  VCL_INT op;
+  struct vmod_priv * arg_tsk;
+  char valid_arg_op;
+  VCL_INT arg_op;
 };
 
 typedef VCL_VOID td_vmod_refcell_task_read_with_opt(
@@ -56,8 +56,8 @@ static struct Vmod_vmod_refcell_task_Func Vmod_vmod_refcell_task_Func;"
       "",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ]
     ]
   ],
@@ -72,8 +72,8 @@ static struct Vmod_vmod_refcell_task_Func Vmod_vmod_refcell_task_Func;"
       "",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ]
     ]
   ],
@@ -88,13 +88,13 @@ static struct Vmod_vmod_refcell_task_Func Vmod_vmod_refcell_task_Func;"
       "struct arg_vmod_refcell_task_read_with_opt",
       [
         "PRIV_TASK",
-        "tsk",
-        "tsk"
+        "arg_tsk",
+        "arg_tsk"
       ],
       [
         "INT",
         "op",
-        "op",
+        "arg_op",
         null,
         null,
         true

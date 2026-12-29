@@ -116,6 +116,14 @@ impl Names {
         )
     }
 
+    /// Name of a function argument in the generated C and Rust code.
+    ///
+    /// The prefix is there because a good name in VCL can be a keyword in Rust (`type`) or in C
+    /// (`default`), a macro of the C compiler (`linux`), or the `valid_*` flag of another argument.
+    pub fn arg_name(vcl_name: &str) -> String {
+        format!("arg_{vcl_name}")
+    }
+
     pub fn typedef_name(&self) -> String {
         let (underscore, obj_name) = self.obj_name_parts();
         format!(

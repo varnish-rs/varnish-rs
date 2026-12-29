@@ -18,9 +18,9 @@ mod vcl_returns {
         use super::*;
         unsafe extern "C" fn vmod_c_arg_vcl_backend(
             __ctx: *mut vrt_ctx,
-            _backend: VCL_BACKEND,
+            arg__backend: VCL_BACKEND,
         ) {
-            super::arg_vcl_backend(_backend.into())
+            super::arg_vcl_backend(arg__backend.into())
         }
         unsafe extern "C" fn vmod_c_val_acl(__ctx: *mut vrt_ctx) -> VCL_ACL {
             super::val_acl()
@@ -322,7 +322,7 @@ mod vcl_returns {
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_arg_vcl_backend: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _backend: VCL_BACKEND),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__backend: VCL_BACKEND),
             >,
             vmod_c_val_acl: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ACL>,
             vmod_c_res_acl: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ACL>,

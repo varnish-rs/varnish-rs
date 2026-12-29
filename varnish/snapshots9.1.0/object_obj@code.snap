@@ -18,8 +18,8 @@ mod obj {
         use super::*;
         #[repr(C)]
         struct arg_vmod_obj_kv1_kv1 {
-            valid_cap: c_char,
-            cap: VCL_INT,
+            valid_arg_cap: c_char,
+            arg_cap: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_kv1_kv1(
             __ctx: *mut vrt_ctx,
@@ -32,7 +32,7 @@ mod obj {
                 .expect("optional args pointer must not be null");
             let __result = Box::new(
                 super::kv1::kv1(
-                    if __args.valid_cap != 0 { __args.cap.into() } else { None },
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
                 ),
             );
             *__objp = Box::into_raw(__result);
@@ -44,13 +44,13 @@ mod obj {
         unsafe extern "C" fn vmod_c_kv1_set(
             __ctx: *mut vrt_ctx,
             __obj: *const super::kv1,
-            key: VCL_STRING,
-            value: VCL_STRING,
+            arg_key: VCL_STRING,
+            arg_value: VCL_STRING,
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(__obj.set(key.try_into()?, value.try_into()?))
+                Ok(__obj.set(arg_key.try_into()?, arg_value.try_into()?))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -60,12 +60,12 @@ mod obj {
         unsafe extern "C" fn vmod_c_kv1_get(
             __ctx: *mut vrt_ctx,
             __obj: *const super::kv1,
-            key: VCL_STRING,
+            arg_key: VCL_STRING,
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(__obj.get(key.try_into()?).into_vcl(&mut __ctx.ws)?)
+                Ok(__obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -75,8 +75,8 @@ mod obj {
         }
         #[repr(C)]
         struct arg_vmod_obj_kv2_kv2 {
-            valid_cap: c_char,
-            cap: VCL_INT,
+            valid_arg_cap: c_char,
+            arg_cap: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_kv2_kv2(
             __ctx: *mut vrt_ctx,
@@ -91,7 +91,11 @@ mod obj {
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
                 let __result = Box::new(
                     super::kv2::kv2(
-                        if __args.valid_cap != 0 { __args.cap.into() } else { None },
+                        if __args.valid_arg_cap != 0 {
+                            __args.arg_cap.into()
+                        } else {
+                            None
+                        },
                         VCL_STRING(__vcl_name).try_into()?,
                     ),
                 );
@@ -109,9 +113,9 @@ mod obj {
         }
         #[repr(C)]
         struct arg_vmod_obj_kv2_set {
-            key: VCL_STRING,
-            valid_value: c_char,
-            value: VCL_STRING,
+            arg_key: VCL_STRING,
+            valid_arg_value: c_char,
+            arg_value: VCL_STRING,
         }
         unsafe extern "C" fn vmod_c_kv2_set(
             __ctx: *mut vrt_ctx,
@@ -127,9 +131,9 @@ mod obj {
                 Ok(
                     __obj
                         .set(
-                            __args.key.try_into()?,
-                            if __args.valid_value != 0 {
-                                __args.value.try_into()?
+                            __args.arg_key.try_into()?,
+                            if __args.valid_arg_value != 0 {
+                                __args.arg_value.try_into()?
                             } else {
                                 None
                             },
@@ -143,8 +147,8 @@ mod obj {
         }
         #[repr(C)]
         struct arg_vmod_obj_kv3_kv3 {
-            valid_cap: c_char,
-            cap: VCL_INT,
+            valid_arg_cap: c_char,
+            arg_cap: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_kv3_kv3(
             __ctx: *mut vrt_ctx,
@@ -160,7 +164,11 @@ mod obj {
                 let __result = Box::new(
                     super::kv3::kv3(
                         &mut __ctx,
-                        if __args.valid_cap != 0 { __args.cap.into() } else { None },
+                        if __args.valid_arg_cap != 0 {
+                            __args.arg_cap.into()
+                        } else {
+                            None
+                        },
                         VCL_STRING(__vcl_name).try_into()?,
                     ),
                 );
@@ -178,9 +186,9 @@ mod obj {
         }
         #[repr(C)]
         struct arg_vmod_obj_kv3_set {
-            key: VCL_STRING,
-            valid_value: c_char,
-            value: VCL_STRING,
+            arg_key: VCL_STRING,
+            valid_arg_value: c_char,
+            arg_value: VCL_STRING,
         }
         unsafe extern "C" fn vmod_c_kv3_set(
             __ctx: *mut vrt_ctx,
@@ -197,9 +205,9 @@ mod obj {
                     __obj
                         .set(
                             &mut __ctx,
-                            __args.key.try_into()?,
-                            if __args.valid_value != 0 {
-                                __args.value.try_into()?
+                            __args.arg_key.try_into()?,
+                            if __args.valid_arg_value != 0 {
+                                __args.arg_value.try_into()?
                             } else {
                                 None
                             },
@@ -226,15 +234,15 @@ mod obj {
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv1,
-                    key: VCL_STRING,
-                    value: VCL_STRING,
+                    arg_key: VCL_STRING,
+                    arg_value: VCL_STRING,
                 ),
             >,
             vmod_c_kv1_get: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv1,
-                    key: VCL_STRING,
+                    arg_key: VCL_STRING,
                 ) -> VCL_STRING,
             >,
             vmod_c_kv2_kv2: Option<
