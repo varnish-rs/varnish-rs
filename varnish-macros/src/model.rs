@@ -38,6 +38,23 @@ impl VmodInfo {
     pub fn count_args<F: Copy + Fn(&&ParamTypeInfo) -> bool>(&self, filter: F) -> usize {
         self.iter_all_funcs().map(|f| f.count_args(filter)).sum()
     }
+
+    /// The enums used as argument types, without duplicates, in order of first use
+    pub fn enums(&self) -> Vec<&EnumInfo> {
+        let mut enums = Vec::<&EnumInfo>::new();
+        for arg in self.iter_all_funcs().flat_map(|f| &f.args) {
+            if let ParamType::Value(ParamInfo {
+                ty_info: ParamTy::Enum(info),
+                ..
+            }) = &arg.ty
+            {
+                if !enums.iter().any(|e| e.ident == info.ident) {
+                    enums.push(info);
+                }
+            }
+        }
+        enums
+    }
 }
 
 /// Represents the shared types used by multiple functions. Each of these types is unique per VMOD.
@@ -68,6 +85,23 @@ pub struct ObjInfo {
     pub constructors: Vec<FuncInfo>,
     pub destructor: FuncInfo,
     pub funcs: Vec<FuncInfo>,
+}
+
+/// Represents an enum declared in the `mod`. VCL sees it as an `ENUM` argument.
+#[derive(Debug, Clone)]
+pub struct EnumInfo {
+    pub ident: String,
+    pub docs: String,
+    pub variants: Vec<EnumVariantInfo>,
+}
+
+/// Represents one of the values of an [`EnumInfo`].
+#[derive(Debug, Clone)]
+pub struct EnumVariantInfo {
+    pub ident: String,
+    /// The VCL-visible name: `ident`, unless overridden with `#[vcl_rename]`
+    pub vcl_name: String,
+    pub docs: String,
 }
 
 /// Represents the function information parsed from a function or method.
@@ -180,8 +214,8 @@ pub struct ParamInfo {
     pub ty_info: ParamTy,
 }
 
-/// Represents the common function argument types. These could also be returned.
-#[derive(Debug, Clone, Copy)]
+/// Represents the common function argument types. These could also be returned, except for `Enum`.
+#[derive(Debug, Clone)]
 pub enum ParamTy {
     Acl,
     Bool,
@@ -197,11 +231,12 @@ pub enum ParamTy {
     Str,
     CStr,
     Sub,
+    Enum(EnumInfo),
     VclType(&'static str),
 }
 
 impl ParamTy {
-    pub fn to_vcc_type(self) -> &'static str {
+    pub fn to_vcc_type(&self) -> &'static str {
         match self {
             Self::Acl => "ACL",
             Self::Bool => "BOOL",
@@ -215,11 +250,12 @@ impl ParamTy {
             Self::SocketAddr => "IP",
             Self::Str | Self::CStr => "STRING",
             Self::Sub => "SUB",
+            Self::Enum(_) => "ENUM",
             Self::VclType(ty) => &ty[4..],
         }
     }
 
-    pub fn to_c_type(self) -> &'static str {
+    pub fn to_c_type(&self) -> &'static str {
         // ATTENTION: Each VCL_* type here must also be listed in the `use varnish::...`
         //            statement in the `varnish-macros/src/generator.rs` file.
         match self {
@@ -235,12 +271,13 @@ impl ParamTy {
             Self::SocketAddr => "VCL_IP",
             Self::Str | Self::CStr => "VCL_STRING",
             Self::Sub => "VCL_SUB",
+            Self::Enum(_) => "VCL_ENUM",
             Self::VclType(ty) => ty,
         }
     }
 
     /// User MUST use some types with `Option`
-    pub fn must_be_optional(self) -> bool {
+    pub fn must_be_optional(&self) -> bool {
         match self {
             Self::Acl
             | Self::Bool
@@ -252,6 +289,7 @@ impl ParamTy {
             | Self::SystemTime
             | Self::Str
             | Self::Sub
+            | Self::Enum(_)
             | Self::VclType(_) => false,
             Self::BackendRef | Self::Probe | Self::ProbeCow | Self::SocketAddr => true,
         }
@@ -259,7 +297,7 @@ impl ParamTy {
 
     /// Rust name of the types whose conversions only exist with the `full` feature of `varnish`,
     /// `None` for the types available in every build.
-    pub fn full_only_rust_name(self) -> Option<&'static str> {
+    pub fn full_only_rust_name(&self) -> Option<&'static str> {
         match self {
             Self::BackendRef => Some("BackendRef"),
             Self::Probe => Some("Probe"),
@@ -276,12 +314,13 @@ impl ParamTy {
             | Self::Str
             | Self::CStr
             | Self::Sub
+            | Self::Enum(_)
             | Self::VclType(_) => None,
         }
     }
 
     /// Compile error message if this type can't be used in the current (`full` or vrt-only) build.
-    pub fn unavailable_reason(self) -> Option<String> {
+    pub fn unavailable_reason(&self) -> Option<String> {
         if cfg!(feature = "full") {
             return None;
         }
@@ -296,7 +335,7 @@ impl ParamTy {
     /// Some VCL->Rust conversions require `TryFrom` instead of `From`,
     /// e.g. if `&CStr` contains invalid UTF-8 characters and cannot be converted to `&str`,
     /// or if a `VCL_DURATION` is negative and cannot be converted to `Duration`.
-    pub fn use_try_from(self) -> bool {
+    pub fn use_try_from(&self) -> bool {
         match self {
             Self::Acl
             | Self::Bool
@@ -310,7 +349,20 @@ impl ParamTy {
             | Self::Sub
             | Self::VclType(_) => false,
             // `Probe` and `ProbeCow` hold durations
-            Self::Duration | Self::Probe | Self::ProbeCow | Self::Str => true,
+            Self::Duration | Self::Probe | Self::ProbeCow | Self::Str | Self::Enum(_) => true,
+        }
+    }
+}
+
+impl EnumInfo {
+    /// Find a variant by its Rust path: `MyEnum::MyVariant`
+    pub fn find_variant(&self, path: &syn::Path) -> Option<&EnumVariantInfo> {
+        let mut idents = path.segments.iter().map(|s| &s.ident);
+        match (idents.next(), idents.next(), idents.next()) {
+            (Some(ty), Some(name), None) if *ty == self.ident => {
+                self.variants.iter().find(|v| *name == v.ident)
+            }
+            _ => None,
         }
     }
 }

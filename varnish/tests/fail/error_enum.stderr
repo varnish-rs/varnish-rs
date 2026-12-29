@@ -1,0 +1,155 @@
+error: Only public enums are allowed inside a `mod` tagged with `#[varnish::vmod]`. Add `pub` or move this enum outside of this mod.
+ --> tests/fail/error_enum.rs:3:10
+  |
+3 |     enum NotPublic {
+  |          ^^^^^^^^^
+
+error: Enum must have at least one variant
+ --> tests/fail/error_enum.rs:6:14
+  |
+6 |     pub enum Empty {}
+  |              ^^^^^
+
+error: Generics are not supported for enums inside a `mod` tagged with `#[varnish::vmod]`
+ --> tests/fail/error_enum.rs:7:22
+  |
+7 |     pub enum Generic<const N: usize> {
+  |                      ^^^^^
+
+error: #[vcl_rename] is not allowed on enums, only on their variants
+  --> tests/fail/error_enum.rs:10:5
+   |
+10 |     #[vcl_rename(foo)]
+   |     ^
+
+error: Enum variants must not have fields
+  --> tests/fail/error_enum.rs:15:14
+   |
+15 |         Tuple(i64),
+   |              ^^^^^
+
+error: Enum variants must not have fields
+  --> tests/fail/error_enum.rs:16:16
+   |
+16 |         Struct { a: i64 },
+   |                ^^^^^^^^^^
+
+error: `_Underscore` can't be an enum value in VCL. Use #[vcl_rename(my_name)] to give this variant another name: an ASCII letter, followed by ASCII letters, digits or underscores (`include` is reserved)
+  --> tests/fail/error_enum.rs:17:9
+   |
+17 |         _Underscore,
+   |         ^^^^^^^^^^^
+
+error: `Été` can't be an enum value in VCL. Use #[vcl_rename(my_name)] to give this variant another name: an ASCII letter, followed by ASCII letters, digits or underscores (`include` is reserved)
+  --> tests/fail/error_enum.rs:18:9
+   |
+18 |         Été,
+   |         ^^^
+
+error: `_a` can't be an enum value in VCL. Use #[vcl_rename(my_name)] to give this variant another name: an ASCII letter, followed by ASCII letters, digits or underscores (`include` is reserved)
+  --> tests/fail/error_enum.rs:20:9
+   |
+20 |         A,
+   |         ^
+
+error: VCL name `C` collision: variants `B` and `C` have the same VCL name
+  --> tests/fail/error_enum.rs:23:9
+   |
+23 |         C,
+   |         ^
+
+error: #[vcl_rename] expects a single identifier argument, e.g. #[vcl_rename(my_name)]
+  --> tests/fail/error_enum.rs:24:9
+   |
+24 |         #[vcl_rename("d")]
+   |         ^
+
+error: `include` can't be an enum value in VCL. Use #[vcl_rename(my_name)] to give this variant another name: an ASCII letter, followed by ASCII letters, digits or underscores (`include` is reserved)
+  --> tests/fail/error_enum.rs:27:9
+   |
+27 |         Include,
+   |         ^^^^^^^
+
+error: unsupported argument type. If this is an enum, declare it inside this `mod`, and use it as `MyEnum` or `Option<MyEnum>`
+  --> tests/fail/error_enum.rs:45:20
+   |
+45 |     pub fn outside(a: Outside) {}
+   |                    ^
+
+error: unsupported argument type. If this is an enum, declare it inside this `mod`, and use it as `MyEnum` or `Option<MyEnum>`
+  --> tests/fail/error_enum.rs:46:19
+   |
+46 |     pub fn by_ref(a: &Mode) {}
+   |                   ^
+
+error: This content type is not supported
+  --> tests/fail/error_enum.rs:47:26
+   |
+47 |     pub fn returned() -> Mode {
+   |                          ^^^^
+
+error: The `required` attribute is only allowed on CStr, str, Probe, ProbeCow, and SocketAddr arguments
+  --> tests/fail/error_enum.rs:50:33
+   |
+50 |     pub fn required(#[required] a: Option<Mode>) {}
+   |                                 ^
+
+error: Default value must be a variant of `Mode`, written as `Mode::MyVariant`
+  --> tests/fail/error_enum.rs:51:43
+   |
+51 |     pub fn default_str(#[default("Fast")] a: Mode) {}
+   |                                           ^
+
+error: Default value must be a variant of `Mode`, written as `Mode::MyVariant`
+  --> tests/fail/error_enum.rs:52:53
+   |
+52 |     pub fn default_unknown(#[default(Mode::Medium)] a: Mode) {}
+   |                                                     ^
+
+error: Default value must be a variant of `Mode`, written as `Mode::MyVariant`
+  --> tests/fail/error_enum.rs:53:43
+   |
+53 |     pub fn default_short(#[default(Fast)] a: Mode) {}
+   |                                           ^
+
+error: Default value must be a literal value
+  --> tests/fail/error_enum.rs:54:52
+   |
+54 |     pub fn default_not_enum(#[default(Mode::Fast)] a: i64) {}
+   |                                                    ^
+
+error: Event functions can only have `Ctx`, `#[event] Event`, and `#[shared_per_vcl] &mut Option<Box<T>>` arguments.
+  --> tests/fail/error_enum.rs:56:18
+   |
+56 |     pub fn event(a: Mode) {}
+   |                  ^
+
+error: An enum declared inside this mod can't be an object. Move this `impl` block outside of this mod
+  --> tests/fail/error_enum.rs:66:10
+   |
+66 |     impl Mode {
+   |          ^^^^
+
+error: Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod
+  --> tests/fail/error_enum.rs:71:5
+   |
+71 |     impl Display for Mode {
+   |     ^^^^
+
+error: Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod
+  --> tests/fail/error_enum.rs:76:5
+   |
+76 |     impl From<Mode> for i64 {
+   |     ^^^^
+
+error: Enum `Mode` is declared more than once. `#[varnish::vmod]` can't choose between them, even if they have a `#[cfg]`
+  --> tests/fail/error_enum.rs:91:14
+   |
+91 |     pub enum Mode {
+   |              ^^^^
+
+error: This enum is not used as an argument type by any function or method. Move it outside of this mod
+   --> tests/fail/error_enum.rs:100:14
+    |
+100 |     pub enum Unused {
+    |              ^^^^^^
