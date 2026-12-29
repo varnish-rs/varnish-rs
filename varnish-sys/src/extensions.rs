@@ -1,13 +1,16 @@
 use std::ffi::c_void;
 use std::ptr;
 
-use crate::ffi::{vmod_data, vmod_priv, vmod_priv_methods, vrt_ctx};
+use crate::ffi::{vmod_data, vmod_priv, vmod_priv_methods, vrt_ctx, VCL_ENUM};
 #[cfg(feature = "full")]
 use crate::validate_vrt_ctx;
 use crate::vcl::PerVclState;
 
 /// SAFETY: ensured by Varnish itself
 unsafe impl Sync for vmod_data {}
+
+/// SAFETY: it is only a pointer, safe code can copy it but not read what it points to
+unsafe impl Sync for VCL_ENUM {}
 
 /// Take ownership of the object of type `T` and return it as a `Box<T>`.
 /// The original pointer is set to null.
@@ -100,5 +103,17 @@ impl vmod_priv {
             #[cfg(not(feature = "full"))]
             drop(obj);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The struct that `#[vmod]` shares with the VCL compiler is a `static` with such references
+    #[test]
+    fn static_vcl_enum() {
+        static FOO: &VCL_ENUM = &VCL_ENUM(c"foo".as_ptr());
+        assert!(!FOO.0.is_null());
     }
 }
