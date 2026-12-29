@@ -361,6 +361,29 @@ mod rustest {
         ctx.local_endpoint().ok().map(str::to_owned)
     }
 
+    /// Build a `MetricsReader` on `work_dir` and drop it, `n` times. Returns how many of them
+    /// attached to a running Varnish, and how many file descriptors each one left open.
+    pub fn metrics_reader_fds(work_dir: &str, n: i64) -> Result<String, VclError> {
+        fn open_fds() -> Result<i64, VclError> {
+            let fds = std::fs::read_dir("/dev/fd").map_err(|e| e.to_string())?;
+            Ok(i64::try_from(fds.count()).expect("fd count fits in an i64"))
+        }
+
+        let before = open_fds()?;
+        let mut attached = 0;
+        for _ in 0..n {
+            let reader = varnish::MetricsReaderBuilder::new()
+                .work_dir(std::path::Path::new(work_dir))
+                .map_err(|e| e.to_string())?
+                .patience(Some(Duration::ZERO))
+                .build();
+            attached += i64::from(reader.is_ok());
+        }
+        // per reader, so that descriptors opened by other threads in the meantime don't count
+        let leaked = (open_fds()? - before) / n;
+        Ok(format!("{attached} attached, {leaked} leaked"))
+    }
+
     #[event]
     pub fn event(event: Event, vfp: &mut FetchFilters, vdp: &mut DeliveryFilters) {
         if let Event::Load = event {

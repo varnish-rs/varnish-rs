@@ -110,6 +110,11 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 
 ### Function `STRING rustest.local_endpoint()`
 
+### Function `STRING rustest.metrics_reader_fds(STRING work_dir, INT n)`
+
+Build a `MetricsReader` on `work_dir` and drop it, `n` times. Returns how many of them
+attached to a running Varnish, and how many file descriptors each one left open.
+
 ## Object `PipeTest`
 
 A backend whose `pipe()` answers on the client connection itself, to
