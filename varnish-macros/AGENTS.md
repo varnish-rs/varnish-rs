@@ -23,13 +23,14 @@ TokenStream (attr args, ItemMod)
 ## src/ map
 
 - `lib.rs` — 3 macro entry points + full `#[vmod]` attribute reference in doc comments (`#[event]`, `#[restrict(...)]`, `#[shared_per_task]`, `#[shared_per_vcl]`, `#[vcl_name]`, `docs = "..."`).
-- `parser.rs` — `tokens_to_model`: walks `ItemMod`, rejects disallowed items (structs/enums/consts/macros/nested mods/statics/traits/type aliases outside allowed shape), builds `VmodInfo`.
+- `parser.rs` — `tokens_to_model`: walks `ItemMod`, rejects disallowed items (structs/consts/macros/nested mods/statics/traits/type aliases outside allowed shape, enums not used as an argument type), builds `VmodInfo`.
 - `parser_args.rs` — function-signature parsing (`FuncStatus`, arg kinds, dedup checks, shared-state detection).
 - `parser_utils.rs` — low-level `syn` helpers (`remove_attr`, `has_attr`, `find_attr`, type-shape checks).
 - `model.rs` — validated data model: `VmodInfo`, `ObjInfo`, `FuncInfo`, `VmodParams{docs}`, `ParamType`. Treat as source of truth.
 - `generator.rs` — `render_model`, top-level codegen driver.
 - `gen_func.rs` (671 lines, largest) — per-function/method wrapper + C proto/JSON generation.
 - `gen_objects.rs` — per-object (impl block) codegen, delegates to `gen_func.rs`.
+- `gen_enums.rs` — `ENUM` arguments: one `enum_<value>` pointer per value in the C struct and in `VmodExports` (same order in both), `TryFrom<VCL_ENUM>` for each enum. It compares these pointers, like `VENUM()` in C, not the strings.
 - `gen_docs.rs` — writes markdown doc file when `#[vmod(docs = "…")]` set (build-time side effect).
 - `metrics.rs` — `derive_vsc_metric` impl.
 - `names.rs` — centralized identifier generation (`Names` struct).

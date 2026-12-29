@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
 - `VCL_DURATION` can be used as an argument type, to receive the raw value of a duration, negative and NaN included ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
+- `ENUM` arguments: a `pub enum` declared inside the `#[vmod]` module can be used as an argument type. VCL compilation fails if it is given anything but one of the variants, which `#[vcl_rename]` can rename.
+- `#[vcl_rename]` accepts Rust keywords, like `match`
 - `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 
 ### Fixed

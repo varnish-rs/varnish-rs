@@ -42,6 +42,10 @@ mod tests;
 /// - `impl` blocks' public methods are exported as VMOD object methods. The object itself may reside outside the module.
 ///   - A public method returning `Self` or `Result<Self, _>` is treated as the object constructor.
 ///   - `#[vcl_name]` attribute on an object constructor's argument will set it to the VCL name.
+/// - Public enums are VCL `ENUM`s, to be used as argument types: `MyEnum` or `Option<MyEnum>`.
+///   - Each variant is a value of the `ENUM`, and can't have fields.
+///   - `#[vcl_rename(NAME)]` attribute on a variant gives it another name in VCL.
+///   - `#[default(MyEnum::MyVariant)]` attribute on a function argument sets its default value.
 ///
 /// The `#[vmod]` attribute can only be applied to a module. All `pub` functions in that module
 /// are exported as VMOD functions. `impl` blocks export their `pub` methods as VMOD object
