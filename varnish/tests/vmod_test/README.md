@@ -19,6 +19,12 @@ import rustest;
 import rustest from "path/to/librustest.so";
 ```
 
+### Function `STRING rustest.metrics_reader_update(STRING work_dir)`
+
+Attach a `MetricsReader` to `work_dir`, then create and destroy a VSC segment. Returns how
+many times its counter was listed before, between and after, as seen by calling
+`MetricsReader::update()` each time.
+
 ### Function `VOID rustest.set_hdr(STRING name, STRING value)`
 
 ### Function `VOID rustest.unset_hdr(STRING name)`

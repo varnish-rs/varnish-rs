@@ -66,6 +66,28 @@ mod rustest {
         }
     }
 
+    /// Attach a `MetricsReader` to `work_dir`, then create and destroy a VSC segment. Returns how
+    /// many times its counter was listed before, between and after, as seen by calling
+    /// `MetricsReader::update()` each time.
+    pub fn metrics_reader_update(work_dir: &str) -> Result<String, VclError> {
+        fn count(reader: &mut varnish::MetricsReader) -> usize {
+            reader.update();
+            let names = reader.stats().values().map(|m| m.name);
+            names.filter(|n| *n == "rustest.late.hits").count()
+        }
+
+        let mut reader = varnish::MetricsReaderBuilder::new()
+            .work_dir(std::path::Path::new(work_dir))
+            .map_err(|e| e.to_string())?
+            .build()?;
+        let before = count(&mut reader);
+        let late = varnish::Vsc::<super::VscTestStats>::new("rustest", "late");
+        let created = count(&mut reader);
+        drop(late);
+        let destroyed = count(&mut reader);
+        Ok(format!("{before} {created} {destroyed}"))
+    }
+
     /// A backend that doesn't implement `pipe()`, to test the default one
     impl NoPipeTest {
         pub fn new_no_pipe_backend(
