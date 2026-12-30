@@ -242,13 +242,15 @@
 /// - `Some(None)`: the VCL code provided a `NULL` `VCL_PROBE`
 /// - `Some(Some(probe))`: the VCL code provided a non-`NULL` `VCL_PROBE`
 ///
-/// `VCL_ACL`, `VCL_BACKEND`, `VCL_BLOB`, `VCL_DURATION` and `VCL_SUB` can also be used as argument types, to receive the value as is, without any conversion.
+/// `VCL_ACL`, `VCL_BACKEND`, `VCL_BLOB`, `VCL_DURATION`, `VCL_SUB` and `VCL_TIME` can also be used as argument types, to receive the value as is, without any conversion.
 ///
-/// ## Durations
+/// ## Durations and times
 ///
 /// A VCL duration can be negative (`-1s`, or `obj.ttl` once the object is stale) or NaN, but a `Duration` can't. If a `Duration` argument is given such a value, the VCL fails with an error and your function isn't called. The same goes for the `timeout` and `interval` of a `Probe`. A value too large for a `Duration` is passed as `Duration::MAX`.
 ///
-/// If your function needs to accept negative or NaN values, take a `VCL_DURATION` instead, and handle them yourself. It holds the raw number of seconds, as an `f64`. Example from [vmod_timestamp](https://github.com/varnish-rs/varnish-rs/tree/main/examples/vmod_timestamp):
+/// Likewise, the VCL fails if a `SystemTime` argument is given a time that is NaN, infinite or out of range. Times before 1970 are valid.
+///
+/// If your function needs to accept such values, take a `VCL_DURATION` or a `VCL_TIME` instead, and handle them yourself. They hold the raw number of seconds (since 1970 for a time), as an `f64`. Example from [vmod_timestamp](https://github.com/varnish-rs/varnish-rs/tree/main/examples/vmod_timestamp):
 ///
 /// ```rust,ignore
 /// use varnish::ffi::VCL_DURATION;

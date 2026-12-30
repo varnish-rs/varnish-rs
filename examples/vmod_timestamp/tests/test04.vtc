@@ -1,0 +1,50 @@
+varnishtest "a NaN or out-of-range value for a SystemTime argument fails the VCL"
+
+server s1 {} -start
+
+varnish v1 -vcl+backend {
+    import timestamp from "${vmod}";
+
+    sub vcl_recv {
+        # Both are legal VCL, but a Rust SystemTime can't hold them. It used to be replaced with
+        # 1970-01-01.
+        if (req.url == "/nan") {
+            set req.http.time = timestamp.add_duration(now + 0s / 0.0, 1s);
+        } else if (req.url == "/infinity") {
+            set req.http.time = timestamp.add_duration(now + 1s / 0.0, 1s);
+        } else {
+            set req.http.time = timestamp.add_duration(now, 1s);
+        }
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.time = req.http.time;
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "^time can't be NaN or out of range, got NaN$"
+    expect * * VCL_Error "^time can't be NaN or out of range, got inf$"
+} -start
+
+client c1 {
+    txreq -url "/nan"
+    rxresp
+    expect resp.status == 503
+} -run
+
+client c2 {
+    txreq -url "/infinity"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+client c3 {
+    txreq -url "/now"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.time != <undef>
+} -run

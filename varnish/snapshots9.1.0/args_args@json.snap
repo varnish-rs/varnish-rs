@@ -8,7 +8,7 @@ VMOD_JSON_SPEC
     "2.0",
     "args",
     "Vmod_vmod_args_Func",
-    "5c5e266e3e6327b2e4a00deb671063c916cce5212690b22b48e1a999399effcc",
+    "2dc8eb17827b7177c08f5455e29b1fdf200b8a267f11577192bbce557d3510ef",
     "Varnish (version) (hash)",
     "0",
     "0"
@@ -19,6 +19,21 @@ VMOD_JSON_SPEC
 typedef VCL_VOID td_vmod_args_arg_subroutine(
     VRT_CTX,
     VCL_SUB
+);
+
+typedef VCL_VOID td_vmod_args_arg_time(
+    VRT_CTX,
+    VCL_TIME
+);
+
+struct arg_vmod_args_opt_time {
+  char valid__v;
+  VCL_TIME _v;
+};
+
+typedef VCL_VOID td_vmod_args_opt_time(
+    VRT_CTX,
+    struct arg_vmod_args_opt_time *
 );
 
 typedef VCL_VOID td_vmod_args_arg_vcl_duration(
@@ -36,10 +51,29 @@ typedef VCL_VOID td_vmod_args_opt_vcl_duration(
     struct arg_vmod_args_opt_vcl_duration *
 );
 
+typedef VCL_VOID td_vmod_args_arg_vcl_time(
+    VRT_CTX,
+    VCL_TIME
+);
+
+struct arg_vmod_args_opt_vcl_time {
+  char valid__v;
+  VCL_TIME _v;
+};
+
+typedef VCL_VOID td_vmod_args_opt_vcl_time(
+    VRT_CTX,
+    struct arg_vmod_args_opt_vcl_time *
+);
+
 struct Vmod_vmod_args_Func {
   td_vmod_args_arg_subroutine *f_arg_subroutine;
+  td_vmod_args_arg_time *f_arg_time;
+  td_vmod_args_opt_time *f_opt_time;
   td_vmod_args_arg_vcl_duration *f_arg_vcl_duration;
   td_vmod_args_opt_vcl_duration *f_opt_vcl_duration;
+  td_vmod_args_arg_vcl_time *f_arg_vcl_time;
+  td_vmod_args_opt_vcl_time *f_opt_vcl_time;
 };
 
 static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
@@ -57,6 +91,41 @@ static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
         "SUB",
         "_sub",
         "arg__sub"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "arg_time",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_args_Func.f_arg_time",
+      "",
+      [
+        "TIME",
+        "_v",
+        "_v"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "opt_time",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_args_Func.f_opt_time",
+      "struct arg_vmod_args_opt_time",
+      [
+        "TIME",
+        "_v",
+        "_v",
+        null,
+        null,
+        true
       ]
     ]
   ],
@@ -89,6 +158,41 @@ static struct Vmod_vmod_args_Func Vmod_vmod_args_Func;"
         "DURATION",
         "_v",
         "arg__v",
+        null,
+        null,
+        true
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "arg_vcl_time",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_args_Func.f_arg_vcl_time",
+      "",
+      [
+        "TIME",
+        "_v",
+        "_v"
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "opt_vcl_time",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_args_Func.f_opt_vcl_time",
+      "struct arg_vmod_args_opt_vcl_time",
+      [
+        "TIME",
+        "_v",
+        "_v",
         null,
         null,
         true

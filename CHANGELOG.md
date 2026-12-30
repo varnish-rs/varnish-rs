@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
 - **Breaking**: `Probe` has a new `expect_close` field: code building one must set it, or end with `..Default::default()`. With `true`, the VCL default, the probe fails if the backend does not close the connection within `timeout`, so a `Request::Text` HTTP request should include `Connection: close`. Until now Varnish was always told `false`; a `Probe` deserialized without the field now gets `true` too ([#365](https://github.com/varnish-rs/varnish-rs/issues/365))
 - **Breaking**: converting a `VCL_DURATION` to a `Duration`, or a `VCL_PROBE` to an `Option<Probe>`, now uses `TryFrom` instead of `From`, and fails if a duration is negative or NaN ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
+- **Breaking**: converting a `VCL_TIME` to a `SystemTime` now uses `TryFrom` instead of `From`, and fails if the time is NaN, infinite or out of range
 - `varnish_sys::ffi`: libc helpers pulled in from system headers (`strncpy`, `memchr`, `strndup`, ...) now take and return `usize` for `size_t` instead of `c_ulong`. Bindgen now runs with `-fno-builtin`, so that clang >= 23 no longer turns these into opaque `__BindgenOpaqueArray8` types.
 - The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe.
 
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
 - `VCL_DURATION` can be used as an argument type, to receive the raw value of a duration, negative and NaN included ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
+- `VCL_TIME` can be used as an argument type, to receive the raw value of a time, NaN and infinity included
 - `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - `Probe` implements `Default`, with the same values as an empty VCL `probe {}`. Set only the fields you need and end with `..Default::default()`: that code also keeps compiling when `Probe` gets a new field
 
@@ -34,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A function with an optional argument no longer breaks every VCL that imports the vmod if one of its arguments has a name that C can't use, like `default`, `linux` or `r#type` ([#394](https://github.com/varnish-rs/varnish-rs/issues/394))
 - Accept a VCL probe with neither `.url` nor `.request` as a `Probe` argument, treating it as a `GET /` like Varnish does, instead of panicking
 - A negative (`-1s`) or NaN VCL duration given to a `Duration` argument now fails the VCL with an error instead of panicking the child. One too large becomes `Duration::MAX` ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
+- A NaN, infinite or out-of-range VCL time given to a `SystemTime` argument now fails the VCL with an error. It was silently replaced with 1970-01-01
+- `Option<SystemTime>` arguments no longer fail to compile
 - Keep `Probe::threshold` when converting a `Probe` to a `VCL_PROBE`; it was dropped, so Varnish fell back to its default of 3
 - Dropping a `MetricsReader`, or a `MetricsReaderBuilder` that didn't attach, now frees its VSM handle. It was leaked, and each reader left 5 file descriptors open
 - Emit valid JSON from the default `VclBackend::report_json()`, `VclBackend::report_details_json()` and `VclDirector::report_details_json()`. The state was not quoted (`[0, 0, healthy]`) and `{}` lacked the trailing comma Varnish expects, so `backend.list -j` and `backend.list -j -p` returned invalid JSON as soon as a backend or director relying on them was loaded ([#375](https://github.com/varnish-rs/varnish-rs/issues/375))

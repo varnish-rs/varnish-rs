@@ -54,6 +54,10 @@ work after an earlier allocation failed.
 
 ### Function `DURATION rustest.out_res_duration()`
 
+### Function `STRING rustest.time_secs(TIME time)`
+
+Return the raw number of seconds of `time`
+
 ### Function `IP rustest.build_ip4()`
 
 ### Function `IP rustest.build_ip6()`
