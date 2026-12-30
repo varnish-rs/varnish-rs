@@ -60,8 +60,9 @@ pub enum Request<T> {
 pub struct Probe<T = String> {
     /// The request to send on each probe attempt.
     pub request: Request<T>,
-    /// How long to wait for a response before considering the probe failed.
-    /// Zero means unset: Varnish uses 2 seconds.
+    /// How long a probe may take. Reaching it fails the probe, unless
+    /// [`expect_close`](Self::expect_close) is `false` and Varnish was already reading the
+    /// response. Zero means unset: Varnish uses 2 seconds.
     pub timeout: Duration,
     /// How often to send probe requests. Zero means unset: Varnish uses 5 seconds.
     pub interval: Duration,
