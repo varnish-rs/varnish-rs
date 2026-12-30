@@ -1,0 +1,27 @@
+varnishtest "Dropping a MetricsReader closes everything it opened"
+
+shell {mkdir ${tmpdir}/not_varnish}
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.running = rustest.metrics_reader_fds(req.http.running, 50);
+        # build() fails: it's up to the MetricsReaderBuilder to clean up
+        set resp.http.failed = rustest.metrics_reader_fds(req.http.failed, 50);
+    }
+} -start
+
+client c1 {
+    txreq -hdr "running: ${v1_name}" -hdr "failed: ${tmpdir}/not_varnish"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.running == "50 attached, 0 leaked"
+    expect resp.http.failed == "0 attached, 0 leaked"
+} -run

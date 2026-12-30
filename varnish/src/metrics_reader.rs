@@ -183,6 +183,7 @@ impl Drop for MetricsReaderBuilder<'_> {
         if !self.vsc.is_null() {
             unsafe {
                 ffi::VSC_Destroy(&raw mut self.vsc, self.vsm);
+                ffi::VSM_Destroy(&raw mut self.vsm);
             }
         }
     }
@@ -191,7 +192,9 @@ impl Drop for MetricsReaderBuilder<'_> {
 impl Drop for MetricsReader<'_> {
     fn drop(&mut self) {
         unsafe {
+            // in this order: `VSC_Destroy()` still needs the vsm, and doesn't free it
             ffi::VSC_Destroy(&raw mut self.vsc, self.vsm);
+            ffi::VSM_Destroy(&raw mut self.vsm);
         }
     }
 }
