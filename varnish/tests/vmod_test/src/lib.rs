@@ -320,6 +320,11 @@ mod rustest {
         }
     }
 
+    /// Every field of `probe`, or of `Probe::default()` without one
+    pub fn probe_or_default(probe: Option<Probe>) -> String {
+        format!("{:?}", probe.unwrap_or_default())
+    }
+
     pub fn weaken_etag(ctx: &mut Ctx) -> Result<(), VclError> {
         if let Some(ref mut req) = ctx.http_req {
             req.weaken_etag()

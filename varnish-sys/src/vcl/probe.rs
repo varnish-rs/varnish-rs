@@ -11,6 +11,7 @@
 
 use std::borrow::Cow;
 use std::ffi::{c_char, c_uint, CStr};
+use std::ptr::null;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,9 @@ pub enum Request<T> {
     /// what Varnish sends for it.
     Url(T),
     /// Send a raw request string verbatim (e.g. a full HTTP request or a custom protocol message).
+    ///
+    /// With [`Probe::expect_close`], the probe fails unless the backend closes the connection,
+    /// so an HTTP request should include `Connection: close`.
     Text(T),
 }
 
@@ -37,13 +41,28 @@ pub enum Request<T> {
 ///
 /// Apart from the request, a probe coming from VCL is passed through as is: fields left out
 /// of the VCL definition hold the "unset" values documented on each field, not the defaults
-/// Varnish substitutes for them when it starts probing.
+/// Varnish substitutes for them when it starts probing. [`expect_close`](Self::expect_close)
+/// has no "unset" value: it is `true` when left out.
+///
+/// [`Probe::default()`](Self::default) holds the same values as an empty VCL `probe {}`. Use it
+/// to set only the fields you need:
+///
+/// ```
+/// # mod varnish { pub use varnish_sys::vcl; }
+/// use varnish::vcl::{Probe, Request};
+///
+/// let probe = Probe {
+///     request: Request::Url("/health".to_string()),
+///     ..Default::default()
+/// };
+/// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Probe<T = String> {
     /// The request to send on each probe attempt.
     pub request: Request<T>,
-    /// How long to wait for a response before considering the probe failed.
-    /// Zero means unset: Varnish uses 2 seconds.
+    /// How long a probe may take. Reaching it fails the probe, unless
+    /// [`expect_close`](Self::expect_close) is `false` and Varnish was already reading the
+    /// response. Zero means unset: Varnish uses 2 seconds.
     pub timeout: Duration,
     /// How often to send probe requests. Zero means unset: Varnish uses 5 seconds.
     pub interval: Duration,
@@ -59,6 +78,32 @@ pub struct Probe<T = String> {
     /// [`c_uint::MAX`] means unset: Varnish uses one less than [`threshold`](Self::threshold).
     /// Varnish caps this at the threshold.
     pub initial: c_uint,
+    /// Whether the probe fails if the backend does not close the connection within
+    /// [`timeout`](Self::timeout). `true` is the VCL default. With `false`, Varnish checks
+    /// the response once the backend closes the connection or the timeout is reached.
+    #[serde(default = "default_expect_close")]
+    pub expect_close: bool,
+}
+
+/// The VCL default, also used for probes serialized without `expect_close`.
+fn default_expect_close() -> bool {
+    true
+}
+
+impl Default for Probe {
+    /// The same probe as an empty VCL `probe {}`: a `GET /` with every other setting left out.
+    fn default() -> Self {
+        Self {
+            request: Request::Url("/".to_string()),
+            timeout: Duration::ZERO,
+            interval: Duration::ZERO,
+            exp_status: 0,
+            window: 0,
+            threshold: 0,
+            initial: c_uint::MAX,
+            expect_close: default_expect_close(),
+        }
+    }
 }
 
 /// A [`Probe`] that borrows its request string to avoid allocation when converting from VCL.
@@ -78,6 +123,7 @@ impl CowProbe<'_> {
             window: self.window,
             threshold: self.threshold,
             initial: self.initial,
+            expect_close: self.expect_close,
         }
     }
 }
@@ -87,15 +133,21 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
     src: Probe<T>,
     ws: &mut Workspace,
 ) -> Result<VCL_PROBE, VclError> {
+    // Every field is listed on purpose: `..Default::default()` would silently zero one that we
+    // forgot, or that a new Varnish added.
     let probe = ws.copy_value(vrt_backend_probe {
         magic: VRT_BACKEND_PROBE_MAGIC,
+        url: null(),
+        request: null(),
         timeout: src.timeout.into(),
         interval: src.interval.into(),
         exp_status: src.exp_status,
         window: src.window,
         threshold: src.threshold,
         initial: src.initial,
-        ..Default::default()
+        exp_close: src.expect_close.into(),
+        #[cfg(varnishsys_90_sslflags)]
+        vcl_name: null(),
     })?;
 
     match src.request {
@@ -133,6 +185,7 @@ pub(crate) fn from_vcl_probe<'a, T: From<Cow<'a, str>>>(
         window: pr.window,
         threshold: pr.threshold,
         initial: pr.initial,
+        expect_close: pr.exp_close != 0,
     }))
 }
 
@@ -154,27 +207,52 @@ mod tests {
 
     #[test]
     fn probe_round_trips_through_vcl() {
-        let mut test_ws = TestWS::new(256);
-        let mut ws = test_ws.workspace();
-        let probe = Probe {
-            request: Request::Url("/health"),
-            timeout: Duration::from_secs(1),
-            interval: Duration::from_secs(2),
-            exp_status: 204,
-            window: 6,
-            threshold: 4,
-            initial: 3,
-        };
-        let back: CowProbe<'_> = from_vcl_probe(into_vcl_probe(probe, &mut ws).unwrap())
-            .unwrap()
-            .unwrap();
-        assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
-        assert_eq!(back.timeout, Duration::from_secs(1));
-        assert_eq!(back.interval, Duration::from_secs(2));
-        assert_eq!(back.exp_status, 204);
-        assert_eq!(back.window, 6);
-        assert_eq!(back.threshold, 4);
-        assert_eq!(back.initial, 3);
+        for (expect_close, exp_close) in [(true, 1), (false, 0)] {
+            let mut test_ws = TestWS::new(256);
+            let mut ws = test_ws.workspace();
+            let probe = Probe {
+                request: Request::Url("/health"),
+                timeout: Duration::from_secs(1),
+                interval: Duration::from_secs(2),
+                exp_status: 204,
+                window: 6,
+                threshold: 4,
+                initial: 3,
+                expect_close,
+            };
+            let vcl_probe = into_vcl_probe(probe, &mut ws).unwrap();
+            let raw = unsafe { vcl_probe.0.as_ref() }.unwrap();
+            assert_eq!(raw.exp_close, exp_close);
+
+            let back: CowProbe<'_> = from_vcl_probe(vcl_probe).unwrap().unwrap();
+            assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
+            assert_eq!(back.timeout, Duration::from_secs(1));
+            assert_eq!(back.interval, Duration::from_secs(2));
+            assert_eq!(back.exp_status, 204);
+            assert_eq!(back.window, 6);
+            assert_eq!(back.threshold, 4);
+            assert_eq!(back.initial, 3);
+            assert_eq!(back.expect_close, expect_close);
+            assert_eq!(back.to_owned().expect_close, expect_close);
+        }
+    }
+
+    /// Probes serialized before `expect_close` existed must get the VCL default, not `false`.
+    #[test]
+    fn probe_deserialized_without_expect_close_expects_it() {
+        let probe: Probe = serde_json::from_str(
+            r#"{
+                "request": {"Url": "/health"},
+                "timeout": {"secs": 1, "nanos": 0},
+                "interval": {"secs": 5, "nanos": 0},
+                "exp_status": 200,
+                "window": 8,
+                "threshold": 3,
+                "initial": 2
+            }"#,
+        )
+        .unwrap();
+        assert!(probe.expect_close);
     }
 
     #[test]

@@ -101,6 +101,10 @@ doesn't see, is in the same C struct as the optional one.
 
 ### Function `STRING rustest.probe_prop([PROBE probe])`
 
+### Function `STRING rustest.probe_or_default([PROBE probe])`
+
+Every field of `probe`, or of `Probe::default()` without one
+
 ### Function `VOID rustest.weaken_etag()`
 
 ### Function `BOOL rustest.hash_always_miss()`
