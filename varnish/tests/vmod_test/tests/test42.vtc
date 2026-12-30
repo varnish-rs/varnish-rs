@@ -1,0 +1,40 @@
+varnishtest "vmod: arguments named like Rust and C keywords"
+
+# VCL knows the arguments by their Rust names, without the `r#` of the ones
+# that are keywords in Rust: `keyword_args(r#type, default, r#static)`
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.mandatory-pos = rustest.keyword_arg(3);
+        set resp.http.mandatory-name = rustest.keyword_arg(type=3);
+
+        set resp.http.pos = rustest.keyword_args(1, 2, "foo");
+        set resp.http.name = rustest.keyword_args(static="foo", default=2, type=1);
+        set resp.http.unset = rustest.keyword_args(1);
+        set resp.http.last = rustest.keyword_args(1, static="foo");
+
+        set resp.http.shared-pos = rustest.keyword_shared(2);
+        set resp.http.shared-name = rustest.keyword_shared(type=3);
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.http.mandatory-pos == "3"
+    expect resp.http.mandatory-name == "3"
+    expect resp.http.pos == {1 Some(2) Some("foo")}
+    expect resp.http.name == {1 Some(2) Some("foo")}
+    expect resp.http.unset == "1 None None"
+    expect resp.http.last == {1 None Some("foo")}
+    expect resp.http.shared-pos == "2"
+    expect resp.http.shared-name == "5"
+} -run

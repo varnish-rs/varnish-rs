@@ -254,7 +254,7 @@ static struct Vmod_vmod_vcl_returns_Func Vmod_vmod_vcl_returns_Func;"
       [
         "BACKEND",
         "_backend",
-        "_backend"
+        "arg__backend"
       ]
     ]
   ],

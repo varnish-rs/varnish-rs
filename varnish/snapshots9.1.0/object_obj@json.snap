@@ -23,8 +23,8 @@ struct vmod_obj_kv2;
 struct vmod_obj_kv3;
 
 struct arg_vmod_obj_kv1_kv1 {
-  char valid_cap;
-  VCL_INT cap;
+  char valid_arg_cap;
+  VCL_INT arg_cap;
 };
 
 typedef VCL_VOID td_vmod_obj_kv1_kv1(
@@ -52,8 +52,8 @@ typedef VCL_STRING td_vmod_obj_kv1_get(
 );
 
 struct arg_vmod_obj_kv2_kv2 {
-  char valid_cap;
-  VCL_INT cap;
+  char valid_arg_cap;
+  VCL_INT arg_cap;
 };
 
 typedef VCL_VOID td_vmod_obj_kv2_kv2(
@@ -68,9 +68,9 @@ typedef VCL_VOID td_vmod_obj_kv2__fini(
 );
 
 struct arg_vmod_obj_kv2_set {
-  VCL_STRING key;
-  char valid_value;
-  VCL_STRING value;
+  VCL_STRING arg_key;
+  char valid_arg_value;
+  VCL_STRING arg_value;
 };
 
 typedef VCL_VOID td_vmod_obj_kv2_set(
@@ -80,8 +80,8 @@ typedef VCL_VOID td_vmod_obj_kv2_set(
 );
 
 struct arg_vmod_obj_kv3_kv3 {
-  char valid_cap;
-  VCL_INT cap;
+  char valid_arg_cap;
+  VCL_INT arg_cap;
 };
 
 typedef VCL_VOID td_vmod_obj_kv3_kv3(
@@ -96,9 +96,9 @@ typedef VCL_VOID td_vmod_obj_kv3__fini(
 );
 
 struct arg_vmod_obj_kv3_set {
-  VCL_STRING key;
-  char valid_value;
-  VCL_STRING value;
+  VCL_STRING arg_key;
+  char valid_arg_value;
+  VCL_STRING arg_value;
 };
 
 typedef VCL_VOID td_vmod_obj_kv3_set(
@@ -140,7 +140,7 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "INT",
           "cap",
-          "cap",
+          "arg_cap",
           null,
           null,
           true
@@ -169,12 +169,12 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ],
         [
           "STRING",
           "value",
-          "value"
+          "arg_value"
         ]
       ]
     ],
@@ -190,7 +190,7 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ]
       ]
     ]
@@ -213,7 +213,7 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "INT",
           "cap",
-          "cap",
+          "arg_cap",
           null,
           null,
           true
@@ -242,12 +242,12 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ],
         [
           "STRING",
           "value",
-          "value",
+          "arg_value",
           null,
           null,
           true
@@ -273,7 +273,7 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "INT",
           "cap",
-          "cap",
+          "arg_cap",
           null,
           null,
           true
@@ -302,12 +302,12 @@ static struct Vmod_vmod_obj_Func Vmod_vmod_obj_Func;"
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ],
         [
           "STRING",
           "value",
-          "value",
+          "arg_value",
           null,
           null,
           true

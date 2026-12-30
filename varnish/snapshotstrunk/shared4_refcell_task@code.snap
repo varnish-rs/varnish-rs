@@ -21,10 +21,10 @@ mod refcell_task {
             type_: c"RefCell < Option < PerTaskCell > >".as_ptr(),
             fini: Some(vmod_priv::on_fini::<RefCell<Option<PerTaskCell>>>),
         };
-        unsafe extern "C" fn vmod_c_read(__ctx: *mut vrt_ctx, tsk: *mut vmod_priv) {
+        unsafe extern "C" fn vmod_c_read(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv) {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            if (*tsk).get_ref::<RefCell<Option<PerTaskCell>>>().is_none() {
-                (*tsk)
+            if (*arg_tsk).get_ref::<RefCell<Option<PerTaskCell>>>().is_none() {
+                (*arg_tsk)
                     .put(
                         ::std::boxed::Box::new(
                             <RefCell<
@@ -34,15 +34,15 @@ mod refcell_task {
                         &PRIV_TASK_METHODS,
                     );
             }
-            let __refcell_per_task = (*tsk)
+            let __refcell_per_task = (*arg_tsk)
                 .get_ref::<RefCell<Option<PerTaskCell>>>()
                 .expect("vmod_priv RefCell was just initialized");
             super::read(&__ctx, __refcell_per_task)
         }
-        unsafe extern "C" fn vmod_c_write(__ctx: *mut vrt_ctx, tsk: *mut vmod_priv) {
+        unsafe extern "C" fn vmod_c_write(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv) {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            if (*tsk).get_ref::<RefCell<Option<PerTaskCell>>>().is_none() {
-                (*tsk)
+            if (*arg_tsk).get_ref::<RefCell<Option<PerTaskCell>>>().is_none() {
+                (*arg_tsk)
                     .put(
                         ::std::boxed::Box::new(
                             <RefCell<
@@ -52,16 +52,16 @@ mod refcell_task {
                         &PRIV_TASK_METHODS,
                     );
             }
-            let __refcell_per_task = (*tsk)
+            let __refcell_per_task = (*arg_tsk)
                 .get_ref::<RefCell<Option<PerTaskCell>>>()
                 .expect("vmod_priv RefCell was just initialized");
             super::write(&mut __ctx, __refcell_per_task)
         }
         #[repr(C)]
         struct arg_vmod_refcell_task_read_with_opt {
-            tsk: *mut vmod_priv,
-            valid_op: c_char,
-            op: VCL_INT,
+            arg_tsk: *mut vmod_priv,
+            valid_arg_op: c_char,
+            arg_op: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_read_with_opt(
             __ctx: *mut vrt_ctx,
@@ -70,8 +70,8 @@ mod refcell_task {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            if (*__args.tsk).get_ref::<RefCell<Option<PerTaskCell>>>().is_none() {
-                (*__args.tsk)
+            if (*__args.arg_tsk).get_ref::<RefCell<Option<PerTaskCell>>>().is_none() {
+                (*__args.arg_tsk)
                     .put(
                         ::std::boxed::Box::new(
                             <RefCell<
@@ -81,21 +81,21 @@ mod refcell_task {
                         &PRIV_TASK_METHODS,
                     );
             }
-            let __refcell_per_task = (*__args.tsk)
+            let __refcell_per_task = (*__args.arg_tsk)
                 .get_ref::<RefCell<Option<PerTaskCell>>>()
                 .expect("vmod_priv RefCell was just initialized");
             super::read_with_opt(
                 __refcell_per_task,
-                if __args.valid_op != 0 { __args.op.into() } else { None },
+                if __args.valid_arg_op != 0 { __args.arg_op.into() } else { None },
             )
         }
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_read: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, tsk: *mut vmod_priv),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
             vmod_c_write: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, tsk: *mut vmod_priv),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
             vmod_c_read_with_opt: Option<
                 unsafe extern "C" fn(

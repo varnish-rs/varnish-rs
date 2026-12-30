@@ -16,19 +16,22 @@ mod args {
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
         use super::*;
-        unsafe extern "C" fn vmod_c_arg_subroutine(__ctx: *mut vrt_ctx, _sub: VCL_SUB) {
-            super::arg_subroutine(_sub.into())
+        unsafe extern "C" fn vmod_c_arg_subroutine(
+            __ctx: *mut vrt_ctx,
+            arg__sub: VCL_SUB,
+        ) {
+            super::arg_subroutine(arg__sub.into())
         }
         unsafe extern "C" fn vmod_c_arg_vcl_duration(
             __ctx: *mut vrt_ctx,
-            _v: VCL_DURATION,
+            arg__v: VCL_DURATION,
         ) {
-            super::arg_vcl_duration(_v.into())
+            super::arg_vcl_duration(arg__v.into())
         }
         #[repr(C)]
         struct arg_vmod_args_opt_vcl_duration {
-            valid__v: c_char,
-            _v: VCL_DURATION,
+            valid_arg__v: c_char,
+            arg__v: VCL_DURATION,
         }
         unsafe extern "C" fn vmod_c_opt_vcl_duration(
             __ctx: *mut vrt_ctx,
@@ -38,16 +41,16 @@ mod args {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             super::opt_vcl_duration(
-                if __args.valid__v != 0 { __args._v.into() } else { None },
+                if __args.valid_arg__v != 0 { __args.arg__v.into() } else { None },
             )
         }
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_arg_subroutine: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _sub: VCL_SUB),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__sub: VCL_SUB),
             >,
             vmod_c_arg_vcl_duration: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _v: VCL_DURATION),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_DURATION),
             >,
             vmod_c_opt_vcl_duration: Option<
                 unsafe extern "C" fn(

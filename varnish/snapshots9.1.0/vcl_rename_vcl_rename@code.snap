@@ -40,8 +40,8 @@ mod vcl_rename {
         }
         #[repr(C)]
         struct arg_vmod_vcl_rename_kv_new {
-            valid_cap: c_char,
-            cap: VCL_INT,
+            valid_arg_cap: c_char,
+            arg_cap: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_kv_new(
             __ctx: *mut vrt_ctx,
@@ -54,7 +54,7 @@ mod vcl_rename {
                 .expect("optional args pointer must not be null");
             let __result = Box::new(
                 super::kv::new(
-                    if __args.valid_cap != 0 { __args.cap.into() } else { None },
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
                 ),
             );
             *__objp = Box::into_raw(__result);
@@ -66,12 +66,12 @@ mod vcl_rename {
         unsafe extern "C" fn vmod_c_kv_get(
             __ctx: *mut vrt_ctx,
             __obj: *const super::kv,
-            key: VCL_STRING,
+            arg_key: VCL_STRING,
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(__obj.get(key.try_into()?).into_vcl(&mut __ctx.ws)?)
+                Ok(__obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -82,13 +82,13 @@ mod vcl_rename {
         unsafe extern "C" fn vmod_c_kv_set(
             __ctx: *mut vrt_ctx,
             __obj: *const super::kv,
-            key: VCL_STRING,
-            value: VCL_STRING,
+            arg_key: VCL_STRING,
+            arg_value: VCL_STRING,
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(__obj.set(key.try_into()?, value.try_into()?))
+                Ok(__obj.set(arg_key.try_into()?, arg_value.try_into()?))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -114,15 +114,15 @@ mod vcl_rename {
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv,
-                    key: VCL_STRING,
+                    arg_key: VCL_STRING,
                 ) -> VCL_STRING,
             >,
             vmod_c_kv_set: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv,
-                    key: VCL_STRING,
-                    value: VCL_STRING,
+                    arg_key: VCL_STRING,
+                    arg_value: VCL_STRING,
                 ),
             >,
         }

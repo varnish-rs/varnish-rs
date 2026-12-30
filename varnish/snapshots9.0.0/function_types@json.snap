@@ -38,8 +38,8 @@ typedef VCL_VOID td_vmod_types_type_array_u8(
 );
 
 struct arg_vmod_types_opt_array_u8 {
-  char valid__v;
-  VCL_BLOB _v;
+  char valid_arg__v;
+  VCL_BLOB arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_array_u8(
@@ -58,8 +58,8 @@ typedef VCL_VOID td_vmod_types_type_bool_dflt(
 );
 
 struct arg_vmod_types_opt_bool {
-  char valid__v;
-  VCL_BOOL _v;
+  char valid_arg__v;
+  VCL_BOOL arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_bool(
@@ -81,8 +81,8 @@ typedef VCL_VOID td_vmod_types_type_cstr(
 );
 
 struct arg_vmod_types_opt_cstr {
-  char valid__v;
-  VCL_STRING _v;
+  char valid_arg__v;
+  VCL_STRING arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_cstr(
@@ -106,8 +106,8 @@ typedef VCL_VOID td_vmod_types_type_cstr_dflt2(
 );
 
 struct arg_vmod_types_opt_cstr_dflt {
-  char valid__v;
-  VCL_STRING _v;
+  char valid_arg__v;
+  VCL_STRING arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_cstr_dflt(
@@ -138,8 +138,8 @@ typedef VCL_VOID td_vmod_types_type_acl(
 );
 
 struct arg_vmod_types_arg_acl {
-  char valid__v;
-  VCL_ACL _v;
+  char valid_arg__v;
+  VCL_ACL arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_arg_acl(
@@ -161,8 +161,8 @@ typedef VCL_VOID td_vmod_types_type_duration(
 );
 
 struct arg_vmod_types_opt_duration {
-  char valid__v;
-  VCL_DURATION _v;
+  char valid_arg__v;
+  VCL_DURATION arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_duration(
@@ -189,8 +189,8 @@ typedef VCL_VOID td_vmod_types_type_f64_dflt(
 );
 
 struct arg_vmod_types_opt_f64 {
-  char valid__v;
-  VCL_REAL _v;
+  char valid_arg__v;
+  VCL_REAL arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_f64(
@@ -217,8 +217,8 @@ typedef VCL_VOID td_vmod_types_type_i64_dflt(
 );
 
 struct arg_vmod_types_opt_i64 {
-  char valid__v;
-  VCL_INT _v;
+  char valid_arg__v;
+  VCL_INT arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_i64(
@@ -240,8 +240,8 @@ typedef VCL_VOID td_vmod_types_type_str(
 );
 
 struct arg_vmod_types_opt_str {
-  char valid__v;
-  VCL_STRING _v;
+  char valid_arg__v;
+  VCL_STRING arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_str(
@@ -260,8 +260,8 @@ typedef VCL_VOID td_vmod_types_type_str_dflt(
 );
 
 struct arg_vmod_types_opt_str_dflt {
-  char valid__v;
-  VCL_STRING _v;
+  char valid_arg__v;
+  VCL_STRING arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_opt_str_dflt(
@@ -294,8 +294,8 @@ typedef VCL_STRING td_vmod_types_to_res_opt_string(
 );
 
 struct arg_vmod_types_type_probe {
-  char valid__v;
-  VCL_PROBE _v;
+  char valid_arg__v;
+  VCL_PROBE arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_type_probe(
@@ -317,8 +317,8 @@ typedef VCL_PROBE td_vmod_types_to_res_probe(
 );
 
 struct arg_vmod_types_type_cow_probe {
-  char valid__v;
-  VCL_PROBE _v;
+  char valid_arg__v;
+  VCL_PROBE arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_type_cow_probe(
@@ -340,8 +340,8 @@ typedef VCL_PROBE td_vmod_types_to_res_cow_probe(
 );
 
 struct arg_vmod_types_type_ip {
-  char valid__v;
-  VCL_IP _v;
+  char valid_arg__v;
+  VCL_IP arg__v;
 };
 
 typedef VCL_VOID td_vmod_types_type_ip(
@@ -371,10 +371,10 @@ typedef VCL_STRING td_vmod_types_to_res_vcl_string(
 );
 
 struct arg_vmod_types_opt_i64_opt_i64 {
-  VCL_INT a1;
-  char valid_a2;
-  VCL_INT a2;
-  VCL_INT a3;
+  VCL_INT arg_a1;
+  char valid_arg_a2;
+  VCL_INT arg_a2;
+  VCL_INT arg_a3;
 };
 
 typedef VCL_STRING td_vmod_types_opt_i64_opt_i64(
@@ -518,7 +518,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "BLOB",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -534,7 +534,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "BLOB",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -553,7 +553,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "BOOL",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -569,7 +569,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "BOOL",
         "_v",
-        "_v",
+        "arg__v",
         "1"
       ]
     ]
@@ -586,7 +586,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "BOOL",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -627,7 +627,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -643,7 +643,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -662,7 +662,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -678,7 +678,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         "\"baz\""
       ]
     ]
@@ -695,7 +695,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         "\"baz\""
       ]
     ]
@@ -712,7 +712,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         "\"baz\"",
         null,
         true
@@ -731,7 +731,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         "\"baz\""
       ]
     ]
@@ -781,7 +781,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "ACL",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -797,7 +797,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "ACL",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -838,7 +838,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "DURATION",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -854,7 +854,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "DURATION",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -895,7 +895,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "REAL",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -911,7 +911,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "REAL",
         "_v",
-        "_v",
+        "arg__v",
         "42.3"
       ]
     ]
@@ -928,7 +928,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "REAL",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -969,7 +969,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -985,7 +985,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "_v",
-        "_v",
+        "arg__v",
         "10"
       ]
     ]
@@ -1002,7 +1002,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -1043,7 +1043,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -1059,7 +1059,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -1078,7 +1078,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -1094,7 +1094,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         "\"baz\""
       ]
     ]
@@ -1111,7 +1111,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "STRING",
         "_v",
-        "_v",
+        "arg__v",
         "\"baz\"",
         null,
         true
@@ -1196,7 +1196,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "PROBE",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -1215,7 +1215,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "PROBE",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -1253,7 +1253,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "PROBE",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -1272,7 +1272,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "PROBE",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -1310,7 +1310,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "IP",
         "_v",
-        "_v",
+        "arg__v",
         null,
         null,
         true
@@ -1329,7 +1329,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "IP",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -1389,12 +1389,12 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "a1",
-        "a1"
+        "arg_a1"
       ],
       [
         "INT",
         "a2",
-        "a2",
+        "arg_a2",
         null,
         null,
         true
@@ -1402,7 +1402,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "a3",
-        "a3"
+        "arg_a3"
       ]
     ]
   ],

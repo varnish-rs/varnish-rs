@@ -18,14 +18,14 @@ mod vcl_args {
         use super::*;
         unsafe extern "C" fn vmod_c_arg_vcl_backend(
             __ctx: *mut vrt_ctx,
-            _backend: VCL_BACKEND,
+            arg__backend: VCL_BACKEND,
         ) {
-            super::arg_vcl_backend(_backend.into())
+            super::arg_vcl_backend(arg__backend.into())
         }
         #[repr(C)]
         pub struct VmodExports {
             vmod_c_arg_vcl_backend: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _backend: VCL_BACKEND),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__backend: VCL_BACKEND),
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {

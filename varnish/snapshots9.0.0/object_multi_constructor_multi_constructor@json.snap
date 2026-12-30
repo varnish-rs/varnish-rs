@@ -19,8 +19,8 @@ VMOD_JSON_SPEC
 struct vmod_multi_constructor_kv;
 
 struct arg_vmod_multi_constructor_kv_new {
-  char valid_cap;
-  VCL_INT cap;
+  char valid_arg_cap;
+  VCL_INT arg_cap;
 };
 
 typedef VCL_VOID td_vmod_multi_constructor_kv_new(
@@ -81,7 +81,7 @@ static struct Vmod_vmod_multi_constructor_Func Vmod_vmod_multi_constructor_Func;
         [
           "INT",
           "cap",
-          "cap",
+          "arg_cap",
           null,
           null,
           true
@@ -110,12 +110,12 @@ static struct Vmod_vmod_multi_constructor_Func Vmod_vmod_multi_constructor_Func;
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ],
         [
           "STRING",
           "value",
-          "value"
+          "arg_value"
         ]
       ]
     ],
@@ -131,7 +131,7 @@ static struct Vmod_vmod_multi_constructor_Func Vmod_vmod_multi_constructor_Func;
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ]
       ]
     ]
@@ -175,12 +175,12 @@ static struct Vmod_vmod_multi_constructor_Func Vmod_vmod_multi_constructor_Func;
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ],
         [
           "STRING",
           "value",
-          "value"
+          "arg_value"
         ]
       ]
     ],
@@ -196,7 +196,7 @@ static struct Vmod_vmod_multi_constructor_Func Vmod_vmod_multi_constructor_Func;
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ]
       ]
     ]

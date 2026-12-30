@@ -277,6 +277,27 @@ mod rustest {
         arg
     }
 
+    /// The name of the argument is a keyword in Rust. All the arguments are mandatory.
+    pub fn keyword_arg(r#type: i64) -> i64 {
+        r#type
+    }
+
+    /// The name of the 1st argument is a keyword in Rust, of the 2nd in C, of the 3rd in both.
+    pub fn keyword_args(r#type: i64, default: Option<i64>, r#static: Option<&str>) -> String {
+        format!("{type} {default:?} {static:?}")
+    }
+
+    /// Return the sum of the numbers given in the current task. The shared argument, that VCL
+    /// doesn't see, is in the same C struct as the optional one.
+    pub fn keyword_shared(
+        #[shared_per_task] r#static: &mut Option<Box<i64>>,
+        r#type: Option<i64>,
+    ) -> i64 {
+        let sum = r#static.get_or_insert_with(Box::default);
+        **sum += r#type.unwrap_or(0);
+        **sum
+    }
+
     pub fn cowprobe_prop(probe: Option<CowProbe<'_>>) -> String {
         probe_prop(probe.map(|v| v.to_owned()))
     }

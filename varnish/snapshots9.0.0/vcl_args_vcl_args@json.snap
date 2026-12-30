@@ -39,7 +39,7 @@ static struct Vmod_vmod_vcl_args_Func Vmod_vmod_vcl_args_Func;"
       [
         "BACKEND",
         "_backend",
-        "_backend"
+        "arg__backend"
       ]
     ]
   ]

@@ -33,18 +33,18 @@ mod types {
         }
         unsafe extern "C" fn vmod_c_doctest(
             __ctx: *mut vrt_ctx,
-            _no_docs: VCL_INT,
-            _v: VCL_INT,
+            arg__no_docs: VCL_INT,
+            arg__v: VCL_INT,
         ) {
-            super::doctest(_no_docs.into(), _v.into())
+            super::doctest(arg__no_docs.into(), arg__v.into())
         }
-        unsafe extern "C" fn vmod_c_arg_only(__ctx: *mut vrt_ctx, _v: VCL_INT) {
-            super::arg_only(_v.into())
+        unsafe extern "C" fn vmod_c_arg_only(__ctx: *mut vrt_ctx, arg__v: VCL_INT) {
+            super::arg_only(arg__v.into())
         }
         #[repr(C)]
         struct arg_vmod_types_DocStruct_new {
-            valid_cap: c_char,
-            cap: VCL_INT,
+            valid_arg_cap: c_char,
+            arg_cap: VCL_INT,
         }
         unsafe extern "C" fn vmod_c_DocStruct_new(
             __ctx: *mut vrt_ctx,
@@ -57,7 +57,7 @@ mod types {
                 .expect("optional args pointer must not be null");
             let __result = Box::new(
                 super::DocStruct::new(
-                    if __args.valid_cap != 0 { __args.cap.into() } else { None },
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
                 ),
             );
             *__objp = Box::into_raw(__result);
@@ -69,12 +69,12 @@ mod types {
         unsafe extern "C" fn vmod_c_DocStruct_function(
             __ctx: *mut vrt_ctx,
             __obj: *const super::DocStruct,
-            key: VCL_STRING,
+            arg_key: VCL_STRING,
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(__obj.function(key.try_into()?))
+                Ok(__obj.function(arg_key.try_into()?))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -86,10 +86,14 @@ mod types {
             vmod_c_with_docs: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx)>,
             vmod_c_no_docs: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx)>,
             vmod_c_doctest: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _no_docs: VCL_INT, _v: VCL_INT),
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    arg__no_docs: VCL_INT,
+                    arg__v: VCL_INT,
+                ),
             >,
             vmod_c_arg_only: Option<
-                unsafe extern "C" fn(__ctx: *mut vrt_ctx, _v: VCL_INT),
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_INT),
             >,
             vmod_c_DocStruct_new: Option<
                 unsafe extern "C" fn(
@@ -106,7 +110,7 @@ mod types {
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::DocStruct,
-                    key: VCL_STRING,
+                    arg_key: VCL_STRING,
                 ),
             >,
         }

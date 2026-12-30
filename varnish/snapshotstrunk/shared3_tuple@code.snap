@@ -23,10 +23,10 @@ mod tuple {
         };
         unsafe extern "C" fn vmod_c_ref_to_slice_lifetime(
             __ctx: *mut vrt_ctx,
-            tsk_vals: *mut vmod_priv,
+            arg_tsk_vals: *mut vmod_priv,
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __obj_per_task = (*tsk_vals).take();
+            let mut __obj_per_task = (*arg_tsk_vals).take();
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
                 Ok(
                     super::ref_to_slice_lifetime(&mut __obj_per_task)
@@ -35,7 +35,7 @@ mod tuple {
             };
             let __result = __call_user_func();
             if let Some(obj) = __obj_per_task {
-                (*tsk_vals).put(obj, &PRIV_TASK_METHODS);
+                (*arg_tsk_vals).put(obj, &PRIV_TASK_METHODS);
             }
             __result
                 .unwrap_or_else(|err| {
@@ -48,7 +48,7 @@ mod tuple {
             vmod_c_ref_to_slice_lifetime: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    tsk_vals: *mut vmod_priv,
+                    arg_tsk_vals: *mut vmod_priv,
                 ) -> VCL_STRING,
             >,
         }

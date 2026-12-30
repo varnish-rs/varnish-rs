@@ -38,8 +38,8 @@ typedef VCL_VOID td_vmod_types_arg_only(
 );
 
 struct arg_vmod_types_DocStruct_new {
-  char valid_cap;
-  VCL_INT cap;
+  char valid_arg_cap;
+  VCL_INT arg_cap;
 };
 
 typedef VCL_VOID td_vmod_types_DocStruct_new(
@@ -105,12 +105,12 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "_no_docs",
-        "_no_docs"
+        "arg__no_docs"
       ],
       [
         "INT",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -126,7 +126,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
       [
         "INT",
         "_v",
-        "_v"
+        "arg__v"
       ]
     ]
   ],
@@ -148,7 +148,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
         [
           "INT",
           "cap",
-          "cap",
+          "arg_cap",
           null,
           null,
           true
@@ -177,7 +177,7 @@ static struct Vmod_vmod_types_Func Vmod_vmod_types_Func;"
         [
           "STRING",
           "key",
-          "key"
+          "arg_key"
         ]
       ]
     ]
