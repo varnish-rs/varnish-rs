@@ -374,6 +374,12 @@ mod rustest {
         ws.copy_blob(b"hello blob")
     }
 
+    pub unsafe fn build_blob(ws: &mut Workspace) -> Result<VCL_BLOB, VclError> {
+        let mut buf = ws.vcl_blob_builder()?;
+        buf.extend_from_slice(b"hello blob")?;
+        Ok(buf.finish())
+    }
+
     pub fn local_socket(ctx: &Ctx) -> Option<String> {
         ctx.local_socket().ok().map(str::to_owned)
     }

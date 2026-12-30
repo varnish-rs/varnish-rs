@@ -119,6 +119,8 @@ doesn't see, is in the same C struct as the optional one.
 
 ### Function `BLOB rustest.copy_blob()`
 
+### Function `BLOB rustest.build_blob()`
+
 ### Function `STRING rustest.local_socket()`
 
 ### Function `STRING rustest.local_endpoint()`

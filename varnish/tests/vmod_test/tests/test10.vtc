@@ -1,4 +1,4 @@
-varnishtest "copy_blob"
+varnishtest "copy_blob and build_blob"
 
 server s1 {
     rxreq
@@ -15,6 +15,11 @@ varnish v1 -vcl+backend {
             rustest.copy_blob(),
             blob.decode(HEX, encoded="68656c6c6f20626c6f62"))) {
             return (synth(500, "blobs not equal"));
+        }
+        if (!blob.equal(
+            rustest.build_blob(),
+            blob.decode(HEX, encoded="68656c6c6f20626c6f62"))) {
+            return (synth(500, "built blobs not equal"));
         }
     }
 } -start

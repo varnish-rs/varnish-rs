@@ -227,6 +227,7 @@ impl WsBlobBuffer<'_> {
             // Create vrt_blob suffix right after the data
             let suffix_ptr = self.get_suffix_ptr();
             suffix_ptr.write(vrt_blob {
+                magic: ffi::VRT_BLOB_MAGIC,
                 blob: data.as_ptr().cast(),
                 len: data.len(),
                 ..Default::default()
@@ -334,6 +335,20 @@ mod tests {
         );
 
         assert!(matches!(ws.vcl_string_builder(), Err(WsOutOfMemory(_))));
+    }
+
+    /// Varnish asserts on the magic of the blobs it is given, a `VCL_BLOB` without it panics
+    /// the varnishd child.
+    #[test]
+    fn blob_buffer_magic() {
+        let mut test_ws = TestWS::new(160);
+        let mut ws = test_ws.workspace();
+        let mut buf = ws
+            .vcl_blob_builder()
+            .expect("workspace must have enough space");
+        buf.write_all(b"0123456789").expect("write must succeed");
+        let blob = unsafe { *buf.finish().0 };
+        assert_eq!(blob.magic, ffi::VRT_BLOB_MAGIC);
     }
 
     #[test]

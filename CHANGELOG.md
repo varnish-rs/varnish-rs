@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Keep the indentation of doc comments in the generated VMOD docs: code blocks and nested lists were flattened to the left margin
+- Set the magic of the `VCL_BLOB` built by `Workspace::vcl_blob_builder()` (`WsBlobBuffer::finish()`); it was left at 0, so Varnish panicked the child as soon as it checked the blob, e.g. in `blob.equal()` or `set beresp.body` ([#371](https://github.com/varnish-rs/varnish-rs/issues/371))
 - Stop closing the client fd when the `TcpStream` given to `VclBackend::pipe()` is dropped. Varnish closes it too, and the second close panicked the child with `EBADF`, default implementation included. The stream is now a duplicate of the client connection: dropping it no longer closes Varnish's descriptor, but `shutdown()` and socket options still apply to the connection Varnish holds ([#331](https://github.com/varnish-rs/varnish-rs/issues/331))
 - Keep doc comment lines in source order when `#[restrict]`, `#[vcl_rename]`, `#[event]` or an argument attribute (`#[default]`, `#[required]`, `#[shared_per_task]`...) is written above them: the last line took the place of the attribute, in the generated VMOD docs and in the item's rustdoc ([#370](https://github.com/varnish-rs/varnish-rs/issues/370))
 - An argument named with a raw identifier, like `r#type`, is now `type` in VCL and in the generated VMOD docs. It kept its `r#`: VCL could not give it by name, and the macro panicked if it was optional
