@@ -1,0 +1,23 @@
+varnishtest "MetricsReader lists a counter whose name isn't valid UTF-8"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.name = rustest.metrics_reader_latin1(req.http.workdir);
+    }
+} -start
+
+client c1 {
+    txreq -hdr "workdir: ${v1_name}"
+    rxresp
+    expect resp.status == 200
+    # caf\xe9, with the invalid byte replaced
+    expect resp.http.name == "rustest.caf�.hits"
+} -run

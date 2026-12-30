@@ -385,6 +385,44 @@ mod rustest {
         }
     }
 
+    /// Create a counter whose name isn't valid UTF-8, and return that name as listed by a
+    /// `MetricsReader` attached to `work_dir`
+    pub fn metrics_reader_latin1(work_dir: &str) -> Result<String, VclError> {
+        // `VRT_VSC_Destroy()` wants the pointer that `VRT_VSC_Alloc()` got
+        let class = c"rustest".as_ptr();
+        // `Vsc::new()` only takes UTF-8, unlike the C function
+        let metadata = <super::VscTestStats as varnish::VscMetric>::get_metadata();
+        let mut seg = std::ptr::null_mut();
+        unsafe {
+            varnish::ffi::VRT_VSC_Alloc(
+                std::ptr::null_mut(),
+                &raw mut seg,
+                class,
+                size_of::<super::VscTestStats>(),
+                metadata.as_ptr().cast(),
+                metadata.to_bytes().len(),
+                c"%s".as_ptr(),
+                c"caf\xe9".as_ptr(),
+            );
+        }
+
+        let mut reader = varnish::MetricsReaderBuilder::new()
+            .work_dir(std::path::Path::new(work_dir))
+            .map_err(|e| e.to_string())?
+            .build()?;
+        reader.update();
+        let name = reader
+            .stats()
+            .values()
+            .map(|m| m.name)
+            .find(|n| n.starts_with("rustest.caf"))
+            .map(str::to_owned);
+        drop(reader);
+
+        unsafe { varnish::ffi::VRT_VSC_Destroy(class, seg) };
+        name.ok_or_else(|| "counter not listed".into())
+    }
+
     pub fn merge_all_names(ctx: &Ctx) -> String {
         let mut s = String::new();
         for (k, _) in ctx
