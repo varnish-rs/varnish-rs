@@ -1,0 +1,23 @@
+varnishtest "MetricsReader::update() follows counters created and destroyed after it attached"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.listed = rustest.metrics_reader_update(req.http.workdir);
+    }
+} -start
+
+client c1 {
+    txreq -hdr "workdir: ${v1_name}"
+    rxresp
+    expect resp.status == 200
+    # before the segment exists, while it does, once it's gone
+    expect resp.http.listed == "0 1 0"
+} -run

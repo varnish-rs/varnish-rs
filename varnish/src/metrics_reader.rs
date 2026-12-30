@@ -373,6 +373,8 @@ impl MetricsReader<'_> {
     /// (if a key appears in both `Vec`s, the statistic got replaced).
     pub fn update(&mut self) -> (Vec<usize>, Vec<usize>) {
         unsafe {
+            // `VSC_Iter()` only goes through the segments that `VSM_Status()` last found
+            ffi::VSM_Status(self.vsm);
             ffi::VSC_Iter(self.vsc, self.vsm, None, ptr::null_mut());
         }
         let added = std::mem::take(&mut self.internal.added);
