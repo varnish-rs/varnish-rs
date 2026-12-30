@@ -1,0 +1,100 @@
+---
+source: varnish-macros/src/tests.rs
+---
+VMOD_JSON_SPEC
+[
+  [
+    "$VMOD",
+    "2.0",
+    "enum_names",
+    "Vmod_vmod_enum_names_Func",
+    "69e4c72a6a442bc4d384cd820af01858f5af093c3fbcba33935c514afa608ea9",
+    "Varnish (version) (hash)",
+    "0",
+    "0"
+  ],
+  [
+    "$CPROTO",
+    "
+struct arg_vmod_enum_names_event {
+  VCL_ENUM arg_a;
+  char valid_arg_b;
+  VCL_ENUM arg_b;
+};
+
+typedef VCL_VOID td_vmod_enum_names_event(
+    VRT_CTX,
+    struct arg_vmod_enum_names_event *
+);
+
+typedef VCL_VOID td_vmod_enum_names_duration(
+    VRT_CTX,
+    VCL_ENUM
+);
+
+struct Vmod_vmod_enum_names_Func {
+  td_vmod_enum_names_event *f_event;
+  td_vmod_enum_names_duration *f_duration;
+  VCL_ENUM *enum_Long;
+  VCL_ENUM *enum_Short;
+  VCL_ENUM *enum_Start;
+  VCL_ENUM *enum_Stop;
+};
+
+static struct Vmod_vmod_enum_names_Func Vmod_vmod_enum_names_Func;"
+  ],
+  [
+    "$FUNC",
+    "event",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enum_names_Func.f_event",
+      "struct arg_vmod_enum_names_event",
+      [
+        "ENUM",
+        "a",
+        "arg_a",
+        null,
+        [
+          "Start",
+          "Stop"
+        ]
+      ],
+      [
+        "ENUM",
+        "b",
+        "arg_b",
+        null,
+        [
+          "Start",
+          "Stop"
+        ],
+        true
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "duration",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enum_names_Func.f_duration",
+      "",
+      [
+        "ENUM",
+        "a",
+        "arg_a",
+        null,
+        [
+          "Short",
+          "Long"
+        ]
+      ]
+    ]
+  ]
+]
+

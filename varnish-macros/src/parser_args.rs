@@ -197,6 +197,7 @@ impl ParamType {
         } else if as_simple_ty(arg_ty)
             .as_ref()
             .is_some_and(|ident| *ident == "Event")
+            && EnumInfo::find(status.enums, arg_ty).is_none()
         {
             only_in! { Event, "Event parameters are only allowed in event handlers. Try adding `#[event]` to this function." }
             unique! { has_event, "Event param is allowed only once in a function args list" }
@@ -387,14 +388,20 @@ impl ParamInfo {
     }
 }
 
+impl EnumInfo {
+    /// Find the enum that `ty` is, if it's one of `enums`
+    fn find<'a>(enums: &'a [Self], ty: &Type) -> Option<&'a Self> {
+        let ident = as_simple_ty(ty)?;
+        enums.iter().find(|e| *ident == e.ident)
+    }
+}
+
 impl ParamTy {
     /// Tries parsing supported VCL types like `i64`, `Probe`, `Duration`, or Option-wrapped like `Option<&str>`.
     /// One of the `enums` wins over a VCL type of the same name, like it does for the compiler.
     pub fn try_parse_or_optional(ty: &Type, enums: &[EnumInfo]) -> Option<(bool, Self)> {
         let try_parse = |ty| {
-            enums
-                .iter()
-                .find(|e| as_simple_ty(ty).is_some_and(|ident| *ident == e.ident))
+            EnumInfo::find(enums, ty)
                 .map(|e| Self::Enum(e.clone()))
                 .or_else(|| Self::try_parse(ty))
         };
