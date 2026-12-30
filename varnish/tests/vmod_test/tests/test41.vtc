@@ -1,0 +1,65 @@
+varnishtest "backend: retry a fetch on a workspace that was already used"
+
+# The http_conn that a backend gives to Varnish lives in the busyobj workspace,
+# and WS_Alloc() doesn't clear the memory. After std.rollback(bereq), a retry
+# gets the bytes that the previous attempt filled: every field of the http_conn
+# must be set. beresp.backend.ip isn't involved, so any VCL version is affected.
+
+varnish v1 -arg "-p feature=+no_coredump" -vcl {
+    import std;
+    import vtc;
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        # its get_response() returns Ok(None)
+        new noresp = rustest.new_getip_backend(false);
+    }
+
+    sub vcl_backend_fetch {
+        set bereq.backend = noresp.backend();
+        if (bereq.retries > 0) {
+            # moves what this attempt allocates onto the bytes that the first
+            # one filled
+            set bereq.http.shift = "${string,repeat,1024,y}";
+        }
+    }
+
+    sub vcl_backend_response {
+        if (bereq.retries == 0) {
+            # fill the workspace with non-zero bytes, then start over from its
+            # beginning
+            set beresp.http.pad = "${string,repeat,4096,x}";
+            std.rollback(bereq);
+            return (retry);
+        }
+        if (bereq.url == "/panic") {
+            vtc.panic("on purpose");
+        }
+    }
+} -start
+
+# there is no response object to free at the end of the fetch: leftover bytes
+# were taken for one, killing the child
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+} -run
+
+varnish v1 -expect MGT.child_panic == 0
+
+# the http_conn is part of the panic message, and Varnish follows its pointers:
+# leftover bytes crashed the panic handler, cutting the message before
+# director_resp
+client c2 {
+    txreq -url "/panic"
+    expect_close
+} -run
+
+varnish v1 -wait-stopped
+varnish v1 -cliexpect "director_resp = director_req" "panic.show"
+varnish v1 -cliok "panic.clear"
+varnish v1 -expect MGT.child_panic == 1
+varnish v1 -expectexit 0x40

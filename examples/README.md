@@ -5,7 +5,7 @@ This is a small collection of vmods, written using the [varnish crate](https://c
 - [vmod_example](vmod_example): start with this one for a tour of the different files needed
 - [vmod_error](vmod_error): various ways to convey an error back to VCL when the vmod fails
 - [vmod_object](vmod_object): how to map a vmod object into a rust equivalent
-- [vmod_timestamp](vmod_timestamp): use of a `PRIV_TASK`
+- [vmod_timestamp](vmod_timestamp): use of a `PRIV_TASK`, and of a raw `VCL_DURATION` argument to accept negative durations
 - [vmod_infiniteloop](vmod_infiniteloop): access regular C structures
 - [vmod_native_backend](vmod_native_backend): define your own backend
 - [vmod_simple_backend](vmod_simple_backend): a backend that sends a fixed response string

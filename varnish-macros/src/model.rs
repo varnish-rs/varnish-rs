@@ -292,7 +292,8 @@ impl ParamTy {
     }
 
     /// Some VCL->Rust conversions require `TryFrom` instead of `From`,
-    /// e.g. if `&CStr` contains invalid UTF-8 characters and cannot be converted to `&str`.
+    /// e.g. if `&CStr` contains invalid UTF-8 characters and cannot be converted to `&str`,
+    /// or if a `VCL_DURATION` is negative and cannot be converted to `Duration`.
     pub fn use_try_from(self) -> bool {
         match self {
             Self::Acl
@@ -300,16 +301,14 @@ impl ParamTy {
             | Self::BackendRef
             | Self::Blob
             | Self::CStr
-            | Self::Duration
             | Self::F64
             | Self::I64
-            | Self::Probe
-            | Self::ProbeCow
             | Self::SystemTime
             | Self::SocketAddr
             | Self::Sub
             | Self::VclType(_) => false,
-            Self::Str => true,
+            // `Probe` and `ProbeCow` hold durations
+            Self::Duration | Self::Probe | Self::ProbeCow | Self::Str => true,
         }
     }
 }

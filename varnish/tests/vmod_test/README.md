@@ -123,11 +123,28 @@ test how the framework hands the client stream to `VclBackend::pipe()`
 
 ### Method `BACKEND <object>.backend()`
 
+## Object `VscTest`
+
+A VSC segment whose prefix is given in VCL, to test how `Vsc::new()` names it
+
+### Constructor `rustest.new_vsc(STRING prefix)`
+
+### Method `VOID <object>.inc()`
+
 ## Object `NoPipeTest`
 
 A backend that doesn't implement `pipe()`, to test the default one
 
 ### Constructor `rustest.new_no_pipe_backend()`
+
+### Method `BACKEND <object>.backend()`
+
+## Object `GetIpTest`
+
+A backend whose response gives a fixed address through `VclResponse::get_ip()`, or that
+has no response object at all, to test `beresp.backend.ip`
+
+### Constructor `rustest.new_getip_backend(BOOL has_response)`
 
 ### Method `BACKEND <object>.backend()`
 
@@ -139,3 +156,9 @@ from `VclResponse::read()` fails the fetch
 ### Constructor `rustest.new_fail_body_backend()`
 
 ### Method `BACKEND <object>.backend()`
+
+## Object `DefaultReportDirectorTest`
+
+A director that keeps the default `report*()` callbacks, to test `backend.list`
+
+### Constructor `rustest.new_default_report_director()`

@@ -3,12 +3,13 @@
 use std::ffi::CStr;
 use std::io::Write;
 use std::net::TcpStream;
+use std::time::SystemTime;
 
 use varnish::ffi::VdpAction;
 use varnish::vcl::{
-    Backend, Ctx, DeliveryProcCtx, DeliveryProcessor, FetchProcCtx, FetchProcessor, HttpHeaders,
-    InitResult, LogTag, PullResult, PushResult, StreamClose, VclBackend, VclError, VclResponse,
-    VclResult,
+    Backend, BackendRef, Ctx, DeliveryProcCtx, DeliveryProcessor, Director, FetchProcCtx,
+    FetchProcessor, HttpHeaders, InitResult, LogTag, ProbeResult, PullResult, PushResult,
+    StreamClose, VclBackend, VclDirector, VclError, VclResponse, VclResult,
 };
 use varnish::vmod;
 
@@ -24,15 +25,15 @@ mod rustest {
 
     use varnish::ffi::{VCL_BACKEND, VCL_BLOB, VCL_STRING};
     use varnish::vcl::{
-        Backend, CowProbe, Ctx, DeliveryFilters, Event, FetchFilters, Probe, Request, VclError,
-        Workspace,
+        Backend, CowProbe, Ctx, DeliveryFilters, Director, Event, FetchFilters, Probe, Request,
+        VclError, Workspace,
     };
 
     use super::{
-        FailBodyBackend, FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest,
-        VdpFailInit, VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr,
-        VdpPass, VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit,
-        VfpMsgInitErr,
+        DefaultReportDirector, DefaultReportDirectorTest, FailBodyBackend, FailBodyTest,
+        NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, VdpFailInit, VdpFailPush,
+        VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr, VdpPass, VfpFailInit,
+        VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit, VfpMsgInitErr,
     };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
@@ -48,6 +49,23 @@ mod rustest {
         }
     }
 
+    use super::VscTest;
+
+    /// A VSC segment whose prefix is given in VCL, to test how `Vsc::new()` names it
+    impl VscTest {
+        pub fn new_vsc(prefix: &str) -> Self {
+            VscTest {
+                stats: varnish::Vsc::new("rustest", prefix),
+            }
+        }
+
+        pub fn inc(&self) {
+            self.stats
+                .hits
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
     /// A backend that doesn't implement `pipe()`, to test the default one
     impl NoPipeTest {
         pub fn new_no_pipe_backend(
@@ -56,6 +74,31 @@ mod rustest {
         ) -> Result<Self, VclError> {
             let backend = Backend::new(ctx, "no_pipe_test", name, NoPipeBackend, false)?;
             Ok(NoPipeTest { backend })
+        }
+
+        pub unsafe fn backend(&self) -> VCL_BACKEND {
+            self.backend.as_ref().vcl_ptr()
+        }
+    }
+
+    use super::{GetIpBackend, GetIpTest};
+
+    /// A backend whose response gives a fixed address through `VclResponse::get_ip()`, or that
+    /// has no response object at all, to test `beresp.backend.ip`
+    impl GetIpTest {
+        pub fn new_getip_backend(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+            has_response: bool,
+        ) -> Result<Self, VclError> {
+            let backend = Backend::new(
+                ctx,
+                "getip_test",
+                name,
+                GetIpBackend { has_response },
+                false,
+            )?;
+            Ok(GetIpTest { backend })
         }
 
         pub unsafe fn backend(&self) -> VCL_BACKEND {
@@ -76,6 +119,17 @@ mod rustest {
 
         pub unsafe fn backend(&self) -> VCL_BACKEND {
             self.backend.as_ref().vcl_ptr()
+        }
+    }
+
+    /// A director that keeps the default `report*()` callbacks, to test `backend.list`
+    impl DefaultReportDirectorTest {
+        pub fn new_default_report_director(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+        ) -> Result<Self, VclError> {
+            let director = Director::new(ctx, "default_report_test", name, DefaultReportDirector)?;
+            Ok(DefaultReportDirectorTest { director })
         }
     }
 
@@ -629,6 +683,18 @@ impl DeliveryProcessor for VdpMsgInitErr {
     }
 }
 
+#[derive(varnish::VscMetric)]
+#[repr(C)] // required for correct memory layout
+struct VscTestStats {
+    /// Number of `inc()` calls
+    #[counter]
+    hits: std::sync::atomic::AtomicU64,
+}
+
+struct VscTest {
+    stats: varnish::Vsc<VscTestStats>,
+}
+
 struct PipeTest {
     backend: Backend<PipeBackend, ()>,
 }
@@ -679,6 +745,36 @@ impl VclBackend<()> for NoPipeBackend {
     }
 }
 
+struct GetIpTest {
+    backend: Backend<GetIpBackend, GetIpResponse>,
+}
+
+/// Answers 200 with an empty body. With `has_response`, it comes with a `VclResponse` reporting
+/// a fixed address; without, `get_response()` returns `Ok(None)`
+struct GetIpBackend {
+    has_response: bool,
+}
+
+impl VclBackend<GetIpResponse> for GetIpBackend {
+    fn get_response(&self, _: &mut Ctx) -> VclResult<Option<GetIpResponse>> {
+        Ok(self.has_response.then(|| GetIpResponse {
+            addr: ([192, 0, 2, 1], 8080).into(),
+        }))
+    }
+}
+
+/// An empty body said to come from `addr`. It is not zero-sized on purpose: `get_ip()` has to
+/// read through the pointer that the framework kept
+struct GetIpResponse {
+    addr: std::net::SocketAddr,
+}
+
+impl VclResponse for GetIpResponse {
+    fn get_ip(&self) -> Result<Option<std::net::SocketAddr>, VclError> {
+        Ok(Some(self.addr))
+    }
+}
+
 struct FailBodyTest {
     backend: Backend<FailBodyBackend, FailBody>,
 }
@@ -709,5 +805,26 @@ impl VclResponse for FailBody {
         let n = chunk.len().min(buf.len());
         buf[..n].copy_from_slice(&chunk[..n]);
         Ok(n)
+    }
+}
+
+struct DefaultReportDirectorTest {
+    #[expect(dead_code)]
+    director: Director<DefaultReportDirector>,
+}
+
+/// Keeps the default `report*()` callbacks, to test what `backend.list` prints for them.
+struct DefaultReportDirector;
+
+impl VclDirector for DefaultReportDirector {
+    fn resolve(&self, _: &mut Ctx) -> Option<BackendRef> {
+        None
+    }
+
+    fn probe(&self, _: &mut Ctx) -> ProbeResult {
+        ProbeResult {
+            healthy: true,
+            last_changed: SystemTime::UNIX_EPOCH,
+        }
     }
 }

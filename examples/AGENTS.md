@@ -21,7 +21,7 @@ See also: [workspace root](../AGENTS.md) · [varnish/](../varnish/AGENTS.md) · 
 | `vmod_object` | Rust struct exposed as VCL object (string dict), constructor + methods |
 | `vmod_event` | `#[event]` init/fini/warm/cold lifecycle + `#[shared_per_vcl]` state |
 | `vmod_subcall` | calling VCL subroutines from Rust (`Subroutine`, `call_sub`), per-task context |
-| `vmod_timestamp` | `#[shared_per_task]` demo (duration since last call, same task) |
+| `vmod_timestamp` | `#[shared_per_task]` demo (duration since last call, same task), `Duration` vs raw `VCL_DURATION` arguments (negative, NaN) |
 | `vmod_counters` (crate `stats`) | custom VSC metrics via `Vsc`/`#[derive(VscMetric)]` |
 | `vmod_blobutils` | `VCL_BLOB`/`&[u8]` argument handling |
 | `vmod_error` | error handling patterns (`Result<T, VclError/&str/String>`), workspace overflow. `tests-vrt/*.vtc` hold vrt-only expectations, run by `just check-vrt-abi` |

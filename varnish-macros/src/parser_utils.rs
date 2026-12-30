@@ -15,7 +15,7 @@ pub fn remove_attr(attrs: &mut Vec<Attribute>, name: &str) -> Option<Attribute> 
     attrs
         .iter()
         .position(|attr| attr.path().is_ident(name))
-        .map(|idx| attrs.swap_remove(idx))
+        .map(|idx| attrs.remove(idx))
 }
 
 /// Check if a field has a specific attribute
@@ -316,7 +316,7 @@ fn dedent_attr(attr: &str, line_indent: usize) -> Vec<&str> {
 mod doc_tests {
     use syn::parse_quote;
 
-    use super::parse_doc_str;
+    use super::{parse_doc_str, remove_attr};
 
     #[test]
     fn doc_indentation_is_kept() {
@@ -387,5 +387,18 @@ mod doc_tests {
             parse_doc_str(&item.attrs),
             "A line\n\n* not a star block\n*   as a whole"
         );
+    }
+
+    #[test]
+    fn doc_lines_keep_their_order_when_an_attribute_is_removed() {
+        let mut item: syn::ItemFn = parse_quote! {
+            #[restrict(client)]
+            /// first
+            /// second
+            /// third
+            pub fn f() {}
+        };
+        assert!(remove_attr(&mut item.attrs, "restrict").is_some());
+        assert_eq!(parse_doc_str(&item.attrs), "first\nsecond\nthird");
     }
 }

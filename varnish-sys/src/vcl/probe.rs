@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ffi::{vrt_backend_probe, VCL_DURATION, VCL_PROBE, VRT_BACKEND_PROBE_MAGIC};
+use crate::ffi::{vrt_backend_probe, VCL_PROBE, VRT_BACKEND_PROBE_MAGIC};
 use crate::vcl::{IntoVCL, VclError, Workspace};
 
 /// The request sent by Varnish to check backend health.
@@ -162,11 +162,15 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
 }
 
 /// Helper to convert a VCL probe into a Rust probe wrapper
-pub(crate) fn from_vcl_probe<'a, T: From<Cow<'a, str>>>(value: VCL_PROBE) -> Option<Probe<T>> {
-    let pr = unsafe { value.0.as_ref()? };
+pub(crate) fn from_vcl_probe<'a, T: From<Cow<'a, str>>>(
+    value: VCL_PROBE,
+) -> Result<Option<Probe<T>>, VclError> {
+    let Some(pr) = (unsafe { value.0.as_ref() }) else {
+        return Ok(None);
+    };
     // Follow the native prober: `.request` wins over `.url`, and a probe
     // with neither, which is legal VCL, is a GET of "/".
-    Some(Probe {
+    Ok(Some(Probe {
         request: if !pr.request.is_null() {
             Request::Text(from_str(pr.request).into())
         } else if !pr.url.is_null() {
@@ -174,14 +178,14 @@ pub(crate) fn from_vcl_probe<'a, T: From<Cow<'a, str>>>(value: VCL_PROBE) -> Opt
         } else {
             Request::Url(Cow::Borrowed("/").into())
         },
-        timeout: VCL_DURATION(pr.timeout).into(),
-        interval: VCL_DURATION(pr.interval).into(),
+        timeout: pr.timeout.try_into()?,
+        interval: pr.interval.try_into()?,
         exp_status: pr.exp_status,
         window: pr.window,
         threshold: pr.threshold,
         initial: pr.initial,
         expect_close: pr.exp_close != 0,
-    })
+    }))
 }
 
 /// Helper function to convert a C string into a Rust string
@@ -197,6 +201,7 @@ fn from_str<'a>(value: *const c_char) -> Cow<'a, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ffi::vtim_dur;
     use crate::vcl::TestWS;
 
     #[test]
@@ -218,7 +223,7 @@ mod tests {
             let raw = unsafe { vcl_probe.0.as_ref() }.unwrap();
             assert_eq!(raw.exp_close, exp_close);
 
-            let back: CowProbe<'_> = from_vcl_probe(vcl_probe).unwrap();
+            let back: CowProbe<'_> = from_vcl_probe(vcl_probe).unwrap().unwrap();
             assert!(matches!(back.request, Request::Url(ref url) if url == "/health"));
             assert_eq!(back.timeout, Duration::from_secs(1));
             assert_eq!(back.interval, Duration::from_secs(2));
@@ -255,11 +260,34 @@ mod tests {
             magic: VRT_BACKEND_PROBE_MAGIC,
             ..Default::default()
         };
-        let back: CowProbe<'_> =
-            from_vcl_probe(VCL_PROBE(&raw const pr)).expect("probe must not be null");
+        let back: CowProbe<'_> = from_vcl_probe(VCL_PROBE(&raw const pr))
+            .unwrap()
+            .expect("probe must not be null");
         match back.request {
             Request::Url(url) => assert_eq!(url, "/"),
             Request::Text(text) => panic!("expected a URL probe, got text {text:?}"),
         }
+    }
+
+    #[test]
+    fn probe_with_negative_or_nan_duration_is_an_error() {
+        let is_err = |timeout, interval| {
+            let pr = vrt_backend_probe {
+                magic: VRT_BACKEND_PROBE_MAGIC,
+                timeout: vtim_dur(timeout),
+                interval: vtim_dur(interval),
+                ..Default::default()
+            };
+            let owned = <Option<Probe>>::try_from(VCL_PROBE(&raw const pr)).is_err();
+            let cow = <Option<CowProbe<'_>>>::try_from(VCL_PROBE(&raw const pr)).is_err();
+            assert_eq!(owned, cow);
+            owned
+        };
+
+        assert!(!is_err(1.0, 2.0));
+        assert!(is_err(-1.0, 2.0));
+        assert!(is_err(1.0, -2.0));
+        assert!(is_err(f64::NAN, 2.0));
+        assert!(is_err(1.0, f64::NAN));
     }
 }

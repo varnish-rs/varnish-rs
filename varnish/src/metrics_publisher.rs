@@ -40,16 +40,26 @@ pub struct Vsc<T: VscMetric> {
 impl<T: VscMetric> Vsc<T> {
     /// Allocate a new VSC segment.
     ///
-    /// - `module_name`: unique instance name shown in `varnishstat` (e.g. `"mymod"`)
-    /// - `module_prefix`: prefix for stat names in the output (e.g. `"mymod"`)
+    /// Its counters are named `<module_name>.<module_prefix>.<field>`, or
+    /// `<module_name>.<field>` if `module_prefix` is empty:
+    ///
+    /// - `module_name`: first part of the counter names, common to all the segments of a VMOD
+    ///   (e.g. `"mymod"`)
+    /// - `module_prefix`: second part, telling this segment apart from the others (e.g. the name
+    ///   of a VCL object). It is used as is: a `%` in it is not special
     ///
     /// Panics if either string contains an interior nul byte, or if Varnish fails to allocate
     /// the segment.
     pub fn new(module_name: &str, module_prefix: &str) -> Self {
         let mut seg = null_mut();
         let name = CString::new(module_name).expect("module_name contained interior nul byte");
-        let format =
+        let prefix =
             CString::new(module_prefix).expect("module_prefix contained interior nul byte");
+        // The last fixed argument of `VRT_VSC_Alloc()` is a printf format: the prefix must be
+        // one of its arguments, or any `%` in it gets interpreted. An empty prefix needs an
+        // empty format: Varnish then names the segment after `module_name` alone, and asserts
+        // that a non-empty format adds something to that name.
+        let format = if prefix.is_empty() { c"" } else { c"%s" };
 
         let metadata_json = T::get_metadata();
 
@@ -62,6 +72,7 @@ impl<T: VscMetric> Vsc<T> {
                 metadata_json.as_ptr().cast::<std::os::raw::c_uchar>(),
                 metadata_json.to_bytes().len(),
                 format.as_ptr(),
+                prefix.as_ptr(),
             )
             .cast::<T>()
         };

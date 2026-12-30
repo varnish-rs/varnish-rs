@@ -1,0 +1,22 @@
+varnishtest "Vsc::new() uses its prefix as is, not as a printf format"
+
+# VRT_VSC_Alloc() takes a printf format. %% is the one conversion that reads no
+# argument: used as a format, it collapses to a single %.
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new pct = rustest.new_vsc("a%%b");
+        pct.inc();
+        # no prefix: counters are named <name>.<counter>, like MAIN
+        new bare = rustest.new_vsc("");
+    }
+} -start
+
+# shows the actual names when an -expect below fails
+varnish v1 -vsc rustest.*
+varnish v1 -expect rustest.a%%b.hits == 1
+varnish v1 -expect rustest.hits == 0
