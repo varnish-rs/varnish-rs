@@ -50,9 +50,24 @@ mod enum_names {
         Some,
     }
 
+    // With or without `r#`, these are the same names
+    pub enum Speed {
+        r#Fast,
+        Slow,
+    }
+
     pub fn event(a: Event, b: std::option::Option<Event>) {}
 
     pub fn duration(a: Duration) {}
+
+    pub fn raw_type(a: r#Speed, b: std::option::Option<r#Speed>) {}
+
+    pub fn raw_default(
+        #[default(Speed::Fast)] a: Speed,
+        #[default(Speed::r#Slow)] b: Speed,
+        #[default(r#Speed::Slow)] c: Speed,
+    ) {
+    }
 
     // `drop()` is in the prelude too, and all the rest adds code that uses it
     #[restrict(client)]

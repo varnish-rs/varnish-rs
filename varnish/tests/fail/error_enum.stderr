@@ -130,32 +130,44 @@ error: An enum declared inside this mod can't be an object. Move this `impl` blo
 66 |     impl Mode {
    |          ^^^^
 
-error: Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod
-  --> tests/fail/error_enum.rs:71:5
+error: An enum declared inside this mod can't be an object. Move this `impl` block outside of this mod
+  --> tests/fail/error_enum.rs:72:10
    |
-71 |     impl Display for Mode {
+72 |     impl r#Mode {
+   |          ^^^^^^
+
+error: Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod
+  --> tests/fail/error_enum.rs:77:5
+   |
+77 |     impl Display for Mode {
    |     ^^^^
 
 error: Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod
-  --> tests/fail/error_enum.rs:76:5
+  --> tests/fail/error_enum.rs:82:5
    |
-76 |     impl From<Mode> for i64 {
+82 |     impl From<Mode> for i64 {
    |     ^^^^
 
 error: Enum `Mode` is declared more than once. `#[varnish::vmod]` can't choose between them, even if they have a `#[cfg]`
-  --> tests/fail/error_enum.rs:91:14
+  --> tests/fail/error_enum.rs:97:14
    |
-91 |     pub enum Mode {
+97 |     pub enum Mode {
    |              ^^^^
 
-error: #[cfg] is not allowed on enum variants: `#[varnish::vmod]` can't evaluate it, so it doesn't know if this variant exists
-   --> tests/fail/error_enum.rs:102:9
+error: Enum `r#Mode` is declared more than once. `#[varnish::vmod]` can't choose between them, even if they have a `#[cfg]`
+   --> tests/fail/error_enum.rs:102:14
     |
-102 |         #[cfg(any())]
+102 |     pub enum r#Mode {
+    |              ^^^^^^
+
+error: #[cfg] is not allowed on enum variants: `#[varnish::vmod]` can't evaluate it, so it doesn't know if this variant exists
+   --> tests/fail/error_enum.rs:112:9
+    |
+112 |         #[cfg(any())]
     |         ^
 
 error: This enum is not used as an argument type by any function or method. Move it outside of this mod
-   --> tests/fail/error_enum.rs:110:14
+   --> tests/fail/error_enum.rs:120:14
     |
-110 |     pub enum Unused {
+120 |     pub enum Unused {
     |              ^^^^^^

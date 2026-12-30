@@ -203,7 +203,10 @@ fn parse_enums(items: &mut [Item], errors: &mut Errors) -> Vec<EnumInfo> {
     for item in items {
         if let Item::Enum(item) = item {
             let info = EnumInfo::parse(item, errors);
-            if enums.iter().any(|e| e.ident == info.ident) {
+            if enums
+                .iter()
+                .any(|e| parser_utils::is_same_name(&item.ident, &e.ident))
+            {
                 errors.add(
                     &item.ident,
                     &format!(
@@ -314,7 +317,7 @@ impl ObjInfo {
                 "Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod",
             ))?;
         }
-        if enums.iter().any(|e| Some(&e.ident) == ident.as_ref()) {
+        if EnumInfo::find(enums, &item_impl.self_ty).is_some() {
             Err(error(
                 &item_impl.self_ty,
                 "An enum declared inside this mod can't be an object. Move this `impl` block outside of this mod",

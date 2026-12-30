@@ -6,12 +6,12 @@ use syn::{ext::IdentExt as _, FnArg, GenericArgument, Lit, Meta, Pat, PatType, T
 use crate::errors::error;
 use crate::model::FuncType::{Constructor, Event, Function, Method};
 use crate::model::{
-    EnumInfo, FuncType, OutputTy, ParamInfo, ParamKind, ParamTy, ParamType, ParamTypeInfo,
-    SharedTypes,
+    EnumInfo, EnumVariantInfo, FuncType, OutputTy, ParamInfo, ParamKind, ParamTy, ParamType,
+    ParamTypeInfo, SharedTypes,
 };
 use crate::parser_utils::{
     as_box_type, as_one_gen_arg, as_option_type, as_ref_cell_type, as_ref_mut_ty, as_ref_ty,
-    as_simple_ty, as_slice_ty, parse_and_rm_doc, parse_shared_mut, parse_shared_ref,
+    as_simple_ty, as_slice_ty, is_same_name, parse_and_rm_doc, parse_shared_mut, parse_shared_ref,
     parse_shared_ref_cell, remove_attr,
 };
 
@@ -390,9 +390,20 @@ impl ParamInfo {
 
 impl EnumInfo {
     /// Find the enum that `ty` is, if it's one of `enums`
-    fn find<'a>(enums: &'a [Self], ty: &Type) -> Option<&'a Self> {
+    pub fn find<'a>(enums: &'a [Self], ty: &Type) -> Option<&'a Self> {
         let ident = as_simple_ty(ty)?;
-        enums.iter().find(|e| *ident == e.ident)
+        enums.iter().find(|e| is_same_name(ident, &e.ident))
+    }
+
+    /// Find a variant by its Rust path: `MyEnum::MyVariant`
+    fn find_variant(&self, path: &syn::Path) -> Option<&EnumVariantInfo> {
+        let mut idents = path.segments.iter().map(|s| &s.ident);
+        match (idents.next(), idents.next(), idents.next()) {
+            (Some(ty), Some(name), None) if is_same_name(ty, &self.ident) => {
+                self.variants.iter().find(|v| is_same_name(name, &v.ident))
+            }
+            _ => None,
+        }
     }
 }
 

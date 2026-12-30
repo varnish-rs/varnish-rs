@@ -378,17 +378,6 @@ impl EnumInfo {
     pub fn vcl_names(&self) -> Vec<&str> {
         self.variants.iter().map(|v| v.vcl_name.as_str()).collect()
     }
-
-    /// Find a variant by its Rust path: `MyEnum::MyVariant`
-    pub fn find_variant(&self, path: &syn::Path) -> Option<&EnumVariantInfo> {
-        let mut idents = path.segments.iter().map(|s| &s.ident);
-        match (idents.next(), idents.next(), idents.next()) {
-            (Some(ty), Some(name), None) if *ty == self.ident => {
-                self.variants.iter().find(|v| *name == v.ident)
-            }
-            _ => None,
-        }
-    }
 }
 
 /// Represents all return types of functions.

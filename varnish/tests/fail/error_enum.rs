@@ -68,6 +68,12 @@ mod err_enum_impl {
             "fast"
         }
     }
+    // The same name as `Mode`
+    impl r#Mode {
+        pub fn raw_name(&self) -> &'static str {
+            "fast"
+        }
+    }
     impl Display for Mode {
         fn fmt(&self, f: &mut Formatter<'_>) -> Result {
             f.write_str("fast")
@@ -91,6 +97,10 @@ mod err_enum_twice {
     pub enum Mode {
         Fast,
         Slow,
+    }
+    #[cfg(any())]
+    pub enum r#Mode {
+        Fast,
     }
     pub fn f(a: Mode) {}
 }
