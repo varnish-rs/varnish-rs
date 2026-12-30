@@ -4,9 +4,15 @@ use varnish::vmod;
 
 fn main() {}
 
-/// An enum can have the name of any type that `#[vmod]` knows
+pub struct Object;
+
+/// An enum can have the name of any type that `#[vmod]` knows, or that the generated code uses
 #[vmod]
 mod enum_names {
+    // The generated code sees these variants too
+    use self::Answer::*;
+    use super::Object;
+
     pub enum Event {
         Start,
         Stop,
@@ -17,7 +23,62 @@ mod enum_names {
         Long,
     }
 
-    pub fn event(a: Event, b: Option<Event>) {}
+    pub enum Box {
+        A,
+    }
+
+    pub enum Default {
+        A,
+    }
+
+    pub enum Option {
+        A,
+    }
+
+    pub enum Result {
+        A,
+    }
+
+    pub enum TryFrom {
+        A,
+    }
+
+    pub enum Answer {
+        Err,
+        None,
+        Ok,
+        Some,
+    }
+
+    pub fn event(a: Event, b: std::option::Option<Event>) {}
 
     pub fn duration(a: Duration) {}
+
+    // `drop()` is in the prelude too, and all the rest adds code that uses it
+    #[restrict(client)]
+    pub fn drop(
+        #[shared_per_task] task: &mut std::option::Option<std::boxed::Box<i64>>,
+        a: Box,
+        b: Default,
+        c: Option,
+        d: Result,
+        e: TryFrom,
+    ) -> i64 {
+        0
+    }
+
+    pub fn answer(a: std::option::Option<Answer>) -> i64 {
+        match a.unwrap_or(None) {
+            None => 0,
+            Some => 1,
+            Ok => 2,
+            Err => 3,
+        }
+    }
+
+    impl Object {
+        pub fn new(a: Box) -> Self {
+            Self
+        }
+    }
 }

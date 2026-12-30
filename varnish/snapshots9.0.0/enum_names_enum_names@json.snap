@@ -8,7 +8,7 @@ VMOD_JSON_SPEC
     "2.0",
     "enum_names",
     "Vmod_vmod_enum_names_Func",
-    "69e4c72a6a442bc4d384cd820af01858f5af093c3fbcba33935c514afa608ea9",
+    "5046bc7f2c63b539433918a6461fb695a50ff29601f4c2d46e86c3205a150eae",
     "Varnish (version) (hash)",
     "0",
     "0"
@@ -16,6 +16,8 @@ VMOD_JSON_SPEC
   [
     "$CPROTO",
     "
+struct vmod_enum_names_Object;
+
 struct arg_vmod_enum_names_event {
   VCL_ENUM arg_a;
   char valid_arg_b;
@@ -32,11 +34,51 @@ typedef VCL_VOID td_vmod_enum_names_duration(
     VCL_ENUM
 );
 
+typedef VCL_INT td_vmod_enum_names_drop(
+    VRT_CTX,
+    struct vmod_priv *,
+    VCL_ENUM,
+    VCL_ENUM,
+    VCL_ENUM,
+    VCL_ENUM,
+    VCL_ENUM
+);
+
+struct arg_vmod_enum_names_answer {
+  char valid_arg_a;
+  VCL_ENUM arg_a;
+};
+
+typedef VCL_INT td_vmod_enum_names_answer(
+    VRT_CTX,
+    struct arg_vmod_enum_names_answer *
+);
+
+typedef VCL_VOID td_vmod_enum_names_Object_new(
+    VRT_CTX,
+    struct vmod_enum_names_Object **,
+    const char *,
+    VCL_ENUM
+);
+
+typedef VCL_VOID td_vmod_enum_names_Object__fini(
+    struct vmod_enum_names_Object **
+);
+
 struct Vmod_vmod_enum_names_Func {
   td_vmod_enum_names_event *f_event;
   td_vmod_enum_names_duration *f_duration;
+  td_vmod_enum_names_drop *f_drop;
+  td_vmod_enum_names_answer *f_answer;
+  td_vmod_enum_names_Object_new *f_Object_new;
+  td_vmod_enum_names_Object__fini *f_Object__fini;
+  VCL_ENUM *enum_A;
+  VCL_ENUM *enum_Err;
   VCL_ENUM *enum_Long;
+  VCL_ENUM *enum_None;
+  VCL_ENUM *enum_Ok;
   VCL_ENUM *enum_Short;
+  VCL_ENUM *enum_Some;
   VCL_ENUM *enum_Start;
   VCL_ENUM *enum_Stop;
 };
@@ -93,6 +135,134 @@ static struct Vmod_vmod_enum_names_Func Vmod_vmod_enum_names_Func;"
           "Short",
           "Long"
         ]
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "drop",
+    [
+      [
+        "INT"
+      ],
+      "Vmod_vmod_enum_names_Func.f_drop",
+      "",
+      [
+        "PRIV_TASK",
+        "arg_task",
+        "arg_task"
+      ],
+      [
+        "ENUM",
+        "a",
+        "arg_a",
+        null,
+        [
+          "A"
+        ]
+      ],
+      [
+        "ENUM",
+        "b",
+        "arg_b",
+        null,
+        [
+          "A"
+        ]
+      ],
+      [
+        "ENUM",
+        "c",
+        "arg_c",
+        null,
+        [
+          "A"
+        ]
+      ],
+      [
+        "ENUM",
+        "d",
+        "arg_d",
+        null,
+        [
+          "A"
+        ]
+      ],
+      [
+        "ENUM",
+        "e",
+        "arg_e",
+        null,
+        [
+          "A"
+        ]
+      ]
+    ]
+  ],
+  [
+    "$RESTRICT",
+    [
+      "client"
+    ]
+  ],
+  [
+    "$FUNC",
+    "answer",
+    [
+      [
+        "INT"
+      ],
+      "Vmod_vmod_enum_names_Func.f_answer",
+      "struct arg_vmod_enum_names_answer",
+      [
+        "ENUM",
+        "a",
+        "arg_a",
+        null,
+        [
+          "Err",
+          "None",
+          "Ok",
+          "Some"
+        ],
+        true
+      ]
+    ]
+  ],
+  [
+    "$OBJ",
+    "new",
+    {
+      "NULL_OK": false
+    },
+    "struct vmod_enum_names_Object",
+    [
+      "$INIT",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_enum_names_Func.f_Object_new",
+        "",
+        [
+          "ENUM",
+          "a",
+          "arg_a",
+          null,
+          [
+            "A"
+          ]
+        ]
+      ]
+    ],
+    [
+      "$FINI",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_enum_names_Func.f_Object__fini",
+        ""
       ]
     ]
   ]

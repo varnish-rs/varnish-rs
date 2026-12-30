@@ -1,7 +1,7 @@
 ---
 source: varnish-macros/src/tests.rs
 ---
-/// An enum can have the name of any type that `#[vmod]` knows
+/// An enum can have the name of any type that `#[vmod]` knows, or that the generated code uses
 mod enum_names {
     #[allow(non_snake_case, unused_imports, unused_qualifications, unused_variables)]
     #[allow(clippy::needless_question_mark, clippy::new_without_default)]
@@ -17,28 +17,112 @@ mod enum_names {
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
         use super::*;
-        impl TryFrom<VCL_ENUM> for super::Event {
+        static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
+            magic: VMOD_PRIV_METHODS_MAGIC,
+            type_: c"i64".as_ptr(),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini::<i64>),
+        };
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Event {
             type Error = ::varnish::vcl::VclError;
-            fn try_from(__value: VCL_ENUM) -> Result<Self, ::varnish::vcl::VclError> {
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
                 if __value.0 == VMOD_EXPORTS.enum_Start.0 {
-                    return Ok(Self::Start);
+                    return ::std::result::Result::Ok(Self::Start);
                 }
                 if __value.0 == VMOD_EXPORTS.enum_Stop.0 {
-                    return Ok(Self::Stop);
+                    return ::std::result::Result::Ok(Self::Stop);
                 }
-                Err("unknown value for enum `Event`".into())
+                ::std::result::Result::Err("unknown value for enum `Event`".into())
             }
         }
-        impl TryFrom<VCL_ENUM> for super::Duration {
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Duration {
             type Error = ::varnish::vcl::VclError;
-            fn try_from(__value: VCL_ENUM) -> Result<Self, ::varnish::vcl::VclError> {
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
                 if __value.0 == VMOD_EXPORTS.enum_Short.0 {
-                    return Ok(Self::Short);
+                    return ::std::result::Result::Ok(Self::Short);
                 }
                 if __value.0 == VMOD_EXPORTS.enum_Long.0 {
-                    return Ok(Self::Long);
+                    return ::std::result::Result::Ok(Self::Long);
                 }
-                Err("unknown value for enum `Duration`".into())
+                ::std::result::Result::Err("unknown value for enum `Duration`".into())
+            }
+        }
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Box {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_A.0 {
+                    return ::std::result::Result::Ok(Self::A);
+                }
+                ::std::result::Result::Err("unknown value for enum `Box`".into())
+            }
+        }
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Default {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_A.0 {
+                    return ::std::result::Result::Ok(Self::A);
+                }
+                ::std::result::Result::Err("unknown value for enum `Default`".into())
+            }
+        }
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Option {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_A.0 {
+                    return ::std::result::Result::Ok(Self::A);
+                }
+                ::std::result::Result::Err("unknown value for enum `Option`".into())
+            }
+        }
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Result {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_A.0 {
+                    return ::std::result::Result::Ok(Self::A);
+                }
+                ::std::result::Result::Err("unknown value for enum `Result`".into())
+            }
+        }
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::TryFrom {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_A.0 {
+                    return ::std::result::Result::Ok(Self::A);
+                }
+                ::std::result::Result::Err("unknown value for enum `TryFrom`".into())
+            }
+        }
+        impl ::std::convert::TryFrom<VCL_ENUM> for super::Answer {
+            type Error = ::varnish::vcl::VclError;
+            fn try_from(
+                __value: VCL_ENUM,
+            ) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
+                if __value.0 == VMOD_EXPORTS.enum_Err.0 {
+                    return ::std::result::Result::Ok(Self::Err);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_None.0 {
+                    return ::std::result::Result::Ok(Self::None);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_Ok.0 {
+                    return ::std::result::Result::Ok(Self::Ok);
+                }
+                if __value.0 == VMOD_EXPORTS.enum_Some.0 {
+                    return ::std::result::Result::Ok(Self::Some);
+                }
+                ::std::result::Result::Err("unknown value for enum `Answer`".into())
             }
         }
         #[repr(C)]
@@ -55,14 +139,17 @@ mod enum_names {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
                     super::event(
                         __args.arg_a.try_into()?,
                         if __args.valid_arg_b != 0 {
-                            Some(__args.arg_b.try_into()?)
+                            ::std::option::Option::Some(__args.arg_b.try_into()?)
                         } else {
-                            None
+                            ::std::option::Option::None
                         },
                     ),
                 )
@@ -74,35 +161,182 @@ mod enum_names {
         }
         unsafe extern "C" fn vmod_c_duration(__ctx: *mut vrt_ctx, arg_a: VCL_ENUM) {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::duration(arg_a.try_into()?))
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::duration(arg_a.try_into()?)) };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_drop(
+            __ctx: *mut vrt_ctx,
+            arg_task: *mut vmod_priv,
+            arg_a: VCL_ENUM,
+            arg_b: VCL_ENUM,
+            arg_c: VCL_ENUM,
+            arg_d: VCL_ENUM,
+            arg_e: VCL_ENUM,
+        ) -> VCL_INT {
+            if !__ctx.is_null()
+                && (*__ctx).method
+                    & (::varnish::vcl::subroutine::bitmask::CLIENT) as c_uint == 0
+            {
+                Ctx::from_ptr(__ctx).fail("'drop' is only allowed in: client");
+                return ::std::default::Default::default();
+            }
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __obj_per_task = (*arg_task).take();
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
+                    super::drop(
+                            &mut __obj_per_task,
+                            arg_a.try_into()?,
+                            arg_b.try_into()?,
+                            arg_c.try_into()?,
+                            arg_d.try_into()?,
+                            arg_e.try_into()?,
+                        )
+                        .into_vcl(&mut __ctx.ws)?,
+                )
+            };
+            let __result = __call_user_func();
+            if let ::std::option::Option::Some(obj) = __obj_per_task {
+                (*arg_task).put(obj, &PRIV_TASK_METHODS);
+            }
+            __result
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                    ::std::default::Default::default()
+                })
+        }
+        #[repr(C)]
+        struct arg_vmod_enum_names_answer {
+            valid_arg_a: c_char,
+            arg_a: VCL_ENUM,
+        }
+        unsafe extern "C" fn vmod_c_answer(
+            __ctx: *mut vrt_ctx,
+            __args: *const arg_vmod_enum_names_answer,
+        ) -> VCL_INT {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
+                    super::answer(
+                            if __args.valid_arg_a != 0 {
+                                ::std::option::Option::Some(__args.arg_a.try_into()?)
+                            } else {
+                                ::std::option::Option::None
+                            },
+                        )
+                        .into_vcl(&mut __ctx.ws)?,
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                    ::std::default::Default::default()
+                })
+        }
+        unsafe extern "C" fn vmod_c_Object_new(
+            __ctx: *mut vrt_ctx,
+            __objp: *mut *mut Object,
+            __vcl_name: *const c_char,
+            arg_a: VCL_ENUM,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                let __result = ::std::boxed::Box::new(
+                    super::Object::new(arg_a.try_into()?),
+                );
+                *__objp = ::std::boxed::Box::into_raw(__result);
+                ::std::result::Result::Ok(())
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
                 })
         }
+        unsafe extern "C" fn vmod_c_Object__fini(__objp: *mut *mut Object) {
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
+            *__objp = ::std::ptr::null_mut();
+        }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_event: Option<
+            vmod_c_event: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __args: *const arg_vmod_enum_names_event,
                 ),
             >,
-            vmod_c_duration: Option<
+            vmod_c_duration: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_a: VCL_ENUM),
             >,
+            vmod_c_drop: ::std::option::Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    arg_task: *mut vmod_priv,
+                    arg_a: VCL_ENUM,
+                    arg_b: VCL_ENUM,
+                    arg_c: VCL_ENUM,
+                    arg_d: VCL_ENUM,
+                    arg_e: VCL_ENUM,
+                ) -> VCL_INT,
+            >,
+            vmod_c_answer: ::std::option::Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __args: *const arg_vmod_enum_names_answer,
+                ) -> VCL_INT,
+            >,
+            vmod_c_Object_new: ::std::option::Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __objp: *mut *mut Object,
+                    __vcl_name: *const c_char,
+                    arg_a: VCL_ENUM,
+                ),
+            >,
+            vmod_c_Object__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Object),
+            >,
+            enum_A: &'static VCL_ENUM,
+            enum_Err: &'static VCL_ENUM,
             enum_Long: &'static VCL_ENUM,
+            enum_None: &'static VCL_ENUM,
+            enum_Ok: &'static VCL_ENUM,
             enum_Short: &'static VCL_ENUM,
+            enum_Some: &'static VCL_ENUM,
             enum_Start: &'static VCL_ENUM,
             enum_Stop: &'static VCL_ENUM,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_event: Some(vmod_c_event),
-            vmod_c_duration: Some(vmod_c_duration),
+            vmod_c_event: ::std::option::Option::Some(vmod_c_event),
+            vmod_c_duration: ::std::option::Option::Some(vmod_c_duration),
+            vmod_c_drop: ::std::option::Option::Some(vmod_c_drop),
+            vmod_c_answer: ::std::option::Option::Some(vmod_c_answer),
+            vmod_c_Object_new: ::std::option::Option::Some(vmod_c_Object_new),
+            vmod_c_Object__fini: ::std::option::Option::Some(vmod_c_Object__fini),
+            enum_A: &VCL_ENUM(c"A".as_ptr()),
+            enum_Err: &VCL_ENUM(c"Err".as_ptr()),
             enum_Long: &VCL_ENUM(c"Long".as_ptr()),
+            enum_None: &VCL_ENUM(c"None".as_ptr()),
+            enum_Ok: &VCL_ENUM(c"Ok".as_ptr()),
             enum_Short: &VCL_ENUM(c"Short".as_ptr()),
+            enum_Some: &VCL_ENUM(c"Some".as_ptr()),
             enum_Start: &VCL_ENUM(c"Start".as_ptr()),
             enum_Stop: &VCL_ENUM(c"Stop".as_ptr()),
         };
@@ -111,7 +345,7 @@ mod enum_names {
         pub static Vmod_enum_names_Data: vmod_data = vmod_data {
             vrt_major: 0,
             vrt_minor: 0,
-            file_id: c"69e4c72a6a442bc4d384cd820af01858f5af093c3fbcba33935c514afa608ea9"
+            file_id: c"5046bc7f2c63b539433918a6461fb695a50ff29601f4c2d46e86c3205a150eae"
                 .as_ptr(),
             name: c"enum_names".as_ptr(),
             func_name: c"Vmod_vmod_enum_names_Func".as_ptr(),
@@ -125,6 +359,8 @@ mod enum_names {
         };
         const JSON: &CStr = c"(moved to @json.snap files)";
     }
+    use self::Answer::*;
+    use super::Object;
     pub enum Event {
         Start,
         Stop,
@@ -133,6 +369,50 @@ mod enum_names {
         Short,
         Long,
     }
-    pub fn event(a: Event, b: Option<Event>) {}
+    pub enum Box {
+        A,
+    }
+    pub enum Default {
+        A,
+    }
+    pub enum Option {
+        A,
+    }
+    pub enum Result {
+        A,
+    }
+    pub enum TryFrom {
+        A,
+    }
+    pub enum Answer {
+        Err,
+        None,
+        Ok,
+        Some,
+    }
+    pub fn event(a: Event, b: std::option::Option<Event>) {}
     pub fn duration(a: Duration) {}
+    pub fn drop(
+        task: &mut std::option::Option<std::boxed::Box<i64>>,
+        a: Box,
+        b: Default,
+        c: Option,
+        d: Result,
+        e: TryFrom,
+    ) -> i64 {
+        0
+    }
+    pub fn answer(a: std::option::Option<Answer>) -> i64 {
+        match a.unwrap_or(None) {
+            None => 0,
+            Some => 1,
+            Ok => 2,
+            Err => 3,
+        }
+    }
+    impl Object {
+        pub fn new(a: Box) -> Self {
+            Self
+        }
+    }
 }

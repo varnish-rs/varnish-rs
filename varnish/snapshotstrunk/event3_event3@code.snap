@@ -19,7 +19,7 @@ mod event3 {
         static PRIV_VCL_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"PerVcl".as_ptr(),
-            fini: Some(vmod_priv::on_fini_per_vcl::<PerVcl>),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini_per_vcl::<PerVcl>),
         };
         unsafe extern "C" fn vmod_c_on_event(
             __ctx: *mut vrt_ctx,
@@ -28,7 +28,10 @@ mod event3 {
         ) -> VCL_INT {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
                 super::on_event(
                     &__ctx,
                     __ev,
@@ -36,7 +39,7 @@ mod event3 {
                     &mut __ctx.raw.delivery_filters(&mut __obj_per_vcl.delivery_filters),
                     &mut __ctx.raw.fetch_filters(&mut __obj_per_vcl.fetch_filters),
                 )?;
-                Ok(VCL_INT(0))
+                ::std::result::Result::Ok(VCL_INT(0))
             };
             let __result = __call_user_func();
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
@@ -64,12 +67,14 @@ mod event3 {
             __vp: *mut vmod_priv,
         ) {
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
-            let __result = Box::new(super::Obj1::obj1(&mut __obj_per_vcl.user_data));
-            *__objp = Box::into_raw(__result);
+            let __result = ::std::boxed::Box::new(
+                super::Obj1::obj1(&mut __obj_per_vcl.user_data),
+            );
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj1__fini(__objp: *mut *mut Obj1) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_Obj1_obj_access(
@@ -94,16 +99,16 @@ mod event3 {
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::Obj2::obj2(
                     &mut __ctx.raw.delivery_filters(&mut __obj_per_vcl.delivery_filters),
                 ),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj2__fini(__objp: *mut *mut Obj2) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_Obj2_obj_access(
@@ -115,17 +120,17 @@ mod event3 {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_on_event: Option<
+            vmod_c_on_event: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
                 ) -> VCL_INT,
             >,
-            vmod_c_access: Option<
+            vmod_c_access: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_vcl: *const vmod_priv),
             >,
-            vmod_c_Obj1_obj1: Option<
+            vmod_c_Obj1_obj1: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj1,
@@ -133,15 +138,17 @@ mod event3 {
                     __vp: *mut vmod_priv,
                 ),
             >,
-            vmod_c_Obj1__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj1)>,
-            vmod_c_Obj1_obj_access: Option<
+            vmod_c_Obj1__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj1),
+            >,
+            vmod_c_Obj1_obj_access: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::Obj1,
                     arg_vcl: *const vmod_priv,
                 ),
             >,
-            vmod_c_Obj2_obj2: Option<
+            vmod_c_Obj2_obj2: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj2,
@@ -149,20 +156,22 @@ mod event3 {
                     __vp: *mut vmod_priv,
                 ),
             >,
-            vmod_c_Obj2__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj2)>,
-            vmod_c_Obj2_obj_access: Option<
+            vmod_c_Obj2__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj2),
+            >,
+            vmod_c_Obj2_obj_access: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, __obj: *const super::Obj2),
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_on_event: Some(vmod_c_on_event),
-            vmod_c_access: Some(vmod_c_access),
-            vmod_c_Obj1_obj1: Some(vmod_c_Obj1_obj1),
-            vmod_c_Obj1__fini: Some(vmod_c_Obj1__fini),
-            vmod_c_Obj1_obj_access: Some(vmod_c_Obj1_obj_access),
-            vmod_c_Obj2_obj2: Some(vmod_c_Obj2_obj2),
-            vmod_c_Obj2__fini: Some(vmod_c_Obj2__fini),
-            vmod_c_Obj2_obj_access: Some(vmod_c_Obj2_obj_access),
+            vmod_c_on_event: ::std::option::Option::Some(vmod_c_on_event),
+            vmod_c_access: ::std::option::Option::Some(vmod_c_access),
+            vmod_c_Obj1_obj1: ::std::option::Option::Some(vmod_c_Obj1_obj1),
+            vmod_c_Obj1__fini: ::std::option::Option::Some(vmod_c_Obj1__fini),
+            vmod_c_Obj1_obj_access: ::std::option::Option::Some(vmod_c_Obj1_obj_access),
+            vmod_c_Obj2_obj2: ::std::option::Option::Some(vmod_c_Obj2_obj2),
+            vmod_c_Obj2__fini: ::std::option::Option::Some(vmod_c_Obj2__fini),
+            vmod_c_Obj2_obj_access: ::std::option::Option::Some(vmod_c_Obj2_obj_access),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

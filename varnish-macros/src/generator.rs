@@ -123,7 +123,7 @@ impl Generator {
             static #name: vmod_priv_methods = vmod_priv_methods {
                 magic: VMOD_PRIV_METHODS_MAGIC,
                 type_: #ty_name.as_ptr(),
-                fini: Some(vmod_priv::#on_fini::<#ty_ident>),
+                fini: ::std::option::Option::Some(vmod_priv::#on_fini::<#ty_ident>),
             };
         });
     }
@@ -332,6 +332,8 @@ impl Generator {
                 use std::ptr::null;
                 use varnish::ffi::{#use_ffi_items};
                 use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
+                // This hides the names of the prelude if the user's module has the same ones, so
+                // all the generated code must use full paths, like `::std::option::Option::Some`
                 use super::*;
 
                 #( #priv_structs )*

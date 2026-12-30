@@ -85,7 +85,7 @@ impl FuncProcessor {
     fn init(&mut self, info: &FuncInfo, shared_types: &SharedTypes) {
         if matches!(info.func_type, Destructor) {
             self.func_pre_call
-                .push(quote! { drop(Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
+                .push(quote! { ::std::mem::drop(::std::boxed::Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
         } else {
             self.wrap_fn_arg_decl.push(quote! { __ctx: *mut vrt_ctx });
             self.cproto_fn_arg_decl.push("VRT_CTX".to_string());
@@ -145,8 +145,9 @@ impl FuncProcessor {
         let wrapper_fn_name = self.names.wrapper_fn_name().to_ident();
         let signature = self.get_wrapper_fn_sig(false);
 
-        self.export_decl = quote! { #wrapper_fn_name: Option< #signature > };
-        self.export_init = quote! { #wrapper_fn_name: Some(#wrapper_fn_name) };
+        self.export_decl = quote! { #wrapper_fn_name: ::std::option::Option< #signature > };
+        self.export_init =
+            quote! { #wrapper_fn_name: ::std::option::Option::Some(#wrapper_fn_name) };
         self.wrapper_function_body = self.gen_callback_fn(info);
         (self.cproto_typedef_init, self.cproto_typedef_decl) = self.gen_cproto(info);
         self.json = self.json_func(info);
@@ -274,7 +275,7 @@ impl FuncProcessor {
                 self.func_call_vars.push(quote! { &mut #temp_var });
                 self.func_always_after_call.push(quote! {
                     // Release ownership back to Varnish
-                    if let Some(obj) = #temp_var {
+                    if let ::std::option::Option::Some(obj) = #temp_var {
                         (* #arg_value).put(obj, &PRIV_TASK_METHODS);
                     }
                 });
@@ -353,11 +354,11 @@ impl FuncProcessor {
                     if matches!(pi.ty_info, ParamTy::Enum(_)) {
                         // The conversion to `Option<T>` can't be implemented in the user's crate
                         // because of the orphan rule
-                        input_expr = quote! { Some(#input_expr) };
+                        input_expr = quote! { ::std::option::Option::Some(#input_expr) };
                     }
                     let arg_valid = format_ident!("valid_{c_name}");
                     let is_arg_valid = quote! { __args.#arg_valid != 0 };
-                    input_expr = quote! { if #is_arg_valid { #input_expr } else { None } };
+                    input_expr = quote! { if #is_arg_valid { #input_expr } else { ::std::option::Option::None } };
                     self.add_wrapper_arg(func_info, quote! { #arg_valid: c_char });
                     self.cproto_opt_arg_decl.push(format!("char {arg_valid}"));
                 }
@@ -532,8 +533,8 @@ impl FuncProcessor {
 
             if matches!(info.func_type, Constructor) {
                 func_steps.push(quote! {
-                    let __result = Box::new( #func_call );
-                    *__objp = Box::into_raw(__result);
+                    let __result = ::std::boxed::Box::new( #func_call );
+                    *__objp = ::std::boxed::Box::into_raw(__result);
                 });
                 func_call = quote! {};
             }
@@ -548,16 +549,16 @@ impl FuncProcessor {
                 // Events require special handling - convert errors into 1, otherwise 0
                 quote! { VCL_INT(1) }
             } else {
-                quote! { Default::default() }
+                quote! { ::std::default::Default::default() }
             };
 
             if result_stmt.is_empty() {
                 result_stmt = quote! { () };
             }
             let lambda = quote! {
-                let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                let mut __call_user_func = || -> ::std::result::Result<_, ::varnish::vcl::VclError> {
                     #(#func_steps)*
-                    Ok( #result_stmt )
+                    ::std::result::Result::Ok( #result_stmt )
                 }
             };
             let res = if func_always_after_call.is_empty() {
@@ -638,7 +639,7 @@ impl FuncProcessor {
         let return_stmt = if self.output_hdr == "VCL_VOID" {
             quote! { return; }
         } else {
-            quote! { return Default::default(); }
+            quote! { return ::std::default::Default::default(); }
         };
         quote! {
             if !__ctx.is_null() && (*__ctx).method & (#mask_expr) as c_uint == 0 {

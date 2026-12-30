@@ -54,16 +54,16 @@ impl EnumProcessor {
         let variants = info.variants.iter().map(|v| v.ident.to_ident());
         let msg = format!("unknown value for enum `{}`", info.ident);
         quote! {
-            impl TryFrom<VCL_ENUM> for super::#ident {
+            impl ::std::convert::TryFrom<VCL_ENUM> for super::#ident {
                 type Error = ::varnish::vcl::VclError;
                 // Not `Self::Error`, it is ambiguous if the enum has an `Error` variant
-                fn try_from(__value: VCL_ENUM) -> Result<Self, ::varnish::vcl::VclError> {
+                fn try_from(__value: VCL_ENUM) -> ::std::result::Result<Self, ::varnish::vcl::VclError> {
                     #(
                         if __value.0 == VMOD_EXPORTS.#fields.0 {
-                            return Ok(Self::#variants);
+                            return ::std::result::Result::Ok(Self::#variants);
                         }
                     )*
-                    Err(#msg.into())
+                    ::std::result::Result::Err(#msg.into())
                 }
             }
         }

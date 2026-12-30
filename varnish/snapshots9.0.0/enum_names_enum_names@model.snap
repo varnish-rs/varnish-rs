@@ -6,7 +6,7 @@ VmodInfo {
         docs: None,
     },
     ident: "enum_names",
-    docs: "An enum can have the name of any type that `#[vmod]` knows",
+    docs: "An enum can have the name of any type that `#[vmod]` knows, or that the generated code uses",
     funcs: [
         FuncInfo {
             func_type: Function,
@@ -116,10 +116,254 @@ VmodInfo {
             out_result: false,
             restrict: [],
         },
+        FuncInfo {
+            func_type: Function,
+            ident: "drop",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: false,
+            args: [
+                ParamTypeInfo {
+                    ident: "task",
+                    docs: "",
+                    ty: SharedPerTaskMut,
+                },
+                ParamTypeInfo {
+                    ident: "a",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Box",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "A",
+                                            vcl_name: "A",
+                                            docs: "",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "b",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Default",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "A",
+                                            vcl_name: "A",
+                                            docs: "",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "c",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Option",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "A",
+                                            vcl_name: "A",
+                                            docs: "",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "d",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Result",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "A",
+                                            vcl_name: "A",
+                                            docs: "",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+                ParamTypeInfo {
+                    ident: "e",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Regular,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "TryFrom",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "A",
+                                            vcl_name: "A",
+                                            docs: "",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: ParamType(
+                I64,
+            ),
+            out_result: false,
+            restrict: [
+                "client",
+            ],
+        },
+        FuncInfo {
+            func_type: Function,
+            ident: "answer",
+            vcl_name: None,
+            docs: "",
+            has_optional_args: true,
+            args: [
+                ParamTypeInfo {
+                    ident: "a",
+                    docs: "",
+                    ty: Value(
+                        ParamInfo {
+                            kind: Optional,
+                            default: Null,
+                            ty_info: Enum(
+                                EnumInfo {
+                                    ident: "Answer",
+                                    docs: "",
+                                    variants: [
+                                        EnumVariantInfo {
+                                            ident: "Err",
+                                            vcl_name: "Err",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "None",
+                                            vcl_name: "None",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Ok",
+                                            vcl_name: "Ok",
+                                            docs: "",
+                                        },
+                                        EnumVariantInfo {
+                                            ident: "Some",
+                                            vcl_name: "Some",
+                                            docs: "",
+                                        },
+                                    ],
+                                },
+                            ),
+                        },
+                    ),
+                },
+            ],
+            output_ty: ParamType(
+                I64,
+            ),
+            out_result: false,
+            restrict: [],
+        },
     ],
-    objects: [],
+    objects: [
+        ObjInfo {
+            ident: "Object",
+            docs: "",
+            constructors: [
+                FuncInfo {
+                    func_type: Constructor,
+                    ident: "new",
+                    vcl_name: None,
+                    docs: "",
+                    has_optional_args: false,
+                    args: [
+                        ParamTypeInfo {
+                            ident: "a",
+                            docs: "",
+                            ty: Value(
+                                ParamInfo {
+                                    kind: Regular,
+                                    default: Null,
+                                    ty_info: Enum(
+                                        EnumInfo {
+                                            ident: "Box",
+                                            docs: "",
+                                            variants: [
+                                                EnumVariantInfo {
+                                                    ident: "A",
+                                                    vcl_name: "A",
+                                                    docs: "",
+                                                },
+                                            ],
+                                        },
+                                    ),
+                                },
+                            ),
+                        },
+                    ],
+                    output_ty: SelfType,
+                    out_result: false,
+                    restrict: [],
+                },
+            ],
+            destructor: FuncInfo {
+                func_type: Destructor,
+                ident: "_fini",
+                vcl_name: None,
+                docs: "",
+                has_optional_args: false,
+                args: [],
+                output_ty: Default,
+                out_result: false,
+                restrict: [],
+            },
+            funcs: [],
+        },
+    ],
     shared_types: SharedTypes {
-        shared_per_task_ty: None,
+        shared_per_task_ty: Some(
+            "i64",
+        ),
         shared_per_vcl_ty: None,
     },
 }

@@ -19,7 +19,7 @@ mod tuple {
         static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"PerTask < '_ >".as_ptr(),
-            fini: Some(vmod_priv::on_fini::<PerTask<'_>>),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini::<PerTask<'_>>),
         };
         unsafe extern "C" fn vmod_c_ref_to_slice_lifetime(
             __ctx: *mut vrt_ctx,
@@ -27,25 +27,28 @@ mod tuple {
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_task = (*arg_tsk_vals).take();
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
                     super::ref_to_slice_lifetime(&mut __obj_per_task)
                         .into_vcl(&mut __ctx.ws)?,
                 )
             };
             let __result = __call_user_func();
-            if let Some(obj) = __obj_per_task {
+            if let ::std::option::Option::Some(obj) = __obj_per_task {
                 (*arg_tsk_vals).put(obj, &PRIV_TASK_METHODS);
             }
             __result
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_ref_to_slice_lifetime: Option<
+            vmod_c_ref_to_slice_lifetime: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     arg_tsk_vals: *mut vmod_priv,
@@ -53,7 +56,9 @@ mod tuple {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_ref_to_slice_lifetime: Some(vmod_c_ref_to_slice_lifetime),
+            vmod_c_ref_to_slice_lifetime: ::std::option::Option::Some(
+                vmod_c_ref_to_slice_lifetime,
+            ),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

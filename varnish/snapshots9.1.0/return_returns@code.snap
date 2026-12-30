@@ -18,23 +18,30 @@ mod returns {
         use super::*;
         unsafe extern "C" fn vmod_c_return_subroutine(__ctx: *mut vrt_ctx) -> VCL_SUB {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::return_subroutine().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
+                    super::return_subroutine().into_vcl(&mut __ctx.ws)?,
+                )
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_return_subroutine: Option<
+            vmod_c_return_subroutine: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_SUB,
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_return_subroutine: Some(vmod_c_return_subroutine),
+            vmod_c_return_subroutine: ::std::option::Option::Some(
+                vmod_c_return_subroutine,
+            ),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]
