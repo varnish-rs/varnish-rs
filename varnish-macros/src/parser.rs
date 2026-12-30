@@ -250,6 +250,12 @@ impl EnumInfo {
             if !matches!(variant.fields, Fields::Unit) {
                 errors.add(&variant.fields, "Enum variants must not have fields");
             }
+            if let Some(attr) = parser_utils::find_attr(&variant.attrs, "cfg") {
+                errors.add(
+                    attr,
+                    "#[cfg] is not allowed on enum variants: `#[varnish::vmod]` can't evaluate it, so it doesn't know if this variant exists",
+                );
+            }
             let vcl_name = parse_vcl_rename_attr(&mut variant.attrs, errors)
                 .unwrap_or_else(|| variant.ident.unraw().to_string());
             if !is_vcl_enum_value(&vcl_name) {

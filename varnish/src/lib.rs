@@ -265,7 +265,7 @@
 ///
 /// An `ENUM` argument accepts only some names, written without quotes in VCL. Any other name is an error when the VCL is compiled, your function never gets it.
 ///
-/// To get one, declare a `pub enum` **inside** the `#[varnish::vmod]` module, and use it as the type of an argument. Its variants can't have fields, and each of them is one of the names. If VCL needs another name than Rust, add `#[vcl_rename(...)]` to the variant. VCL can leave out an argument with a `#[default(...)]`, which then has that value:
+/// To get one, declare a `pub enum` **inside** the `#[varnish::vmod]` module, and use it as the type of an argument. Its variants can't have fields or a `#[cfg]`, and each of them is one of the names. If VCL needs another name than Rust, add `#[vcl_rename(...)]` to the variant. VCL can leave out an argument with a `#[default(...)]`, which then has that value:
 ///
 /// ```rust
 /// #[varnish::vmod]

@@ -96,6 +96,16 @@ mod err_enum_twice {
 }
 
 #[varnish::vmod]
+mod err_enum_cfg {
+    pub enum Mode {
+        Fast,
+        #[cfg(any())]
+        Slow,
+    }
+    pub fn f(a: Mode) {}
+}
+
+#[varnish::vmod]
 mod err_enum_unused {
     pub enum Unused {
         A,

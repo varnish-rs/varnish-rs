@@ -148,8 +148,14 @@ error: Enum `Mode` is declared more than once. `#[varnish::vmod]` can't choose b
 91 |     pub enum Mode {
    |              ^^^^
 
-error: This enum is not used as an argument type by any function or method. Move it outside of this mod
-   --> tests/fail/error_enum.rs:100:14
+error: #[cfg] is not allowed on enum variants: `#[varnish::vmod]` can't evaluate it, so it doesn't know if this variant exists
+   --> tests/fail/error_enum.rs:102:9
     |
-100 |     pub enum Unused {
+102 |         #[cfg(any())]
+    |         ^
+
+error: This enum is not used as an argument type by any function or method. Move it outside of this mod
+   --> tests/fail/error_enum.rs:110:14
+    |
+110 |     pub enum Unused {
     |              ^^^^^^
