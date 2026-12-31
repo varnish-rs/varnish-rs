@@ -1,0 +1,28 @@
+varnishtest "vmod: optional arguments with a default value"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.unset = rustest.optional_defaults();
+        set resp.http.pos = rustest.optional_defaults(1, "bar", 2);
+        set resp.http.name = rustest.optional_defaults(s="bar");
+        # Not omitted, but NULL
+        set resp.http.null = rustest.optional_defaults(s=req.http.missing);
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.http.unset == {Some(5) Some("foo") None}
+    expect resp.http.pos == {Some(1) Some("bar") Some(2)}
+    expect resp.http.name == {Some(5) Some("bar") None}
+    expect resp.http.null == "Some(5) None None"
+} -run

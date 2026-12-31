@@ -357,8 +357,12 @@ impl FuncProcessor {
                         input_expr = quote! { Some(#input_expr) };
                     }
                     let arg_valid = format_ident!("valid_{c_name}");
-                    let is_arg_valid = quote! { __args.#arg_valid != 0 };
-                    input_expr = quote! { if #is_arg_valid { #input_expr } else { None } };
+                    // If VCL omits an argument that has a default, VCC passes the default, but
+                    // still leaves the `valid_` flag at 0
+                    if pi.default.is_null() {
+                        let is_arg_valid = quote! { __args.#arg_valid != 0 };
+                        input_expr = quote! { if #is_arg_valid { #input_expr } else { None } };
+                    }
                     self.add_wrapper_arg(func_info, quote! { #arg_valid: c_char });
                     self.cproto_opt_arg_decl.push(format!("char {arg_valid}"));
                 }

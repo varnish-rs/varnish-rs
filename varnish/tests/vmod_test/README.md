@@ -90,6 +90,10 @@ Debug helper: `Ctx::req_body_state()`'s result as a `String`, never fails.
 
 ### Function `STRING rustest.default_arg(STRING arg = "foo")`
 
+### Function `STRING rustest.optional_defaults([INT n] = 5, [STRING s] = "foo", [INT no_default])`
+
+VCL can omit all the arguments. The first two then get their default, the last one is `None`
+
 ### Function `INT rustest.keyword_arg(INT type)`
 
 The name of the argument is a keyword in Rust. All the arguments are mandatory.

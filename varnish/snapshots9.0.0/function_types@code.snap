@@ -166,9 +166,7 @@ mod types {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            super::opt_cstr_dflt(
-                if __args.valid_arg__v != 0 { __args.arg__v.into() } else { None },
-            )
+            super::opt_cstr_dflt(__args.arg__v.into())
         }
         unsafe extern "C" fn vmod_c_opt_cstr_dflt2(
             __ctx: *mut vrt_ctx,
@@ -486,15 +484,7 @@ mod types {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(
-                    super::opt_str_dflt(
-                        if __args.valid_arg__v != 0 {
-                            __args.arg__v.try_into()?
-                        } else {
-                            None
-                        },
-                    ),
-                )
+                Ok(super::opt_str_dflt(__args.arg__v.try_into()?))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
