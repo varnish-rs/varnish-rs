@@ -1,0 +1,17 @@
+error: VSC structs can't be aligned on more than 8 bytes: Varnish doesn't align the counters further
+ --> tests/fail/error_vsc_repr.rs:5:11
+  |
+5 | #[repr(C, align(64))]
+  |           ^^^^^
+
+error: VSC structs can't be aligned on more than 8 bytes: Varnish doesn't align the counters further
+  --> tests/fail/error_vsc_repr.rs:13:8
+   |
+13 | #[repr(align(64))]
+   |        ^^^^^
+
+error: VSC structs must be marked with #[repr(C)] for correct memory layout
+  --> tests/fail/error_vsc_repr.rs:20:12
+   |
+20 | pub struct NoReprC {
+   |            ^^^^^^^

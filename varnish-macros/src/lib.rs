@@ -7,7 +7,7 @@ use {proc_macro as pm, proc_macro2 as pm2};
 
 use crate::gen_docs::generate_docs;
 use crate::generator::render_model;
-use crate::metrics::derive_vsc_metric;
+use crate::metrics::{derive_vsc_metric, impl_vsc_metric};
 use crate::parser::tokens_to_model;
 
 mod errors;
@@ -226,7 +226,11 @@ pub fn vmod(args: pm::TokenStream, input: pm::TokenStream) -> pm::TokenStream {
 pub fn vsc_metric(input: pm::TokenStream) -> pm::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     derive_vsc_metric(&input)
-        .unwrap_or_else(Errors::into_compile_error)
+        .unwrap_or_else(|errors| {
+            let mut tokens = errors.into_compile_error();
+            tokens.extend(impl_vsc_metric(&input, &quote::quote!(c"")));
+            tokens
+        })
         .into()
 }
 

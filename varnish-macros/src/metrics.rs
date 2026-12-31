@@ -5,16 +5,16 @@ use std::str::FromStr;
 use std::sync::atomic::AtomicU64;
 
 use proc_macro2::{Ident, Literal, TokenStream};
-use quote::quote;
+use quote::{quote, ToTokens};
 use serde::Serialize;
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::token::Comma;
-use syn::{Attribute, Data, DeriveInput, Field, Fields, Type};
+use syn::{Attribute, Data, DeriveInput, Field, Fields, Meta, Type};
 
-use crate::errors::Errors;
-use crate::parser_utils::{find_attr, has_attr, parse_doc_str};
+use crate::errors::{error, Errors};
+use crate::parser_utils::{has_attr, parse_doc_str};
 use crate::ProcResult;
 
 type FieldList = Punctuated<Field, Comma>;
@@ -117,20 +117,15 @@ struct VscMetadata {
 }
 
 pub fn derive_vsc_metric(input: &DeriveInput) -> ProcResult<TokenStream> {
-    let name = &input.ident;
+    let fields = get_struct_fields(input)?;
+    let mut errors = Errors::new();
+    errors.on_err(check_repr(input));
+    errors.on_err(validate_fields(fields));
+    let metadata = errors
+        .on_err(generate_metadata_json(input, fields))
+        .unwrap_or_default();
+    errors.into_result()?;
 
-    if !has_repr_c(input) {
-        return Err(syn::Error::new(
-            name.span(),
-            "VSC structs must be marked with #[repr(C)] for correct memory layout",
-        )
-        .into());
-    }
-
-    let fields = get_struct_fields(&input.data);
-    validate_fields(fields)?;
-
-    let metadata = generate_metadata_json(input, fields)?;
     let hashes = metadata
         .split('"')
         .skip(1) // Skip the first part which is before the first quote
@@ -140,23 +135,30 @@ pub fn derive_vsc_metric(input: &DeriveInput) -> ProcResult<TokenStream> {
     let hashes = "#".repeat(hashes);
     let metadata = Literal::from_str(&format!("cr{hashes}\"{metadata}\"{hashes}"))
         .expect("generated raw string literal must be valid");
-    Ok(quote! {
-        unsafe impl varnish::VscMetric for #name {
+    Ok(impl_vsc_metric(input, &metadata))
+}
+
+/// Also used when the derive fails: without the impl, the code using the struct would get errors
+/// of its own about the missing trait
+pub fn impl_vsc_metric(input: &DeriveInput, metadata: &impl ToTokens) -> TokenStream {
+    let name = &input.ident;
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    quote! {
+        unsafe impl #impl_generics varnish::VscMetric for #name #ty_generics #where_clause {
             fn get_metadata() -> &'static std::ffi::CStr {
                 #metadata
             }
         }
-    })
+    }
 }
 
-pub fn get_struct_fields(data: &Data) -> &FieldList {
-    // FIXME: use errors collection
-    match data {
+pub fn get_struct_fields(input: &DeriveInput) -> ProcResult<&FieldList> {
+    match &input.data {
         Data::Struct(data) => match &data.fields {
-            Fields::Named(fields) => &fields.named,
-            _ => panic!("Only named fields are supported"),
+            Fields::Named(fields) => Ok(&fields.named),
+            _ => Err(error(&input.ident, "Only named fields are supported").into()),
         },
-        _ => panic!("Only structs are supported"),
+        _ => Err(error(&input.ident, "Only structs are supported").into()),
     }
 }
 
@@ -206,6 +208,7 @@ fn parse_oneliner_and_docs(attrs: &[Attribute]) -> (String, String) {
 fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetricDef>> {
     let mut offset = 0;
     let mut result = BTreeMap::new();
+    let mut errors = Errors::new();
 
     for field in fields {
         let name = field
@@ -222,25 +225,35 @@ fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetric
             (false, true, false) => MetricType::Gauge,
             (false, false, true) => MetricType::Bitmap,
             (false, false, false) => {
-                // FIXME: use errors collection
-                panic!("Field {name} must have either #[counter], #[gauge], or #[bitmap] attribute")
+                errors.add(
+                    &field.ident,
+                    &format!(
+                        "Field {name} must have either #[counter], #[gauge], or #[bitmap] attribute"
+                    ),
+                );
+                continue;
             }
             _ => {
-                // FIXME: use errors collection
-                panic!("Field {name} cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])")
+                errors.add(
+                    &field.ident,
+                    &format!("Field {name} cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])"),
+                );
+                continue;
             }
         };
 
         let (oneliner, docs) = parse_oneliner_and_docs(&field.attrs);
 
-        let (level, format) = parse_metric_attributes(
+        let Some((level, format)) = errors.on_err(parse_metric_attributes(
             field,
             match metric_type {
                 MetricType::Counter => "counter",
                 MetricType::Gauge => "gauge",
                 MetricType::Bitmap => "bitmap",
             },
-        )?;
+        )) else {
+            continue;
+        };
 
         let ctype = CType::Uint64;
         let index = Some(offset);
@@ -261,6 +274,7 @@ fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetric
         );
     }
 
+    errors.into_result()?;
     Ok(result)
 }
 
@@ -288,7 +302,6 @@ pub fn generate_metadata_json(input: &DeriveInput, fields: &FieldList) -> ProcRe
     )
 }
 
-#[expect(clippy::unnecessary_wraps)]
 fn parse_metric_attributes(field: &Field, metric_type: &str) -> ProcResult<(Level, Format)> {
     /// Helper function to parse the attribute value
     fn parse<T: FromStr>(id: &Ident, meta: &ParseNestedMeta, field: &Field) -> Result<T, syn::Error>
@@ -310,42 +323,71 @@ fn parse_metric_attributes(field: &Field, metric_type: &str) -> ProcResult<(Leve
     } else {
         Format::default()
     };
-    if let Some(attrs) = find_attr(&field.attrs, metric_type) {
-        // FIXME: parse_nested_meta() returns an error:
-        //     "expected attribute arguments in parentheses ..."
-        //   ignoring seems to work, but that's a strange approach and needs fixing
-        let _ = attrs.parse_nested_meta(|meta| {
-            if let Some(ident) = meta.path.get_ident() {
-                if ident == "level" {
-                    level = parse(ident, &meta, field)?;
-                } else if ident == "format" {
-                    if metric_type == "bitmap" {
-                        let field_name = field.ident.as_ref().expect("struct field must have a name");
+    let attrs = field.attrs.iter();
+    for attr in attrs.filter(|a| a.path().is_ident(metric_type)) {
+        // A bare `#[counter]` has no arguments to parse
+        if !matches!(attr.meta, Meta::Path(_)) {
+            attr.parse_nested_meta(|meta| {
+                let field_name = field.ident.as_ref().expect("struct field must have a name");
+                let is_bitmap = metric_type == "bitmap";
+                match meta.path.get_ident() {
+                    Some(id) if id == "level" => level = parse(id, &meta, field)?,
+                    Some(id) if id == "format" && is_bitmap => {
                         return Err(meta.error(format!(
                             "Field {field_name}: #[bitmap] does not support format attribute (always uses 'bitmap' format)"
                         )));
                     }
-                    format = parse(ident, &meta, field)?;
+                    Some(id) if id == "format" => format = parse(id, &meta, field)?,
+                    _ => {
+                        let expected = if is_bitmap {
+                            "`level`"
+                        } else {
+                            "`level` or `format`"
+                        };
+                        return Err(meta.error(format!(
+                            "Field {field_name}: unknown #[{metric_type}] argument, expected {expected}"
+                        )));
+                    }
                 }
-            }
-            Ok(())
-        });
+                Ok(())
+            })?;
+        }
     }
     Ok((level, format))
 }
 
-pub fn has_repr_c(input: &DeriveInput) -> bool {
-    input.attrs.iter().any(|attr| {
-        if !attr.path().is_ident("repr") {
-            return false;
+/// Varnish only aligns the counters on 8 bytes
+const MAX_ALIGN: usize = 8;
+
+/// Require `repr(C)`, and refuse an alignment that Varnish doesn't provide
+fn check_repr(input: &DeriveInput) -> ProcResult<()> {
+    let mut has_c = false;
+    let mut errors = Errors::new();
+    for attr in input.attrs.iter().filter(|a| a.path().is_ident("repr")) {
+        for meta in attr.parse_args_with(Punctuated::<Meta, Comma>::parse_terminated)? {
+            if meta.path().is_ident("C") {
+                has_c = true;
+            } else if let Meta::List(list) = &meta {
+                // rustc reports an invalid `align`
+                let align = list
+                    .parse_args::<syn::LitInt>()
+                    .and_then(|n| n.base10_parse::<usize>());
+                if list.path.is_ident("align") && align.is_ok_and(|n| n > MAX_ALIGN) {
+                    errors.add(
+                        &list.path,
+                        "VSC structs can't be aligned on more than 8 bytes: Varnish doesn't align the counters further",
+                    );
+                }
+            }
         }
-
-        let Ok(meta) = attr.parse_args::<syn::Meta>() else {
-            return false;
-        };
-
-        matches!(meta, syn::Meta::Path(path) if path.is_ident("C"))
-    })
+    }
+    if !has_c {
+        errors.add(
+            &input.ident,
+            "VSC structs must be marked with #[repr(C)] for correct memory layout",
+        );
+    }
+    Ok(errors.into_result()?)
 }
 
 #[cfg(test)]
@@ -382,7 +424,7 @@ mod tests {
                 undocumented: AtomicU64,
             }
         };
-        let Ok(metrics) = generate_metrics(get_struct_fields(&input.data)) else {
+        let Ok(metrics) = get_struct_fields(&input).and_then(generate_metrics) else {
             panic!("generate_metrics() failed");
         };
         // (oneliner, docs)
@@ -406,7 +448,9 @@ mod tests {
     fn segment_docs_come_from_the_struct() {
         // (oneliner, docs)
         let texts = |input: &DeriveInput| {
-            let Ok(json) = generate_metadata_json(input, get_struct_fields(&input.data)) else {
+            let Ok(json) =
+                get_struct_fields(input).and_then(|fields| generate_metadata_json(input, fields))
+            else {
                 panic!("generate_metadata_json() failed");
             };
             let json: Value = serde_json::from_str(&json).expect("metadata must be valid JSON");
