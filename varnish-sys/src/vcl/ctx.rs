@@ -414,8 +414,7 @@ mod full {
             assert!(!acl.raw.0.is_null());
 
             unsafe {
-                let mut sa_buf = vec![0u8; ffi::vsa_suckaddr_len];
-                crate::vcl::convert::write_ip_to_buf(addr, &mut sa_buf);
+                let sa_buf = crate::vcl::convert::ip_to_suckaddr(addr);
                 ffi::VRT_acl_match(self.raw, acl.raw, ffi::VCL_IP(sa_buf.as_ptr().cast())) == 1
             }
         }
@@ -746,19 +745,19 @@ mod full {
     impl TestCtx {
         /// Instantiate a [`vrt_ctx`], as well as the workspace (of size `sz`) it links to.
         pub fn new(sz: usize) -> Self {
-            let mut test_ctx = Self {
+            Self {
                 vrt_ctx: vrt_ctx {
                     magic: VRT_CTX_MAGIC,
                     ..vrt_ctx::default()
                 },
                 test_ws: TestWS::new(sz),
-            };
-            test_ctx.vrt_ctx.ws = test_ctx.test_ws.as_ptr();
-            test_ctx
+            }
         }
 
         /// Return a [`Ctx`] wrapping this test context, for use in unit tests.
         pub fn ctx(&mut self) -> Ctx<'_> {
+            // Set here, not in `new()`: moving `self` moves the `ws` struct too
+            self.vrt_ctx.ws = self.test_ws.as_ptr();
             Ctx::from_ref(&mut self.vrt_ctx)
         }
     }
@@ -797,6 +796,13 @@ mod full {
         fn ctx_test() {
             let mut test_ctx = TestCtx::new(100);
             test_ctx.ctx();
+        }
+
+        #[test]
+        fn ctx_of_a_moved_test_ctx_uses_its_workspace() {
+            let mut test_ctx = Box::new(TestCtx::new(100));
+            let ws = test_ctx.ctx().ws.raw;
+            assert_eq!(ws, test_ctx.test_ws.as_ptr());
         }
 
         #[test]

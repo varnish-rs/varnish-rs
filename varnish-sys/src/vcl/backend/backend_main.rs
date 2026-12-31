@@ -8,8 +8,8 @@ use std::ptr::{null, null_mut};
 use std::time::SystemTime;
 
 use crate::ffi::{
-    vrt_ctx, vsa_suckaddr_len, VclEvent, VfpStatus, BSSL_F_ENABLE, BSSL_F_NOVERIFY,
-    BSSL_F_VERIFY_HOST, VCL_BACKEND, VCL_BOOL, VCL_IP, VCL_PROBE, VCL_TIME, VCL_VCL, VRT_CTX_MAGIC,
+    vrt_ctx, VclEvent, VfpStatus, BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST, VCL_BACKEND,
+    VCL_BOOL, VCL_IP, VCL_PROBE, VCL_TIME, VCL_VCL, VRT_CTX_MAGIC,
 };
 use crate::utils::get_backend;
 use crate::vcl::{Buffer, Ctx, FetchProcCtx, IntoVCL, LogTag, VclError, VclResult, Workspace};
@@ -598,13 +598,13 @@ impl<'a> NativeBackendBuilder<'a> {
         });
 
         // in case of an IP, we need a buffer that'll live until we've passed endpoint to VRT_new_backend
-        let mut sa_buf = vec![0u8; vsa_suckaddr_len];
+        let sa_buf;
         match endpoint_type {
             BackendEndpoint::Uds(path) => {
                 endpoint.uds_path = path.as_ptr();
             }
             BackendEndpoint::Ip(addr) => {
-                crate::vcl::convert::write_ip_to_buf(addr, &mut sa_buf);
+                sa_buf = crate::vcl::convert::ip_to_suckaddr(addr);
                 match addr {
                     SocketAddr::V4(_) => endpoint.ipv4 = VCL_IP(sa_buf.as_ptr().cast()),
                     SocketAddr::V6(_) => endpoint.ipv6 = VCL_IP(sa_buf.as_ptr().cast()),

@@ -60,7 +60,7 @@ use crate::ffi::{
 use crate::vcl::{subroutine::Subroutine, Acl, VclError, Workspace};
 
 #[cfg(feature = "full")]
-pub(crate) use full::write_ip_to_buf;
+pub(crate) use full::ip_to_suckaddr;
 
 /// Convert a Rust type into a VCL one
 ///
@@ -525,9 +525,11 @@ mod full {
         }
     }
 
-    pub(crate) unsafe fn write_ip_to_buf(ip: SocketAddr, buf: &mut [u8]) {
-        assert_eq!(buf.len(), vsa_suckaddr_len);
-        write_ip_to_ptr(ip, buf.as_mut_ptr().cast::<c_void>());
+    /// Build a `suckaddr`; `vsa.h` wants aligned storage, which a `Vec<u8>` doesn't guarantee
+    pub(crate) fn ip_to_suckaddr(ip: SocketAddr) -> Vec<usize> {
+        let mut buf = vec![0usize; unsafe { vsa_suckaddr_len }.div_ceil(size_of::<usize>())];
+        unsafe { write_ip_to_ptr(ip, buf.as_mut_ptr().cast()) };
+        buf
     }
 
     impl IntoVCL<VCL_IP> for SocketAddr {
@@ -542,8 +544,7 @@ mod full {
                     Err(VclError::WsOutOfMemory(size))?;
                 }
 
-                let buf = std::slice::from_raw_parts_mut(p.cast::<u8>(), vsa_suckaddr_len);
-                write_ip_to_buf(self, buf);
+                write_ip_to_ptr(self, p);
 
                 Ok(VCL_IP(p.cast()))
             }

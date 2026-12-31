@@ -397,7 +397,7 @@ impl FetchProcCtx<'_> {
         let mut len = buf.len() as isize;
         let max_len = len;
 
-        match unsafe { ffi::VFP_Suck(self.raw, buf.as_ptr() as *mut c_void, &raw mut len) } {
+        match unsafe { ffi::VFP_Suck(self.raw, buf.as_mut_ptr().cast::<c_void>(), &raw mut len) } {
             VfpStatus::Ok => {
                 assert!(len <= max_len);
                 assert!(len >= 0);

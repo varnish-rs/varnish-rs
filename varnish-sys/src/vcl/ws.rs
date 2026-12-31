@@ -273,10 +273,20 @@ mod full {
             let size = NonZeroUsize::new(size_of::<T>())
                 .unwrap_or_else(|| panic!("Type {} has sizeof=0", type_name::<T>()));
 
-            let val = unsafe { self.alloc(size).cast::<T>().as_mut() };
-            let val = val.ok_or(VclError::WsOutOfMemory(size))?;
-            *val = value;
-            Ok(val)
+            // Varnish aligns on a pointer, which isn't enough for an `f64` on 32-bit ARM
+            let padding = align_of::<T>().saturating_sub(align_of::<*const c_void>());
+            let size = size.saturating_add(padding);
+
+            let ptr = unsafe { self.alloc(size) }.cast::<u8>();
+            if ptr.is_null() {
+                return Err(VclError::WsOutOfMemory(size));
+            }
+            // Not `*ptr = value`, which would drop the uninitialized `T`
+            unsafe {
+                let ptr = ptr.add(ptr.align_offset(align_of::<T>())).cast::<T>();
+                ptr.write(value);
+                Ok(&mut *ptr)
+            }
         }
 
         /// Copy any `AsRef<[u8]>` into the workspace
@@ -286,7 +296,8 @@ mod full {
             // See https://github.com/rust-lang/rust/issues/63569
             let src = src.as_ref();
             let Some(len) = NonZeroUsize::new(src.len()) else {
-                Err(VclError::CStr(c"Unable to allocate 0 bytes in a Workspace"))?
+                // Non-NULL, like `vrt_null_blob`: `blob.equal()` says a NULL `blob` differs from a non-NULL one
+                return Ok(c"".to_bytes());
             };
             let dest = self.allocate(len)?;
             dest.copy_from_slice(maybe_uninit(src));
@@ -344,6 +355,24 @@ mod full {
         /// to be returned to Varnish, but may be shared among context users.
         /// The buffer is returned as a `&'ws [T]` to allow mutable access,
         /// while tying the lifetime to the workspace.
+        ///
+        /// `T` can't be a zero-sized type:
+        ///
+        /// ```compile_fail,E0080
+        /// use varnish_sys::vcl::TestWS;
+        ///
+        /// # // Only `varnishd` exports these: without stubs, linking would fail for any `T`
+        /// # #[no_mangle]
+        /// # extern "C" fn WS_ReserveAll(_: *mut std::ffi::c_void) -> u32 {
+        /// #     0
+        /// # }
+        /// # #[no_mangle]
+        /// # extern "C" fn WS_Release(_: *mut std::ffi::c_void, _: u32) {}
+        /// fn main() {
+        ///     let mut test_ws = TestWS::new(160);
+        ///     let _ = test_ws.workspace().slice_builder::<()>();
+        /// }
+        /// ```
         pub fn slice_builder<T: Copy>(&mut self) -> VclResult<WsTempBuffer<'ctx, T>> {
             unsafe { WsTempBuffer::new(validate_ws(self.raw)) }
         }
@@ -420,6 +449,7 @@ mod full {
 
     #[cfg(test)]
     mod tests {
+        use std::cell::Cell;
         use std::num::NonZero;
 
         use super::*;
@@ -457,6 +487,51 @@ mod full {
                 .expect("copy_bytes_with_null");
             assert_eq!(txt.to_slice(), Some(b"def".as_slice()));
             assert!(ws.copy_bytes_with_null(b"a\0b").is_err());
+        }
+
+        #[test]
+        fn ws_test_copy_empty_blob() {
+            let mut test_ws = TestWS::new(160);
+            let mut ws = test_ws.workspace();
+            let blob = ws.copy_blob(b"").expect("copy_blob");
+            let blob = unsafe { blob.0.as_ref() }.expect("non-NULL VCL_BLOB");
+            assert_eq!(blob.magic, ffi::VRT_BLOB_MAGIC);
+            assert_eq!(blob.len, 0);
+            assert!(!blob.blob.is_null());
+        }
+
+        #[test]
+        fn ws_test_copy_value_aligns() {
+            #[repr(align(16))]
+            struct Aligned(u8);
+
+            let mut test_ws = TestWS::new(160);
+            let mut ws = test_ws.workspace();
+            for i in 0..3 {
+                // Leaves the workspace aligned on a pointer only
+                ws.copy_value(0u8).expect("copy_value");
+                let val = ws.copy_value(Aligned(i)).expect("copy_value");
+                assert_eq!(val.0, i);
+                assert_eq!(ptr::from_ref(val).addr() % 16, 0);
+            }
+        }
+
+        #[test]
+        fn ws_test_copy_value_does_not_drop() {
+            thread_local! {
+                static DROPS: Cell<usize> = const { Cell::new(0) };
+            }
+            struct Counted(#[expect(dead_code)] u8);
+            impl Drop for Counted {
+                fn drop(&mut self) {
+                    DROPS.set(DROPS.get() + 1);
+                }
+            }
+
+            let mut test_ws = TestWS::new(160);
+            let mut ws = test_ws.workspace();
+            ws.copy_value(Counted(1)).expect("copy_value");
+            assert_eq!(DROPS.get(), 0);
         }
     }
 }
