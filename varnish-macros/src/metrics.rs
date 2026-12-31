@@ -5,7 +5,7 @@ use std::str::FromStr;
 use std::sync::atomic::AtomicU64;
 
 use proc_macro2::{Ident, Literal, TokenStream};
-use quote::{quote, ToTokens};
+use quote::{format_ident, quote, ToTokens};
 use serde::Serialize;
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
@@ -150,7 +150,27 @@ pub fn derive_vsc_metric(input: &DeriveInput) -> ProcResult<TokenStream> {
     let hashes = "#".repeat(hashes);
     let metadata = Literal::from_str(&format!("cr{hashes}\"{metadata}\"{hashes}"))
         .expect("generated raw string literal must be valid");
-    Ok(impl_vsc_metric(input, &metadata))
+    let mut tokens = impl_vsc_metric(input, &metadata);
+    tokens.extend(check_field_types(&input.ident, fields));
+    Ok(tokens)
+}
+
+/// `validate_fields()` only sees names: have rustc check that the fields are the real `AtomicU64`,
+/// as another type could have any size and alignment
+fn check_field_types(name: &Ident, fields: &FieldList) -> TokenStream {
+    let names: Vec<_> = fields.iter().filter_map(|f| f.ident.as_ref()).collect();
+    // Not the names of the fields, which could trigger lints in the crate of the user
+    let args: Vec<_> = (0..names.len())
+        .map(|i| format_ident!("arg{i}", span = names[i].span()))
+        .collect();
+    quote! {
+        const _: () = {
+            #[allow(dead_code, deprecated, clippy::all, clippy::pedantic)]
+            fn check(#(#args: ::std::sync::atomic::AtomicU64),*) -> #name {
+                #name { #(#names: #args),* }
+            }
+        };
+    }
 }
 
 /// Also used when the derive fails: without the impl, the code using the struct would get errors

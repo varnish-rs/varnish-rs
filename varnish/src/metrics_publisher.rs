@@ -18,6 +18,20 @@ use varnish_sys::ffi::{vsc_seg, VRT_VSC_Alloc, VRT_VSC_Destroy};
 ///
 /// Do not implement this trait manually — use the derive macro instead, which generates the
 /// correct JSON metadata that Varnish requires.
+///
+/// Every field must be a [`std::sync::atomic::AtomicU64`], not another type of the same name:
+///
+/// ```compile_fail,E0308
+/// #[repr(align(64))]
+/// struct AtomicU64([u64; 8]);
+///
+/// #[derive(varnish::VscMetric)]
+/// #[repr(C)]
+/// struct Stats {
+///     #[counter]
+///     hits: AtomicU64,
+/// }
+/// ```
 pub unsafe trait VscMetric {
     fn get_metadata() -> &'static CStr;
 }
