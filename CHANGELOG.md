@@ -70,6 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The error returned by a `DeliveryProcessor::new()` (`InitResult::Err`) is now logged as `Error: Delivery filter <name> failed to open: <error>`, before Varnish's generic `Failure to push processors`; it was dropped. A delivery processor whose `new()` failed no longer risks panicking the child when Varnish cleans up the pipeline ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - An error returned by `VclResponse::read()` now fails the fetch, and is logged as `FetchError` instead of `Error`. Before, Varnish treated the truncated body as complete: it cached it and served it as a 200 ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - `Ctx::fail()`, `log()`, `Backend::new()` and `Director::new()` now pass Varnish arguments of the type its printf-like functions expect. The length of the string had the wrong type: harmless on common platforms, but a message of 2 GiB or more could make Varnish read past its end ([#358](https://github.com/varnish-rs/varnish-rs/issues/358))
+- `run_vtc_tests!` now finds the vmod of a package with a `-` in its name: it looked for `libvmod-foo.so`, while cargo builds `libvmod_foo.so`
+- `run_vtc_tests!` no longer generates two tests with the same name, a compilation error, for files like `a-b.vtc`, `a_b.vtc` and `a_b_1.vtc`
+- `varnishtest::run_all_tests()` now returns the error when a single test fails, instead of an empty string, and starts each failure on its own line when there are several
 
 ## [0.8.0](https://github.com/varnish-rs/varnish-rs/compare/v0.7.2...v0.8.0) - 2026-09-21
 

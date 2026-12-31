@@ -233,8 +233,9 @@ pub fn vsc_metric(input: pm::TokenStream) -> pm::TokenStream {
 /// Generate one `#[test]` function per VTC file matching the glob pattern.
 ///
 /// Globs are resolved at compile time, relative to `CARGO_MANIFEST_DIR`. Each
-/// matched file produces a test named `vtc_<sanitized_stem>`. An optional
-/// second argument (`true`) enables verbose `varnishtest` output.
+/// matched file produces a test named `vtc_<sanitized_stem>`, with `_1`, `_2`...
+/// appended if that name is taken. An optional second argument (`true`) enables
+/// verbose `varnishtest` output.
 ///
 /// Use it from your VMOD crate's `lib.rs`:
 ///

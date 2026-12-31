@@ -1,7 +1,6 @@
 use std::env;
 use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
 use std::ffi::OsString;
-use std::fmt::Write as _;
 use std::io::{stderr, stdout, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -54,7 +53,7 @@ pub fn run_all_tests(
     timeout: &str,
     debug: bool,
 ) -> Result<(), String> {
-    let vmod_lib_name = format!("{DLL_PREFIX}{vmod_name}{DLL_SUFFIX}");
+    let vmod_lib_name = vmod_lib_name(vmod_name);
     let vmod_path = find_vmod_lib(&vmod_lib_name, ld_library_paths)?;
     let mut found = false;
     let mut failed = Vec::new();
@@ -73,16 +72,14 @@ pub fn run_all_tests(
         Err(format!("No tests found in '{glob_path}'"))
     } else if failed.is_empty() {
         Ok(())
+    } else if failed.len() == 1 {
+        Err(failed.remove(0))
     } else {
-        let mut err = String::new();
-        if failed.len() > 1 {
-            // If we only had one failed test, we already printed the error
-            let _ = write!(err, "{} tests failed:", failed.len());
-            for f in failed {
-                let _ = write!(err, "{f}");
-            }
-        }
-        Err(err)
+        Err(format!(
+            "{} tests failed:\n{}",
+            failed.len(),
+            failed.join("\n")
+        ))
     }
 }
 
@@ -98,7 +95,7 @@ pub fn run_one_test(
     debug: bool,
 ) -> Result<(), String> {
     let _slot = TestSlot::acquire();
-    let vmod_lib_name = format!("{DLL_PREFIX}{vmod_name}{DLL_SUFFIX}");
+    let vmod_lib_name = vmod_lib_name(vmod_name);
     let vmod_path = find_vmod_lib(&vmod_lib_name, ld_library_paths)?;
     run_varnish_test(&vmod_path, testfile, timeout, debug)
 }
@@ -153,6 +150,11 @@ pub fn run_varnish_test(
             testfile.display()
         ))
     }
+}
+
+/// Cargo replaces the `-` of a package name with `_` in the file name of its library.
+fn vmod_lib_name(vmod_name: &str) -> String {
+    format!("{DLL_PREFIX}{}{DLL_SUFFIX}", vmod_name.replace('-', "_"))
 }
 
 /// Find the vmod so file
