@@ -27,11 +27,11 @@ pub use ws::*;
 
 pub use crate::ffi::VclEvent as Event;
 
-// `LogTag` (VSL logging, `Ctx::log`/the free `log()` fn) and everything from these five
-// modules needs cache.h-only APIs unavailable under the vrt-only surface — grouped into one
-// `use` so the `full` gate isn't repeated on each.
+// `VdpAction` (`DeliveryProcessor::push`), `LogTag` (VSL logging, `Ctx::log`/the free
+// `log()` fn) and everything from these five modules need cache.h-only APIs unavailable under
+// the vrt-only surface — grouped into one `use` so the `full` gate isn't repeated on each.
 #[cfg(feature = "full")]
 pub use {
-    crate::ffi::VslTag as LogTag, backend::*, http::*, probe::*, processor::*, vsb::*,
-    ws_str_buffer::WsStrBuffer,
+    crate::ffi::VdpAction, crate::ffi::VslTag as LogTag, backend::*, http::*, probe::*,
+    processor::*, vsb::*, ws_str_buffer::WsStrBuffer,
 };

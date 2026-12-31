@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `#[vcl_rename]` accepts Rust keywords, like `match`
 - `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - `Probe` implements `Default`, with the same values as an empty VCL `probe {}`. Set only the fields you need and end with `..Default::default()`: that code also keeps compiling when `Probe` gets a new field
+- `varnish::vcl::VdpAction`: the action type of `DeliveryProcessor::push()` can now be imported without the `ffi` feature ([#359](https://github.com/varnish-rs/varnish-rs/issues/359))
 
 ### Fixed
 
