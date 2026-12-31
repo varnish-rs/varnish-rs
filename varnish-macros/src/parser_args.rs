@@ -1,7 +1,9 @@
 use darling::ast::NestedMeta;
 use serde_json::{Number, Value};
 use syn::Type::Tuple;
-use syn::{ext::IdentExt as _, FnArg, GenericArgument, Lit, Meta, Pat, PatType, Type};
+use syn::{
+    ext::IdentExt as _, FnArg, GenericArgument, Lit, LitFloat, LitInt, Meta, Pat, PatType, Type,
+};
 
 use crate::errors::error;
 use crate::model::FuncType::{Constructor, Event, Function, Method};
@@ -305,6 +307,10 @@ impl ParamType {
         let [NestedMeta::Lit(lit)] = arg.as_slice() else {
             Err(error(&pat_ty, "Default value must be a literal value"))?
         };
+        let lit = match lit {
+            Lit::Int(v) if is_float(v) => &Lit::Float(LitFloat::new(&v.to_string(), v.span())),
+            lit => lit,
+        };
 
         macro_rules! only {
             ($pat:pat, $msg:literal) => {
@@ -376,6 +382,14 @@ impl ParamType {
         }
         Err(error(&pat_ty, "#[required] attribute must not have params"))?
     }
+}
+
+/// Is this literal a float for Rust, although its token is the one of an integer? `1f64` is, but
+/// not with a radix prefix: `0x1f64` is an integer, and `0b1f64` isn't valid.
+fn is_float(lit: &LitInt) -> bool {
+    let repr = lit.to_string();
+    let has_radix = matches!(repr.trim_start_matches('-').get(..2), Some("0b" | "0o"));
+    matches!(lit.suffix(), "f32" | "f64") && !has_radix
 }
 
 impl ParamInfo {
@@ -569,6 +583,8 @@ mod tests {
 
     const INT_SUFFIX: &str = "Default integer value can only have an `i64` suffix";
     const INT_RANGE: &str = "Default integer value must fit in an `i64`";
+    const INT_TYPE: &str = "Only `i64` arguments can have a default integer value";
+    const FLOAT_TYPE: &str = "Only `f64` arguments can have a default float value";
     const FLOAT_SUFFIX: &str = "Default float value can only have an `f64` suffix";
     const FLOAT_RANGE: &str = "Default float value must be a finite `f64`";
 
@@ -586,7 +602,7 @@ mod tests {
 
     #[test]
     fn default_numeric_literal_forms() {
-        let cases: [(FnArg, &str); 16] = [
+        let cases: [(FnArg, &str); 20] = [
             (parse_quote!(#[default(10)] v: i64), "10"),
             (parse_quote!(#[default(10i64)] v: i64), "10"),
             (parse_quote!(#[default(1_000)] v: i64), "1000"),
@@ -609,6 +625,10 @@ mod tests {
             (parse_quote!(#[default(1_0.5)] v: f64), "10.5"),
             (parse_quote!(#[default(-1.5)] v: f64), "-1.5"),
             (parse_quote!(#[default(1e3)] v: f64), "1000.0"),
+            (parse_quote!(#[default(1f64)] v: f64), "1.0"),
+            (parse_quote!(#[default(1_f64)] v: f64), "1.0"),
+            (parse_quote!(#[default(1_000f64)] v: f64), "1000.0"),
+            (parse_quote!(#[default(-1f64)] v: f64), "-1.0"),
         ];
         for (arg, expected) in cases {
             assert_eq!(default_of(arg), Ok(expected.to_string()));
@@ -617,7 +637,7 @@ mod tests {
 
     #[test]
     fn default_numeric_literal_errors() {
-        let cases: [(FnArg, &str); 6] = [
+        let cases: [(FnArg, &str); 10] = [
             (
                 parse_quote!(#[default(9223372036854775808)] v: i64),
                 INT_RANGE,
@@ -633,6 +653,10 @@ mod tests {
             (parse_quote!(#[default(10u8)] v: i64), INT_SUFFIX),
             (parse_quote!(#[default(1e999)] v: f64), FLOAT_RANGE),
             (parse_quote!(#[default(1.5f32)] v: f64), FLOAT_SUFFIX),
+            (parse_quote!(#[default(1f32)] v: f64), FLOAT_SUFFIX),
+            (parse_quote!(#[default(1f64)] v: i64), FLOAT_TYPE),
+            (parse_quote!(#[default(0x1f64)] v: f64), INT_TYPE),
+            (parse_quote!(#[default(0b1f64)] v: f64), INT_TYPE),
         ];
         for (arg, expected) in cases {
             assert_eq!(default_of(arg), Err(expected.to_string()));
