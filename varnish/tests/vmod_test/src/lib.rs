@@ -227,11 +227,11 @@ mod rustest {
     }
 
     pub fn out_duration() -> Duration {
-        Duration::new(0, 0)
+        Duration::from_millis(1500)
     }
 
     pub fn out_res_duration() -> Result<Duration, &'static str> {
-        Ok(Duration::new(0, 0))
+        Ok(Duration::from_millis(1500))
     }
 
     pub fn build_ip4() -> SocketAddr {

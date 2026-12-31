@@ -1,0 +1,55 @@
+varnishtest "return types, and CowProbe argument"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    probe p1 {
+        .url = "foo";
+        .threshold = 0;
+        .timeout = 1s;
+        .interval = 2s;
+        .initial = 3;
+        .window = 4;
+    }
+    backend be none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.str = rustest.out_str();
+        set resp.http.res_str = rustest.out_res_str();
+        set resp.http.string = rustest.out_string();
+        set resp.http.res_string = rustest.out_res_string();
+
+        set resp.http.bool = rustest.out_bool();
+        set resp.http.res_bool = rustest.out_res_bool();
+
+        set resp.http.duration = rustest.out_duration();
+        set resp.http.res_duration = rustest.out_res_duration();
+
+        set resp.http.cowprobe = rustest.cowprobe_prop(p1);
+        set resp.http.no_cowprobe = rustest.cowprobe_prop();
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+
+    expect resp.http.str == "str"
+    expect resp.http.res_str == "str"
+    expect resp.http.string == "str"
+    expect resp.http.res_string == "str"
+
+    expect resp.http.bool == "true"
+    expect resp.http.res_bool == "true"
+
+    expect resp.http.duration == "1.500"
+    expect resp.http.res_duration == "1.500"
+
+    expect resp.http.cowprobe == "url:foo-0-1-2-3-4"
+    expect resp.http.no_cowprobe == "no probe"
+} -run
