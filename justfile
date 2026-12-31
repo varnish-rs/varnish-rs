@@ -11,9 +11,9 @@ default_varnish_ver := '9.1'
 # Make sure to update CI with the changes.
 supported_varnish_vers := '9.0 9.1'
 
-# Examples confirmed to build without the `full` Cargo feature (i.e. under the vrt-only $ABI
+# Examples, and test vmod, confirmed to build without the `full` Cargo feature (i.e. under the vrt-only $ABI
 # surface). Update this list whenever an example gains/loses that property.
-vrt_compatible_examples := '-p vmod_timestamp -p vmod_error -p vmod_object -p vmod_restricted_callsites -p vmod_blobutils -p vmod_enum'
+vrt_compatible_examples := '-p vmod_timestamp -p vmod_error -p vmod_object -p vmod_restricted_callsites -p vmod_blobutils -p vmod_enum -p vmod_test_vrt'
 
 # if running in CI, treat warnings as errors by setting RUSTFLAGS and RUSTDOCFLAGS to '-D warnings' unless they are already set
 # Use `CI=true just ci-test` to run the same tests as in GitHub CI.
@@ -105,12 +105,30 @@ check-vrt-abi:
     # `full` it succeeds, see varnish/tests/vmod_test/tests/test18.vtc). Kept out of `tests/` so
     # the example's `run_vtc_tests!` doesn't pick it up in `full` builds.
     varnishtest -Dvmod="$(realpath "${CARGO_TARGET_DIR:-target}")/debug/libvmod_error.so" examples/vmod_error/tests-vrt/*.vtc
+    just check-vrt-events
     # Must run before the next line, which rebuilds some examples in other modes.
     just check-vrt-symbols
     just check-single-varnish-sys-build
     # Self-test of `check-vrt-symbols`: vmod_example was just built with `full` by the line
     # above, so it must be rejected.
     if just check-vrt-symbols "${CARGO_TARGET_DIR:-target}/debug/libvmod_example.so" > /dev/null 2>&1; then echo "ERROR: check-vrt-symbols accepted a full vmod"; exit 1; fi
+
+# Without `full`, the errors of the `Warm`, `Cold` and `Discard` events go to the stderr of the child.
+# Expects `vmod_test_vrt` to be already built without `full` (see `check-vrt-abi`).
+check-vrt-events:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    so=$(realpath "${CARGO_TARGET_DIR:-target}")/debug/libvmod_test_vrt.so
+    # -v: print the log, with the stderr of the child, even if the test passes
+    out=$(varnishtest -v -Dvmod="$so" varnish/tests/vmod_test_vrt/tests-vrt/events.vtc) || { echo "$out"; exit 1; }
+    for event in Warm Cold Discard; do
+        if ! grep -q "said Event function failed on $event: asked to fail on $event" <<< "$out"; then
+            echo "$out"
+            echo "ERROR: the error of the $event event isn't in the log of the manager"
+            exit 1
+        fi
+    done
+    echo "the errors of the events are in the log of the manager"
 
 # Fail if a vmod imports a varnishd symbol that is not declared in vrt.h/vrt_obj.h. Checks the
 # vrt-compatible examples by default, or the given `.so` files. Expects them to be already built

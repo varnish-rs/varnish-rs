@@ -1,0 +1,15 @@
+[package]
+name = "vmod_test_vrt"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+
+[dependencies]
+# No `full` here: `just check-vrt-abi` runs `tests-vrt/` against the vrt-only build of this vmod
+varnish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
