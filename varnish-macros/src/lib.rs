@@ -220,7 +220,8 @@ pub fn vmod(args: pm::TokenStream, input: pm::TokenStream) -> pm::TokenStream {
 /// - `#[bitmap]` attribute on a field will export it as a bitmap.
 ///
 /// Doc comments on fields are included in the generated metadata and exposed to VSC readers such
-/// as `varnishstat`.
+/// as `varnishstat`. The one on the struct is in the metadata too, as the description of the whole
+/// segment, but `varnishstat` doesn't show it.
 #[proc_macro_derive(VscMetric, attributes(counter, gauge, bitmap))]
 pub fn vsc_metric(input: pm::TokenStream) -> pm::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

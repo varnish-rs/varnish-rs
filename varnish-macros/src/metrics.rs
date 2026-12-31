@@ -11,7 +11,7 @@ use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::token::Comma;
-use syn::{Data, DeriveInput, Field, Fields, Type};
+use syn::{Attribute, Data, DeriveInput, Field, Fields, Type};
 
 use crate::errors::Errors;
 use crate::parser_utils::{find_attr, has_attr, parse_doc_str};
@@ -130,7 +130,7 @@ pub fn derive_vsc_metric(input: &DeriveInput) -> ProcResult<TokenStream> {
     let fields = get_struct_fields(&input.data);
     validate_fields(fields)?;
 
-    let metadata = generate_metadata_json(name, fields)?;
+    let metadata = generate_metadata_json(input, fields)?;
     let hashes = metadata
         .split('"')
         .skip(1) // Skip the first part which is before the first quote
@@ -194,6 +194,15 @@ pub fn validate_fields(fields: &FieldList) -> ProcResult<()> {
     Ok(errors.into_result()?)
 }
 
+/// Split a doc comment into its first line, the oneliner, and the long description: the other
+/// lines, joined by `\n` and with their inner blank lines, as Varnish's vsctool.py does for the
+/// built-in counters.
+fn parse_oneliner_and_docs(attrs: &[Attribute]) -> (String, String) {
+    let doc_str = parse_doc_str(attrs);
+    let (oneliner, docs) = doc_str.split_once('\n').unwrap_or((&doc_str, ""));
+    (oneliner.to_string(), docs.trim_matches('\n').to_string())
+}
+
 fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetricDef>> {
     let mut offset = 0;
     let mut result = BTreeMap::new();
@@ -222,12 +231,7 @@ fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetric
             }
         };
 
-        let doc_str = parse_doc_str(&field.attrs);
-        // First line: the oneliner. Other lines: the long description, joined by `\n` and with
-        // its inner blank lines, as Varnish's vsctool.py does for the built-in counters.
-        let (oneliner, docs) = doc_str.split_once('\n').unwrap_or((&doc_str, ""));
-        let oneliner = oneliner.to_string();
-        let docs = docs.trim_matches('\n').to_string();
+        let (oneliner, docs) = parse_oneliner_and_docs(&field.attrs);
 
         let (level, format) = parse_metric_attributes(
             field,
@@ -260,15 +264,20 @@ fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetric
     Ok(result)
 }
 
-pub fn generate_metadata_json(name: &Ident, fields: &FieldList) -> ProcResult<String> {
+pub fn generate_metadata_json(input: &DeriveInput, fields: &FieldList) -> ProcResult<String> {
+    let name = &input.ident;
     let metrics = generate_metrics(fields)?;
+    let (mut oneliner, docs) = parse_oneliner_and_docs(&input.attrs);
+    if oneliner.is_empty() {
+        oneliner = format!("{name} statistics");
+    }
 
     let metadata = VscMetadata {
         version: "1",
         name: name.to_string(),
-        oneliner: format!("{name} statistics"),
+        oneliner,
         order: 100,
-        docs: String::new(),
+        docs,
         elements: metrics.len(),
         elem: metrics,
     };
@@ -341,9 +350,10 @@ pub fn has_repr_c(input: &DeriveInput) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
     use syn::{parse_quote, DeriveInput};
 
-    use super::{generate_metrics, get_struct_fields};
+    use super::{generate_metadata_json, generate_metrics, get_struct_fields};
 
     #[test]
     fn field_docs_keep_every_line() {
@@ -390,5 +400,49 @@ mod tests {
         );
         assert_eq!(texts("oneliner_only"), ("Short description", ""));
         assert_eq!(texts("undocumented"), ("", ""));
+    }
+
+    #[test]
+    fn segment_docs_come_from_the_struct() {
+        // (oneliner, docs)
+        let texts = |input: &DeriveInput| {
+            let Ok(json) = generate_metadata_json(input, get_struct_fields(&input.data)) else {
+                panic!("generate_metadata_json() failed");
+            };
+            let json: Value = serde_json::from_str(&json).expect("metadata must be valid JSON");
+            let text = |key: &str| json[key].as_str().expect("must be a string").to_string();
+            (text("oneliner"), text("docs"))
+        };
+
+        let documented: DeriveInput = parse_quote! {
+            /// Requests seen by the VMOD
+            ///
+            /// One segment per object,
+            /// each with its own name.
+            struct Stats {
+                /// Not about the segment
+                #[counter]
+                hits: AtomicU64,
+            }
+        };
+        assert_eq!(
+            texts(&documented),
+            (
+                "Requests seen by the VMOD".to_string(),
+                "One segment per object,\neach with its own name.".to_string()
+            )
+        );
+
+        let undocumented: DeriveInput = parse_quote! {
+            struct Stats {
+                /// Not about the segment
+                #[counter]
+                hits: AtomicU64,
+            }
+        };
+        assert_eq!(
+            texts(&undocumented),
+            ("Stats statistics".to_string(), String::new())
+        );
     }
 }
