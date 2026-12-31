@@ -35,14 +35,14 @@ mod task {
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
             __ev: VclEvent,
-        ) -> VCL_INT {
+        ) -> c_int {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = {
                 use super::*;
                 (*__vp).take_per_vcl::<PerVcl>()
             };
             super::on_event(__ev, &mut __ctx, &mut __obj_per_vcl.user_data);
-            let __result = VCL_INT(0);
+            let __result = 0;
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
             __result
         }
@@ -253,7 +253,7 @@ mod task {
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
-                ) -> VCL_INT,
+                ) -> c_int,
             >,
             vmod_c_per_vcl_val: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_vcl: *const vmod_priv),

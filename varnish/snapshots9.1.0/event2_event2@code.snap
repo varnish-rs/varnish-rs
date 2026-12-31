@@ -19,17 +19,13 @@ mod event2 {
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
             __ev: VclEvent,
-        ) -> VCL_INT {
+        ) -> c_int {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
                 super::on_event(&__ctx, __ev)?;
-                Ok(VCL_INT(0))
+                Ok(0)
             };
-            __call_user_func()
-                .unwrap_or_else(|err| {
-                    __ctx.fail(err);
-                    VCL_INT(1)
-                })
+            __call_user_func().unwrap_or_else(|err| __ctx.event_error(__ev, err))
         }
         #[repr(C)]
         pub struct VmodExports {
@@ -38,7 +34,7 @@ mod event2 {
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
-                ) -> VCL_INT,
+                ) -> c_int,
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {

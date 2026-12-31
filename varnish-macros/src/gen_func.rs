@@ -452,12 +452,14 @@ impl FuncProcessor {
     }
 
     fn do_fn_return(&mut self, info: &FuncInfo) {
-        let ty = if matches!(info.func_type, Event) {
-            // Rust event functions do not return value, but their C wrappers must return an int
-            &OutputTy::ParamType(ParamTy::I64)
-        } else {
-            &info.output_ty
-        };
+        if matches!(info.func_type, Event) {
+            // Rust event functions do not return value, but their C wrappers must return an int,
+            // which is what `vmod_event_f` says, not a `VCL_INT`
+            self.output_hdr = "int".to_string();
+            self.wrap_fn_output = quote! { -> c_int };
+            return;
+        }
+        let ty = &info.output_ty;
         self.output_hdr = ty.to_c_type();
         self.wrap_fn_output = if self.output_hdr == "VCL_VOID" {
             quote! {}
@@ -508,6 +510,25 @@ impl FuncProcessor {
         }
     }
 
+    /// Generate the closure that handles the error of a wrapper function
+    fn gen_error_handler(&self, info: &FuncInfo) -> TokenStream {
+        if matches!(info.func_type, Event) {
+            // Only `Load` may call `VRT_fail()`, and only `Load` and `Warm` may fail
+            return quote! { |err| __ctx.event_error(__ev, err) };
+        }
+        let error_value = if self.output_hdr == "VCL_VOID" {
+            quote! {}
+        } else {
+            quote! { Default::default() }
+        };
+        quote! {
+            |err| {
+                __ctx.fail(err);
+                #error_value
+            }
+        }
+    }
+
     /// Generate an extern "C" wrapper function that calls user's Rust function
     fn gen_callback_fn(&self, info: &FuncInfo) -> TokenStream {
         let opt_param_struct = self.gen_opt_param_struct(info);
@@ -534,7 +555,7 @@ impl FuncProcessor {
             if matches!(info.func_type, Event) {
                 // Ignore the result of the event function, override it with 0
                 func_steps.push(quote! { #func_call; });
-                func_call = quote! { VCL_INT(0) }
+                func_call = quote! { 0 }
             } else if !is_void && !matches!(info.output_ty, OutputTy::VclType(_)) {
                 needs_ctx = true;
                 func_call = quote! { #func_call.into_vcl(&mut __ctx.ws)? };
@@ -552,15 +573,6 @@ impl FuncProcessor {
         };
 
         let result = if self.func_may_fail(info) {
-            let error_value = if self.output_hdr == "VCL_VOID" {
-                quote! {}
-            } else if matches!(info.func_type, Event) {
-                // Events require special handling - convert errors into 1, otherwise 0
-                quote! { VCL_INT(1) }
-            } else {
-                quote! { Default::default() }
-            };
-
             if result_stmt.is_empty() {
                 result_stmt = quote! { () };
             }
@@ -581,11 +593,9 @@ impl FuncProcessor {
                 }
             };
             needs_ctx = true;
+            let on_error = self.gen_error_handler(info);
             quote! {
-                #res.unwrap_or_else(|err| {
-                    __ctx.fail(err);
-                    #error_value
-                })
+                #res.unwrap_or_else(#on_error)
             }
         } else if func_always_after_call.is_empty() {
             quote! {

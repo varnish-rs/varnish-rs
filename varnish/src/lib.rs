@@ -394,6 +394,10 @@
 /// }
 /// ```
 ///
+/// An `Err` returned by the event function refuses the VCL on `Load` and `Warm`. `Cold` and
+/// `Discard` can't fail: the error is only logged. Without the `full` feature, only a `Load` error
+/// is given as the reason of the refusal, the others are written to stderr.
+///
 /// Note the type of the `#[shared_per_vcl]` argument here: `&mut Option<Box<i64>>`, while it was `Option<&i64>` for "regular" functions.
 ///
 /// # Return types

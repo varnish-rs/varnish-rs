@@ -62,6 +62,9 @@ mod tests;
 /// `Workspace` (`&` or `&mut`), one `#[shared_per_vcl]` argument, and `&mut FetchFilters` and
 /// `&mut DeliveryFilters` ones, in any order. All are optional.
 ///
+/// The function may return a `Result`. An `Err` refuses the VCL on `Load` and `Warm`, and is only
+/// logged on `Cold` and `Discard`, which can't fail.
+///
 /// ## `#[restrict(scope, ...)]`
 ///
 /// Restricts which VCL subroutines may call this function. A violation is a **VCL compile

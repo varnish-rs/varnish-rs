@@ -4,7 +4,7 @@ use std::ffi::{CStr, CString};
 use std::io::Write;
 use std::net::TcpStream;
 use std::num::NonZeroUsize;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::SystemTime;
 
 use varnish::vcl::{
@@ -32,10 +32,10 @@ mod rustest {
 
     use super::{
         DefaultReportDirector, DefaultReportDirectorTest, DropBackend, DropTest, FailBodyBackend,
-        FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, VdpFailInit,
-        VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr, VdpPass,
-        VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit, VfpMsgInitErr,
-        VfpTooLong,
+        FailBodyTest, FailingEvents, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest,
+        VdpFailInit, VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr,
+        VdpPass, VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit,
+        VfpMsgInitErr, VfpTooLong,
     };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
@@ -563,9 +563,23 @@ mod rustest {
         Ok(format!("{attached} attached, {leaked} leaked"))
     }
 
+    /// Make the event function of this VCL return an error on the listed events, e.g.
+    /// `"Cold,Discard"`
+    pub fn fail_on(#[shared_per_vcl] failing: Option<&FailingEvents>, events: &str) {
+        if let Some(failing) = failing {
+            let _ = failing.0.set(events.to_owned());
+        }
+    }
+
     #[event]
-    pub fn event(event: Event, vfp: &mut FetchFilters, vdp: &mut DeliveryFilters) {
+    pub fn event(
+        #[shared_per_vcl] failing: &mut Option<Box<FailingEvents>>,
+        event: Event,
+        vfp: &mut FetchFilters,
+        vdp: &mut DeliveryFilters,
+    ) -> Result<(), String> {
         if let Event::Load = event {
+            *failing = Some(Box::default());
             vfp.register::<VFPTest>();
             vfp.register::<VfpFailPull>();
             vfp.register::<VfpForward>();
@@ -584,6 +598,24 @@ mod rustest {
             vdp.register::<VdpMsgIgnored>();
             vdp.register::<VdpMsgInit>();
             vdp.register::<VdpMsgInitErr>();
+        }
+        let name = format!("{event:?}");
+        match failing.as_ref().and_then(|f| f.0.get()) {
+            Some(events) if events.contains(&name) => Err(format!("asked to fail on {name}")),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// The events that the event function of a VCL fails on, see `fail_on()`
+#[derive(Default)]
+pub struct FailingEvents(OnceLock<String>);
+
+impl Drop for FailingEvents {
+    fn drop(&mut self) {
+        // Varnish drops the per-VCL state after the `Discard` event: tests wait for this line
+        if let Some(events) = self.0.get() {
+            varnish::vcl::log(LogTag::VclLog, format!("dropped, was failing on {events}"));
         }
     }
 }
