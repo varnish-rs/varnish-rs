@@ -1,8 +1,9 @@
 #![expect(clippy::unnecessary_wraps)]
 
-use std::ffi::CStr;
+use std::ffi::{CStr, CString};
 use std::io::Write;
 use std::net::TcpStream;
+use std::sync::LazyLock;
 use std::time::SystemTime;
 
 use varnish::ffi::VdpAction;
@@ -409,7 +410,7 @@ mod rustest {
                 class,
                 size_of::<super::VscTestStats>(),
                 metadata.as_ptr().cast(),
-                metadata.to_bytes().len(),
+                metadata.to_bytes_with_nul().len(),
                 c"%s".as_ptr(),
                 c"caf\xe9".as_ptr(),
             );
@@ -430,6 +431,28 @@ mod rustest {
 
         unsafe { varnish::ffi::VRT_VSC_Destroy(class, seg) };
         name.ok_or_else(|| "counter not listed".into())
+    }
+
+    /// Create a counter whose metadata fills its segment up to a page boundary, and tell whether
+    /// the copy of it in `work_dir` is NUL-terminated
+    pub fn vsc_metadata_nul(work_dir: &str) -> Result<bool, VclError> {
+        let _vsc = varnish::Vsc::<super::PageSizedStats>::new("rustest", "page");
+        let dir = std::path::Path::new(work_dir).join("_.vsm_child");
+        let mut docs = Vec::new();
+        for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            if entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("_.StatDoc.")
+            {
+                docs.push(std::fs::read(entry.path()).map_err(|e| e.to_string())?);
+            }
+        }
+        docs.retain(|doc| {
+            doc.len() > 60_000 && String::from_utf8_lossy(doc).contains("VscTestStats")
+        });
+        Ok(!docs.is_empty() && docs.iter().all(|doc| doc.ends_with(b"\0")))
     }
 
     pub fn merge_all_names(ctx: &Ctx) -> String {
@@ -812,6 +835,22 @@ struct VscTestStats {
 
 struct VscTest {
     stats: varnish::Vsc<VscTestStats>,
+}
+
+/// `VscTestStats`, with its metadata padded to end exactly on a page boundary
+#[repr(transparent)]
+struct PageSizedStats(VscTestStats);
+
+unsafe impl varnish::VscMetric for PageSizedStats {
+    fn get_metadata() -> &'static CStr {
+        static METADATA: LazyLock<CString> = LazyLock::new(|| {
+            let mut json = VscTestStats::get_metadata().to_bytes().to_vec();
+            let overhead = unsafe { varnish::ffi::VRT_VSC_Overhead(0) };
+            json.resize(65536 - overhead, b' ');
+            CString::new(json).expect("no interior nul byte")
+        });
+        &METADATA
+    }
 }
 
 struct PipeTest {

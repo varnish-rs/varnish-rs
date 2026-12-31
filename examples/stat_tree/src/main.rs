@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use clap::Parser;
-use varnish::{Metric, MetricFormat, MetricsReaderBuilder, Semantics};
+use varnish::{Metric, MetricFormat, MetricsReaderBuilder};
 
 #[derive(Parser)]
 #[command(about = "Display Varnish statistics as a tree")]
@@ -54,14 +54,6 @@ impl Default for Node {
 impl Node {
     fn new() -> Self {
         Self::default()
-    }
-}
-
-fn metric_value(metric: &Metric<'_>) -> u64 {
-    if metric.semantics == Semantics::Gauge {
-        metric.get_clamped_value()
-    } else {
-        metric.get_raw_value()
     }
 }
 
@@ -196,7 +188,7 @@ fn main() {
 
     let mut root = Node::new();
     for metric in reader.stats().values() {
-        let value = metric_value(metric);
+        let value = metric.get_clamped_value();
         if !cli.all && value == 0 {
             continue;
         }

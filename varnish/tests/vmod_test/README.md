@@ -134,6 +134,11 @@ Every field of `probe`, or of `Probe::default()` without one
 Create a counter whose name isn't valid UTF-8, and return that name as listed by a
 `MetricsReader` attached to `work_dir`
 
+### Function `BOOL rustest.vsc_metadata_nul(STRING work_dir)`
+
+Create a counter whose metadata fills its segment up to a page boundary, and tell whether
+the copy of it in `work_dir` is NUL-terminated
+
 ### Function `STRING rustest.merge_all_names()`
 
 ### Function `BLOB rustest.copy_blob()`

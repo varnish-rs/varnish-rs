@@ -70,7 +70,7 @@ impl<T: VscMetric> Vsc<T> {
                 name.as_ptr(),
                 size_of::<T>(),
                 metadata_json.as_ptr().cast::<std::os::raw::c_uchar>(),
-                metadata_json.to_bytes().len(),
+                metadata_json.to_bytes_with_nul().len(),
                 format.as_ptr(),
                 prefix.as_ptr(),
             )
