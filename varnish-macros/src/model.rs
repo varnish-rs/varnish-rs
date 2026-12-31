@@ -65,6 +65,10 @@ pub struct SharedTypes {
 }
 
 impl SharedTypes {
+    pub fn get_per_task_ty(&self) -> &str {
+        self.shared_per_task_ty.as_deref().unwrap_or("()")
+    }
+
     pub fn get_per_vcl_ty(&self) -> &str {
         self.shared_per_vcl_ty.as_deref().unwrap_or("()")
     }

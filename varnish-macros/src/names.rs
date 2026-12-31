@@ -5,6 +5,8 @@ use std::fmt::Display;
 
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote, IdentFragment};
+use syn::visit_mut::{self, VisitMut};
+use syn::{Path, Type};
 
 use crate::model::FuncType;
 
@@ -144,6 +146,45 @@ impl Names {
         let underscore = self.object.as_ref().map_or("", |_| "_");
         let obj_name = self.object.as_ref().map_or("", |v| v.as_str());
         (underscore, obj_name)
+    }
+}
+
+/// Give `expr` access to the names of the user's module, because it contains a type that the user
+/// wrote, like the one of a `#[shared_per_task]` argument. Get this type from `parse_user_type()`.
+///
+/// The generated module must not import these names for all its code. If the user has an enum called
+/// `Result`, it would hide the one that the generated code means. And if they share an object of
+/// their own type `Workspace`, the import of `varnish::vcl::Workspace` would hide it: the object
+/// would be freed as the wrong type, without any compilation error.
+///
+/// In `expr`, all the other names need a full path: `::std::boxed::Box`, `self::PRIV_TASK_METHODS`.
+pub fn with_user_names(expr: &TokenStream) -> TokenStream {
+    quote! { { use super::*; #expr } }
+}
+
+/// Parse a type that the user wrote, for an expression given to `with_user_names()`.
+///
+/// The generated module is inside of the user's one, so a relative path isn't the same from there:
+/// their `self::T` is `super::T`, and their `super::T` is `super::super::T`.
+pub fn parse_user_type(ty: &str) -> Type {
+    let mut ty = syn::parse_str(ty).expect("the parser has already parsed this type");
+    AdaptRelativePaths.visit_type_mut(&mut ty);
+    ty
+}
+
+struct AdaptRelativePaths;
+
+impl VisitMut for AdaptRelativePaths {
+    fn visit_path_mut(&mut self, path: &mut Path) {
+        if path.leading_colon.is_none() {
+            let first = path.segments[0].ident.clone();
+            if first == "self" {
+                path.segments[0].ident = Ident::new("super", first.span());
+            } else if first == "super" {
+                path.segments.insert(0, first.into());
+            }
+        }
+        visit_mut::visit_path_mut(self, path);
     }
 }
 

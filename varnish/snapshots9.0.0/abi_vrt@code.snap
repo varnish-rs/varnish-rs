@@ -15,24 +15,18 @@ mod abi_vrt {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         unsafe extern "C" fn vmod_c_scalar_fn(
             __ctx: *mut vrt_ctx,
             arg_x: VCL_INT,
         ) -> VCL_INT {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    super::scalar_fn(arg_x.into()).into_vcl(&mut __ctx.ws)?,
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::scalar_fn(arg_x.into()).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    ::std::default::Default::default()
+                    Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_echo(
@@ -40,26 +34,21 @@ mod abi_vrt {
             arg_s: VCL_STRING,
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    super::echo(arg_s.try_into()?).into_vcl(&mut __ctx.ws)?,
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::echo(arg_s.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    ::std::default::Default::default()
+                    Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_scalar_fn: ::std::option::Option<
+            vmod_c_scalar_fn: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_x: VCL_INT) -> VCL_INT,
             >,
-            vmod_c_echo: ::std::option::Option<
+            vmod_c_echo: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     arg_s: VCL_STRING,
@@ -67,8 +56,8 @@ mod abi_vrt {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_scalar_fn: ::std::option::Option::Some(vmod_c_scalar_fn),
-            vmod_c_echo: ::std::option::Option::Some(vmod_c_echo),
+            vmod_c_scalar_fn: Some(vmod_c_scalar_fn),
+            vmod_c_echo: Some(vmod_c_echo),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

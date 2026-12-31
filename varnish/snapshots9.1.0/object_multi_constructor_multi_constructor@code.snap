@@ -15,7 +15,6 @@ mod multi_constructor {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         #[repr(C)]
         struct arg_vmod_multi_constructor_kv_new {
             valid_arg_cap: c_char,
@@ -23,34 +22,30 @@ mod multi_constructor {
         }
         unsafe extern "C" fn vmod_c_kv_new(
             __ctx: *mut vrt_ctx,
-            __objp: *mut *mut kv,
+            __objp: *mut *mut super::kv,
             __vcl_name: *const c_char,
             __args: *const arg_vmod_multi_constructor_kv_new,
         ) {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let __result = ::std::boxed::Box::new(
+            let __result = Box::new(
                 super::kv::new(
-                    if __args.valid_arg_cap != 0 {
-                        __args.arg_cap.into()
-                    } else {
-                        ::std::option::Option::None
-                    },
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
                 ),
             );
-            *__objp = ::std::boxed::Box::into_raw(__result);
+            *__objp = Box::into_raw(__result);
         }
         unsafe extern "C" fn vmod_c_kv_new_fixed(
             __ctx: *mut vrt_ctx,
-            __objp: *mut *mut kv,
+            __objp: *mut *mut super::kv,
             __vcl_name: *const c_char,
         ) {
-            let __result = ::std::boxed::Box::new(super::kv::new_fixed());
-            *__objp = ::std::boxed::Box::into_raw(__result);
+            let __result = Box::new(super::kv::new_fixed());
+            *__objp = Box::into_raw(__result);
         }
-        unsafe extern "C" fn vmod_c_kv__fini(__objp: *mut *mut kv) {
-            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
+        unsafe extern "C" fn vmod_c_kv__fini(__objp: *mut *mut super::kv) {
+            drop(Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_kv_set(
@@ -61,13 +56,8 @@ mod multi_constructor {
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    __obj.set(arg_key.try_into()?, arg_value.try_into()?),
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(__obj.set(arg_key.try_into()?, arg_value.try_into()?))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -81,41 +71,34 @@ mod multi_constructor {
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    __obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?,
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(__obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    ::std::default::Default::default()
+                    Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_kv_new: ::std::option::Option<
+            vmod_c_kv_new: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    __objp: *mut *mut kv,
+                    __objp: *mut *mut super::kv,
                     __vcl_name: *const c_char,
                     __args: *const arg_vmod_multi_constructor_kv_new,
                 ),
             >,
-            vmod_c_kv_new_fixed: ::std::option::Option<
+            vmod_c_kv_new_fixed: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    __objp: *mut *mut kv,
+                    __objp: *mut *mut super::kv,
                     __vcl_name: *const c_char,
                 ),
             >,
-            vmod_c_kv__fini: ::std::option::Option<
-                unsafe extern "C" fn(__objp: *mut *mut kv),
-            >,
-            vmod_c_kv_set: ::std::option::Option<
+            vmod_c_kv__fini: Option<unsafe extern "C" fn(__objp: *mut *mut super::kv)>,
+            vmod_c_kv_set: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv,
@@ -123,7 +106,7 @@ mod multi_constructor {
                     arg_value: VCL_STRING,
                 ),
             >,
-            vmod_c_kv_get: ::std::option::Option<
+            vmod_c_kv_get: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv,
@@ -132,11 +115,11 @@ mod multi_constructor {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_kv_new: ::std::option::Option::Some(vmod_c_kv_new),
-            vmod_c_kv_new_fixed: ::std::option::Option::Some(vmod_c_kv_new_fixed),
-            vmod_c_kv__fini: ::std::option::Option::Some(vmod_c_kv__fini),
-            vmod_c_kv_set: ::std::option::Option::Some(vmod_c_kv_set),
-            vmod_c_kv_get: ::std::option::Option::Some(vmod_c_kv_get),
+            vmod_c_kv_new: Some(vmod_c_kv_new),
+            vmod_c_kv_new_fixed: Some(vmod_c_kv_new_fixed),
+            vmod_c_kv__fini: Some(vmod_c_kv__fini),
+            vmod_c_kv_set: Some(vmod_c_kv_set),
+            vmod_c_kv_get: Some(vmod_c_kv_get),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

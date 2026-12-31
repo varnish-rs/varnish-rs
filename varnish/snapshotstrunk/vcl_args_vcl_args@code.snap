@@ -15,7 +15,6 @@ mod vcl_args {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         unsafe extern "C" fn vmod_c_arg_vcl_backend(
             __ctx: *mut vrt_ctx,
             arg__backend: VCL_BACKEND,
@@ -24,12 +23,12 @@ mod vcl_args {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_arg_vcl_backend: ::std::option::Option<
+            vmod_c_arg_vcl_backend: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__backend: VCL_BACKEND),
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_arg_vcl_backend: ::std::option::Option::Some(vmod_c_arg_vcl_backend),
+            vmod_c_arg_vcl_backend: Some(vmod_c_arg_vcl_backend),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

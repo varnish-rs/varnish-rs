@@ -15,11 +15,13 @@ mod event4 {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         static PRIV_VCL_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"()".as_ptr(),
-            fini: ::std::option::Option::Some(vmod_priv::on_fini_per_vcl::<()>),
+            fini: Some({
+                use super::*;
+                ::varnish::ffi::vmod_priv::on_fini_per_vcl::<()>
+            }),
         };
         unsafe extern "C" fn vmod_c_on_event(
             __ctx: *mut vrt_ctx,
@@ -27,7 +29,10 @@ mod event4 {
             __ev: VclEvent,
         ) -> VCL_INT {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __obj_per_vcl = (*__vp).take_per_vcl::<()>();
+            let mut __obj_per_vcl = {
+                use super::*;
+                (*__vp).take_per_vcl::<()>()
+            };
             super::on_event(
                 &mut __ctx.raw.delivery_filters(&mut __obj_per_vcl.delivery_filters),
             );
@@ -37,7 +42,7 @@ mod event4 {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_on_event: ::std::option::Option<
+            vmod_c_on_event: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
@@ -46,7 +51,7 @@ mod event4 {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_on_event: ::std::option::Option::Some(vmod_c_on_event),
+            vmod_c_on_event: Some(vmod_c_on_event),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

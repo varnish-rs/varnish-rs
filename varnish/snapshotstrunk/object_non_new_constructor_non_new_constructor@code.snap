@@ -15,7 +15,6 @@ mod non_new_constructor {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         #[repr(C)]
         struct arg_vmod_non_new_constructor_kv_create {
             valid_arg_cap: c_char,
@@ -23,26 +22,22 @@ mod non_new_constructor {
         }
         unsafe extern "C" fn vmod_c_kv_create(
             __ctx: *mut vrt_ctx,
-            __objp: *mut *mut kv,
+            __objp: *mut *mut super::kv,
             __vcl_name: *const c_char,
             __args: *const arg_vmod_non_new_constructor_kv_create,
         ) {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let __result = ::std::boxed::Box::new(
+            let __result = Box::new(
                 super::kv::create(
-                    if __args.valid_arg_cap != 0 {
-                        __args.arg_cap.into()
-                    } else {
-                        ::std::option::Option::None
-                    },
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
                 ),
             );
-            *__objp = ::std::boxed::Box::into_raw(__result);
+            *__objp = Box::into_raw(__result);
         }
-        unsafe extern "C" fn vmod_c_kv__fini(__objp: *mut *mut kv) {
-            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
+        unsafe extern "C" fn vmod_c_kv__fini(__objp: *mut *mut super::kv) {
+            drop(Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_kv_get(
@@ -52,34 +47,27 @@ mod non_new_constructor {
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    __obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?,
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(__obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    ::std::default::Default::default()
+                    Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_kv_create: ::std::option::Option<
+            vmod_c_kv_create: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    __objp: *mut *mut kv,
+                    __objp: *mut *mut super::kv,
                     __vcl_name: *const c_char,
                     __args: *const arg_vmod_non_new_constructor_kv_create,
                 ),
             >,
-            vmod_c_kv__fini: ::std::option::Option<
-                unsafe extern "C" fn(__objp: *mut *mut kv),
-            >,
-            vmod_c_kv_get: ::std::option::Option<
+            vmod_c_kv__fini: Option<unsafe extern "C" fn(__objp: *mut *mut super::kv)>,
+            vmod_c_kv_get: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv,
@@ -88,9 +76,9 @@ mod non_new_constructor {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_kv_create: ::std::option::Option::Some(vmod_c_kv_create),
-            vmod_c_kv__fini: ::std::option::Option::Some(vmod_c_kv__fini),
-            vmod_c_kv_get: ::std::option::Option::Some(vmod_c_kv_get),
+            vmod_c_kv_create: Some(vmod_c_kv_create),
+            vmod_c_kv__fini: Some(vmod_c_kv__fini),
+            vmod_c_kv_get: Some(vmod_c_kv_get),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

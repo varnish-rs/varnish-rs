@@ -7,13 +7,13 @@ use proc_macro2::TokenStream;
 use quote::{quote, TokenStreamExt};
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
-use syn::{Item, ItemMod, Type};
+use syn::{Item, ItemMod};
 
 use crate::gen_enums::EnumProcessor;
 use crate::gen_func::FuncProcessor;
 use crate::gen_objects::ObjProcessor;
 use crate::model::{FuncInfo, ParamType, VmodInfo};
-use crate::names::{ForceCstr, Names, ToIdent};
+use crate::names::{parse_user_type, with_user_names, ForceCstr, Names, ToIdent};
 
 pub fn render_model(item_mod: ItemMod, info: &VmodInfo) -> TokenStream {
     // `varnish/full` forwards to `varnish-macros/full`, so this matches the vmod's own `varnish`
@@ -111,7 +111,7 @@ impl Generator {
     ) {
         let name = name.to_ident();
         // The type name is stored as a string, but we already validated we can parse it during the `parse` phase.
-        let ty_ident = syn::parse_str::<Type>(type_name).expect("Unable to parse second time");
+        let ty_ident = parse_user_type(type_name);
         let on_fini = if is_vcl_state {
             "on_fini_per_vcl".to_ident()
         } else {
@@ -119,11 +119,12 @@ impl Generator {
         };
         // Static methods to clean up the `vmod_priv` object's `T`
         let ty_name = type_name.force_cstr();
+        let fini = with_user_names(&quote! { ::varnish::ffi::vmod_priv::#on_fini::<#ty_ident> });
         tokens.push(quote! {
             static #name: vmod_priv_methods = vmod_priv_methods {
                 magic: VMOD_PRIV_METHODS_MAGIC,
                 type_: #ty_name.as_ptr(),
-                fini: ::std::option::Option::Some(vmod_priv::#on_fini::<#ty_ident>),
+                fini: Some(#fini),
             };
         });
     }
@@ -332,9 +333,7 @@ impl Generator {
                 use std::ptr::null;
                 use varnish::ffi::{#use_ffi_items};
                 use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-                // This hides the names of the prelude if the user's module has the same ones, so
-                // all the generated code must use full paths, like `::std::option::Option::Some`
-                use super::*;
+                // No `use super::*` here, see `with_user_names()`
 
                 #( #priv_structs )*
                 #( #enum_conversions )*

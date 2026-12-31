@@ -15,7 +15,6 @@ mod event {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         unsafe extern "C" fn vmod_c_on_event(
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
@@ -26,7 +25,7 @@ mod event {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_on_event: ::std::option::Option<
+            vmod_c_on_event: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
@@ -35,7 +34,7 @@ mod event {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_on_event: ::std::option::Option::Some(vmod_c_on_event),
+            vmod_c_on_event: Some(vmod_c_on_event),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

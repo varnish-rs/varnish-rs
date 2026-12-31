@@ -15,43 +15,50 @@ mod refcell_task_map {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"RefCell < Option < HashMap < String , String > > >".as_ptr(),
-            fini: ::std::option::Option::Some(
-                vmod_priv::on_fini::<RefCell<Option<HashMap<String, String>>>>,
-            ),
+            fini: Some({
+                use super::*;
+                ::varnish::ffi::vmod_priv::on_fini::<
+                    RefCell<Option<HashMap<String, String>>>,
+                >
+            }),
         };
         unsafe extern "C" fn vmod_c_with_map(
             __ctx: *mut vrt_ctx,
             arg_tsk: *mut vmod_priv,
         ) {
-            if (*arg_tsk).get_ref::<RefCell<Option<HashMap<String, String>>>>().is_none()
-            {
+            let __refcell_per_task = {
+                use super::*;
+                if (*arg_tsk)
+                    .get_ref::<RefCell<Option<HashMap<String, String>>>>()
+                    .is_none()
+                {
+                    (*arg_tsk)
+                        .put(
+                            ::std::boxed::Box::new(
+                                <RefCell<
+                                    Option<HashMap<String, String>>,
+                                > as ::std::default::Default>::default(),
+                            ),
+                            &self::PRIV_TASK_METHODS,
+                        );
+                }
                 (*arg_tsk)
-                    .put(
-                        ::std::boxed::Box::new(
-                            <RefCell<
-                                Option<HashMap<String, String>>,
-                            > as ::std::default::Default>::default(),
-                        ),
-                        &PRIV_TASK_METHODS,
-                    );
-            }
-            let __refcell_per_task = (*arg_tsk)
-                .get_ref::<RefCell<Option<HashMap<String, String>>>>()
-                .expect("vmod_priv RefCell was just initialized");
+                    .get_ref::<RefCell<Option<HashMap<String, String>>>>()
+                    .expect("vmod_priv RefCell was just initialized")
+            };
             super::with_map(__refcell_per_task)
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_with_map: ::std::option::Option<
+            vmod_c_with_map: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_with_map: ::std::option::Option::Some(vmod_c_with_map),
+            vmod_c_with_map: Some(vmod_c_with_map),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]
