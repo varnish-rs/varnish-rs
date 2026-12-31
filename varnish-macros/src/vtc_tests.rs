@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use proc_macro2 as pm2;
@@ -92,7 +92,7 @@ pub fn generate(input: pm2::TokenStream) -> pm2::TokenStream {
     }
 
     let debug = parsed.debug;
-    let mut used: HashMap<String, u32> = HashMap::new();
+    let mut used: HashSet<String> = HashSet::new();
     let mut entries: Vec<(Ident, String)> = Vec::with_capacity(matched.len());
     for p in &matched {
         let Some(stem) = p.file_stem().and_then(|s| s.to_str()) else {
@@ -113,14 +113,13 @@ pub fn generate(input: pm2::TokenStream) -> pm2::TokenStream {
             .into_compile_error();
         };
         let base = sanitize_ident(stem);
-        let n = used.entry(base.clone()).or_insert(0);
-        let suffix = if *n == 0 {
-            String::new()
-        } else {
-            format!("_{n}")
-        };
-        *n += 1;
-        let ident = Ident::new(&format!("vtc_{base}{suffix}"), pm2::Span::call_site());
+        let mut name = base.clone();
+        let mut n = 0;
+        while !used.insert(name.clone()) {
+            n += 1;
+            name = format!("{base}_{n}");
+        }
+        let ident = Ident::new(&format!("vtc_{name}"), pm2::Span::call_site());
         entries.push((ident, path_str.to_string()));
     }
 
