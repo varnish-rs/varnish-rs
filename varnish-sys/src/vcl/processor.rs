@@ -9,6 +9,7 @@ use std::ffi::{c_char, c_int, c_void, CStr};
 use std::ptr;
 
 use crate::ffi::{vdp_ctx, vfp_ctx, vfp_entry, vrt_ctx, VdpAction, VfpStatus};
+use crate::vcl::ctx::printf_precision;
 use crate::vcl::{Ctx, VclError};
 use crate::{ffi, validate_vfp_ctx, validate_vfp_entry};
 
@@ -244,7 +245,7 @@ impl DeliveryProcCtx<'_> {
                     self.raw.vsl,
                     ffi::VslTag::Error,
                     c"%.*s".as_ptr(),
-                    c_int::try_from(msg.len()).unwrap_or(c_int::MAX),
+                    printf_precision(msg.len()),
                     msg.as_ptr().cast::<c_char>(),
                 );
             }
@@ -436,7 +437,7 @@ impl FetchProcCtx<'_> {
             ffi::VFP_Error(
                 self.raw,
                 c"%.*s".as_ptr(),
-                c_int::try_from(msg.len()).unwrap_or(c_int::MAX),
+                printf_precision(msg.len()),
                 msg.as_ptr().cast::<c_char>(),
             );
         }
