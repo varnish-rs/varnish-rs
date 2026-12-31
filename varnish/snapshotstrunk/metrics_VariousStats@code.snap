@@ -6,3 +6,14 @@ unsafe impl varnish::VscMetric for VariousStats {
         cr#"{"version":"1","name":"VariousStats","oneliner":"VariousStats statistics","order":100,"docs":"","elements":4,"elem":{"flags":{"name":"flags","type":"bitmap","ctype":"uint64_t","level":"info","oneliner":"Some arbitrary bitmap","format":"bitmap","docs":"","index":24},"foo":{"name":"foo","type":"counter","ctype":"uint64_t","level":"info","oneliner":"Some arbitrary counter","format":"integer","docs":"","index":0},"memory":{"name":"memory","type":"gauge","ctype":"uint64_t","level":"debug","oneliner":"An arbitrary gauge with a longer description","format":"bytes","docs":"A more detailed description than the above oneliner could go here.","index":16},"temperature":{"name":"temperature","type":"gauge","ctype":"uint64_t","level":"info","oneliner":"Some arbitrary gauge","format":"integer","docs":"","index":8}}}"#
     }
 }
+const _: () = {
+    #[allow(dead_code, deprecated, clippy::all, clippy::pedantic)]
+    fn check() -> VariousStats {
+        VariousStats {
+            foo: ::std::sync::atomic::AtomicU64::new(0),
+            temperature: ::std::sync::atomic::AtomicU64::new(0),
+            memory: ::std::sync::atomic::AtomicU64::new(0),
+            flags: ::std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+};

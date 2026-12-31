@@ -1,0 +1,71 @@
+error: Invalid level value for field bad_level: Invalid level value 'bogus'. Must be one of: info, diag, debug
+ --> tests/fail/error_vsc_args.rs:7:15
+  |
+7 |     #[counter(level = "bogus")]
+  |               ^^^^^^^^^^^^^^^
+
+error: Invalid format value for field bad_format: Invalid format value 'bogus'. Must be one of: integer, duration, bytes
+  --> tests/fail/error_vsc_args.rs:10:13
+   |
+10 |     #[gauge(format = "bogus")]
+   |             ^^^^^^^^^^^^^^^^
+
+error: Field misspelled: unknown #[counter] argument, expected `level` or `format`
+  --> tests/fail/error_vsc_args.rs:13:15
+   |
+13 |     #[counter(lvl = "debug")]
+   |               ^^^
+
+error: Field unknown: unknown #[gauge] argument, expected `level` or `format`
+  --> tests/fail/error_vsc_args.rs:16:13
+   |
+16 |     #[gauge(foo)]
+   |             ^^^
+
+error: Field bitmap_format: #[bitmap] does not support format attribute (always uses 'bitmap' format)
+  --> tests/fail/error_vsc_args.rs:19:14
+   |
+19 |     #[bitmap(format = "bytes")]
+   |              ^^^^^^
+
+error: expected parentheses: #[counter(...)]
+  --> tests/fail/error_vsc_args.rs:22:15
+   |
+22 |     #[counter = "x"]
+   |               ^
+
+error: expected string literal
+  --> tests/fail/error_vsc_args.rs:25:23
+   |
+25 |     #[counter(level = debug)]
+   |                       ^^^^^
+
+error: Field repeated cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])
+  --> tests/fail/error_vsc_args.rs:29:5
+   |
+29 |     #[counter(lvl = "debug")]
+   |     ^
+
+error: Field repeated: unknown #[counter] argument, expected `level` or `format`
+  --> tests/fail/error_vsc_args.rs:29:15
+   |
+29 |     #[counter(lvl = "debug")]
+   |               ^^^
+
+error: Invalid level value for field several: Invalid level value 'bogus'. Must be one of: info, diag, debug
+  --> tests/fail/error_vsc_args.rs:32:15
+   |
+32 |     #[counter(level = "bogus", lvl = "debug", format = 3)]
+   |               ^^^^^^^^^^^^^^^
+
+error: Field several: unknown #[counter] argument, expected `level` or `format`
+  --> tests/fail/error_vsc_args.rs:32:32
+   |
+32 |     #[counter(level = "bogus", lvl = "debug", format = 3)]
+   |                                ^^^
+
+error: expected string literal
+  --> tests/fail/error_vsc_args.rs:32:56
+   |
+32 |     #[counter(level = "bogus", lvl = "debug", format = 3)]
+   |                                                        ^
