@@ -46,6 +46,7 @@ impl<Item, Suffix, Output> AsMut<[Item]> for WsBuffer<'_, Item, Suffix, Output> 
 impl<'ws, Item: Copy, Suffix, Output> WsBuffer<'ws, Item, Suffix, Output> {
     /// Internal method to create a new buffer
     pub(crate) unsafe fn new(ws: &'ws mut ffi::ws) -> VclResult<Self> {
+        let () = Self::ITEM_SIZE_CHECK;
         let reserved_space = ws.reserve_all() as usize;
         let raw_start = get_raw_start(ws);
 
@@ -92,7 +93,7 @@ impl<'ws, Item: Copy, Suffix, Output> WsBuffer<'ws, Item, Suffix, Output> {
 
 impl<Item, Suffix, Output> WsBuffer<'_, Item, Suffix, Output> {
     const ITEM_SIZE: usize = size_of::<Item>();
-    const _ITEM_SIZE_CHECK: () = assert!(
+    const ITEM_SIZE_CHECK: () = assert!(
         Self::ITEM_SIZE >= size_of::<u8>(),
         "size_of::<T>() must be at least 1 byte"
     );
