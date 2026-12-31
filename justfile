@@ -182,8 +182,18 @@ ci-coverage: env-info && \
     # ATTENTION: the full file path above is used in the CI workflow
     mkdir -p target/llvm-cov
 
+# Check each example on its own: in a workspace build, feature unification hides a missing feature.
+check-examples-alone:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for dir in examples/*/; do
+        pkg=$(basename "$dir")
+        echo "--------- Checking $pkg alone"
+        cargo check -p "$pkg" --all-targets
+    done
+
 # Run all tests as expected by CI
-ci-test: env-info test-fmt build clippy test && assert-git-is-clean
+ci-test: env-info test-fmt build clippy check-examples-alone test && assert-git-is-clean
 
 ci-test-trunk install_dir:
     #!/usr/bin/env bash

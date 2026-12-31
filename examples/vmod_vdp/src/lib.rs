@@ -1,7 +1,6 @@
 use std::ffi::CStr;
 
-use varnish::ffi::VdpAction;
-use varnish::vcl::{Ctx, DeliveryProcCtx, DeliveryProcessor, InitResult, PushResult};
+use varnish::vcl::{Ctx, DeliveryProcCtx, DeliveryProcessor, InitResult, PushResult, VdpAction};
 
 varnish::run_vtc_tests!("tests/*.vtc");
 

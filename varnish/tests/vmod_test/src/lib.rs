@@ -5,11 +5,10 @@ use std::io::Write;
 use std::net::TcpStream;
 use std::time::SystemTime;
 
-use varnish::ffi::VdpAction;
 use varnish::vcl::{
     Backend, BackendRef, Ctx, DeliveryProcCtx, DeliveryProcessor, Director, FetchProcCtx,
     FetchProcessor, HttpHeaders, InitResult, LogTag, ProbeResult, PullResult, PushResult,
-    StreamClose, VclBackend, VclDirector, VclError, VclResponse, VclResult,
+    StreamClose, VclBackend, VclDirector, VclError, VclResponse, VclResult, VdpAction,
 };
 use varnish::vmod;
 
