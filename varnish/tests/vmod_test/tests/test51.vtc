@@ -1,0 +1,22 @@
+varnishtest "Vsc::new() includes the terminating NUL in the metadata"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.nul = rustest.vsc_metadata_nul(req.http.workdir);
+    }
+} -start
+
+client c1 {
+    txreq -hdr "workdir: ${v1_name}"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.nul == "true"
+} -run

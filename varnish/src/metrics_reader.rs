@@ -137,7 +137,8 @@ impl<'a> MetricsReaderBuilder<'a> {
 
     /// Build the [`MetricsReader`], attaching to a running `varnishd` instance
     pub fn build(mut self) -> VclResult<MetricsReader<'a>> {
-        let ret = unsafe { ffi::VSM_Attach(self.vsm, 0) };
+        // -1: don't write progress dots while waiting
+        let ret = unsafe { ffi::VSM_Attach(self.vsm, -1) };
         if ret != 0 {
             let err = vsm_error(self.vsm);
             unsafe {
@@ -355,15 +356,18 @@ impl Metric<'_> {
     /// Gauges will fluctuate up and down, with multiple threads operating on them. As a result,
     /// their value can go below 0 and underflow. This function will prevent the value from
     /// wrapping around and just returns 0.
+    ///
+    /// Only a gauge above `i64::MAX` is turned into 0, like `varnishstat` does. Counters, bitmaps
+    /// and values of unknown semantics are returned as is.
     pub fn get_clamped_value(&self) -> u64 {
         // # Safety
         // the pointer is valid as long as VSC exist, and
         // Stats::update() isn't called (which uses `&mut self`)
         let v = unsafe { *self.value };
-        if i64::try_from(v).is_ok() {
-            v
-        } else {
+        if self.semantics == Semantics::Gauge && i64::try_from(v).is_err() {
             0
+        } else {
+            v
         }
     }
 }
@@ -397,5 +401,31 @@ impl MetricsReader<'_> {
         let added = std::mem::take(&mut self.internal.added);
         let deleted = std::mem::take(&mut self.internal.deleted);
         (added, deleted)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_gauges_are_clamped() {
+        let value = 1_u64 << 63;
+        for (semantics, expected) in [
+            (Semantics::Gauge, 0),
+            (Semantics::Counter, value),
+            (Semantics::Bitmap, value),
+            (Semantics::Unknown, value),
+        ] {
+            let metric = Metric {
+                value: &raw const value,
+                name: "",
+                short_desc: "",
+                long_desc: "",
+                semantics,
+                format: MetricFormat::Unknown,
+            };
+            assert_eq!(metric.get_clamped_value(), expected, "{semantics:?}");
+        }
     }
 }

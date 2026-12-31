@@ -36,3 +36,11 @@ fn test02() {
         "/tests/test02.vtc"
     )));
 }
+
+#[test]
+fn test03() {
+    run_vtc(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/test03.vtc"
+    )));
+}

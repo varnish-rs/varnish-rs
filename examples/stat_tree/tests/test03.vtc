@@ -1,0 +1,4 @@
+varnishtest "stat_tree: nothing is written to stdin while waiting for varnishd"
+
+shell -err -expect "Could not get hold of varnishd" {${stat_tree} -n ${tmpdir}/nope -t 2 0>${tmpdir}/stdin 2>&1}
+shell {test ! -s ${tmpdir}/stdin}
