@@ -7,7 +7,7 @@ This is a small collection of vmods, written using the [varnish crate](https://c
 - [vmod_object](vmod_object): how to map a vmod object into a rust equivalent
 - [vmod_timestamp](vmod_timestamp): use of a `PRIV_TASK`, and of a raw `VCL_DURATION` argument to accept negative durations
 - [vmod_infiniteloop](vmod_infiniteloop): access regular C structures
-- [vmod_native_backend](vmod_native_backend): define your own backend
+- [vmod_native_backend](vmod_native_backend): create native Varnish backends
 - [vmod_simple_backend](vmod_simple_backend): a backend that sends a fixed response string
 - [vmod_round_robin](vmod_round_robin): a director that picks backends in round-robin order
 - [vmod_event](vmod_event): be notified when the vmod is loaded/discarded and store information

@@ -8,8 +8,8 @@
 //! workspace is usually the easiest store available.
 //!
 //! **Note:** unless you know what you are doing, you should probably just use the automatic type
-//! conversion provided by [`crate::vcl::convert`], or store things in
-//! [`crate::vcl::vpriv::VPriv`].
+//! conversion provided by [`crate::vcl::convert`], or store things in a `#[shared_per_task]` or
+//! `#[shared_per_vcl]` argument.
 
 #[cfg(not(feature = "full"))]
 use std::ffi::c_char;
@@ -353,8 +353,7 @@ mod full {
         /// Allocate workspace free memory as a temporary vector-like buffer
         /// until [`WsTempBuffer::finish()`] is called.  The buffer is not intended
         /// to be returned to Varnish, but may be shared among context users.
-        /// The buffer is returned as a `&'ws [T]` to allow mutable access,
-        /// while tying the lifetime to the workspace.
+        /// `finish()` returns a `&'ws [T]`, tied to the lifetime of the workspace.
         ///
         /// `T` can't be a zero-sized type:
         ///
@@ -436,7 +435,7 @@ mod full {
         }
 
         /// Return a pointer to the underlying C ws struct. As usual, the caller needs to ensure that
-        /// self doesn't outlive the returned pointer.
+        /// the pointer doesn't outlive self, and that self isn't moved.
         pub fn as_ptr(&mut self) -> *mut ffi::ws {
             ptr::from_mut::<ffi::ws>(&mut self.c_ws)
         }

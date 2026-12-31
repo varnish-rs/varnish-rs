@@ -14,9 +14,10 @@ Reading `bereq`'s body from `VclBackend::get_response`: `Ctx::req_body`/`req_bod
 
 ## Real usage — read these examples alongside this code
 
-- `examples/vmod_native_backend`, `examples/vmod_simple_backend` — implement `VclBackend`/`VclResponse` directly.
+- `examples/vmod_simple_backend` — implements `VclBackend`/`VclResponse` directly.
 - `examples/vmod_echo_backend` — same, plus reads/forwards `bereq`'s body via `Ctx::req_body`.
 - `examples/vmod_round_robin` — director picking among multiple backends.
+- `examples/vmod_native_backend` — uses `NativeBackendBuilder`, implements neither trait.
 
 ## Gotcha
 

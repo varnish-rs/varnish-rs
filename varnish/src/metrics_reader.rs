@@ -52,7 +52,7 @@ pub struct MetricsReaderBuilder<'a> {
 }
 
 impl<'a> MetricsReaderBuilder<'a> {
-    /// Create a new `VSCBuilder`
+    /// Create a new `MetricsReaderBuilder`
     #[expect(clippy::new_without_default)] // TODO: consider implementing
     pub fn new() -> Self {
         unsafe {
@@ -95,7 +95,7 @@ impl<'a> MetricsReaderBuilder<'a> {
         .expect("string constructed from f64 cannot contain null bytes");
 
         // # Safety
-        // we just created this string, no point to double-check it for nul bytes
+        // `arg` is a valid C string that outlives the call
         unsafe {
             // TODO: document why this can fail, and if we should return an error
             // TODO: Document why using `self.vsm` here, and `self.vsc` in the other `VSM_Arg` calls
@@ -347,7 +347,7 @@ impl Metric<'_> {
     pub fn get_raw_value(&self) -> u64 {
         // # Safety
         // the pointer is valid as long as the VSC exist, and
-        // Stats::update() isn't called (which uses `&mut self`)
+        // MetricsReader::update() isn't called (which uses `&mut self`)
         unsafe { *self.value }
     }
 
@@ -362,7 +362,7 @@ impl Metric<'_> {
     pub fn get_clamped_value(&self) -> u64 {
         // # Safety
         // the pointer is valid as long as VSC exist, and
-        // Stats::update() isn't called (which uses `&mut self`)
+        // MetricsReader::update() isn't called (which uses `&mut self`)
         let v = unsafe { *self.value };
         if self.semantics == Semantics::Gauge && i64::try_from(v).is_err() {
             0
@@ -378,13 +378,13 @@ impl MetricsReader<'_> {
     /// Names are not necessarily unique, so instead, statistics are tracked using `usize` handle
     /// that can help you track which ones (dis)appeared during a [`MetricsReader::update()`] call.
     ///
-    /// The C API guarantees we can access all the `Stat` in the `HashMap`, until the next `update`
+    /// The C API guarantees we can access all the `Metric` in the `HashMap`, until the next `update`
     /// call, so the `rust` API mirrors this here.
     pub fn stats(&self) -> &HashMap<usize, Metric<'_>> {
         &self.internal.points
     }
 
-    /// Update the list of `Stat` we have access to
+    /// Update the list of `Metric` we have access to
     ///
     /// You must call this function at least once to get access to any data (otherwise you'll just
     /// get an empty `HashMap`).

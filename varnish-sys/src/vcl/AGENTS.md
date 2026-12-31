@@ -10,7 +10,7 @@ Re-exported whole as `varnish::vcl`. Wraps raw Varnish C structs with checked, m
 - `convert.rs` (large) — Rust ⇄ `VCL_*` conversion traits. **Macro-generated code depends on these directly** — changing a trait here ripples into `varnish-macros` codegen.
 - `ctx.rs` — `Ctx`, `Req`, `TestCtx`, `PerVclState<T>`, `log()`. Main request-context wrapper around `vrt_ctx`. Has unit tests. Also holds `Ctx::cached_req_body()` (client `req` body, cached-only, returns `Vec<&[u8]>`) and `Ctx::req_body_state()`/`Ctx::req_body()` + `BodyState` enum (a generic `Write`-based pair that reads the request body from *either* context — `bereq`'s body from a backend context, or `req`'s body directly from client context, e.g. `vcl_recv` — mirrors `body_status_t`/`V1F_SendReq` in Varnish itself). The backend-context branch calls into `backend/`'s `sc_to_ptr`/`StreamClose` for `doclose` bookkeeping, despite living in this file, not `backend/backend_main.rs`. Reading an uncached body directly (client or backend) consumes it exactly once — `Ctx::req_body`'s doc comment covers the tradeoff and shows how to check `BodyState::Cached` first.
 - `error.rs` — VCL error type.
-- `http.rs` — `HttpHeaders`, header iteration. **Assumes UTF-8, panics otherwise** (issue #4, known not fixed).
+- `http.rs` — `HttpHeaders`, header iteration. Header values may be non-UTF-8 (`StrOrBytes`); a non-UTF-8 name **panics** (issue #4, known not fixed).
 - `probe.rs` — `Probe`/`CowProbe`/`Request`, backend health checks.
 - `processor.rs` — `DeliveryProcessor`/`FetchProcessor` traits, `FetchFilters`/`DeliveryFilters`, `new_vdp`/`new_vfp`. Backs `examples/vmod_vdp`, `vmod_vfp`.
 - `str_or_bytes.rs` — `StrOrBytes<'a>` enum.

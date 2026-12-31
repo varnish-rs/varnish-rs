@@ -264,7 +264,7 @@ pub trait FetchProcessor: Sized {
     fn name() -> &'static CStr;
     /// Create a new processor, possibly using knowledge from the pipeline
     fn new(vrt_ctx: &mut Ctx, vfp_ctx: &mut FetchProcCtx) -> InitResult<Self>;
-    /// Write data into `buf`, generally using `VFP_Suck` to collect data from the previous
+    /// Write data into `buf`, generally using [`FetchProcCtx::pull`] to collect data from the previous
     /// processor.
     fn pull(&mut self, ctx: &mut FetchProcCtx, buf: &mut [u8]) -> PullResult;
 }

@@ -32,10 +32,24 @@ impl VclBackend<NativeVclResponseShim> for NativeVclBackendShim {
     }
 }
 
-/// `NativeBackend` can be created by a [`NativeBackendBuilder`] to implement IP or UDS backends.
+/// A native Varnish backend created via `VRT_new_backend()`
 ///
-/// Once created, you will generated only use it to create a [`BackendRef`] to return to the VCL.
+/// It wraps a regular Varnish backend (the kind you'd normally define in VCL)
+/// but created dynamically from Rust code. Unlike custom backends, which allow you
+/// to implement backend logic in Rust, `NativeBackend` creates a standard HTTP/1
+/// backend that connects to a real server.
 ///
+/// Use [`NativeBackendBuilder`] to construct instances with a fluent API.
+///
+/// # Example
+///
+/// ```ignore
+/// let backend = NativeBackendBuilder::new_ip(c"my_backend", "127.0.0.1:8080".parse()?)
+///     .connect_timeout(Duration::from_secs(5))
+///     .build(ctx)?;
+///
+/// let backend_ref = backend.as_ref();
+/// ```
 pub type NativeBackend = Backend<NativeVclBackendShim, NativeVclResponseShim>;
 /// Placeholder response implementation for native Varnish backends.
 ///
@@ -76,9 +90,8 @@ impl<S: VclBackend<T>, T: VclResponse> Backend<S, T> {
         &self.inner
     }
 
-    /// Create a new builder, wrapping the `inner` structure (that implements [`VclBackend`]),
-    /// calling the backend `backend_id`. If the backend has a probe attached to it, set `has_probe` to
-    /// true.
+    /// Create a new backend of type `backend_type`, named `backend_id`, wrapping `be`. If it has a
+    /// probe, set `has_probe` to true.
     pub fn new(
         ctx: &mut Ctx,
         backend_type: &str,
@@ -147,7 +160,7 @@ pub trait VclBackend<T: VclResponse> {
     /// - fill the response headers (`ctx.http_beresp`)
     /// - possibly return a [`VclResponse`] object that will generate the response body
     ///
-    /// If this function returns a `Ok(_)` without having set the method and protocol of
+    /// If this function returns a `Ok(_)` without having set the status and protocol of
     /// `ctx.http_beresp`, we'll default to `HTTP/1.1 200 OK`
     fn get_response(&self, _ctx: &mut Ctx) -> Result<Option<T>, VclError>;
 
@@ -235,7 +248,7 @@ pub trait VclResponse {
     /// cached and, without streaming, the client gets a 503.
     ///
     /// `.read()` will never be called on an empty buffer, and the implementer must return the
-    /// number of bytes written (which therefore must be less than the buffer size). A larger count
+    /// number of bytes written (which therefore must be at most the buffer size). A larger count
     /// fails the fetch.
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, VclError> {
         let _ = buf;
@@ -339,24 +352,6 @@ pub(crate) fn sc_to_ptr(sc: StreamClose) -> ffi::stream_close_t {
     }
 }
 
-/// A native Varnish backend created via `VRT_new_backend()`
-///
-/// It wraps a regular Varnish backend (the kind you'd normally define in VCL)
-/// but created dynamically from Rust code. Unlike custom backends, which allow you
-/// to implement backend logic in Rust, `NativeBackend` creates a standard HTTP/1
-/// backend that connects to a real server.
-///
-/// Use [`NativeBackendBuilder`] to construct instances with a fluent API.
-///
-/// # Example
-///
-/// ```ignore
-/// let backend = NativeBackendBuilder::new_ip(c"my_backend", "127.0.0.1:8080".parse()?)
-///     .connect_timeout(Duration::from_secs(5))
-///     .build(ctx)?;
-///
-/// let backend_ref = backend.as_ref();
-/// ```
 /// Internal enum to store the backend endpoint type
 #[derive(Debug, Clone, Copy)]
 enum BackendEndpoint<'a> {
@@ -451,7 +446,7 @@ impl<'a> NativeBackendBuilder<'a> {
     builder_setter!(
         connect_timeout,
         std::time::Duration,
-        " Set the connection timeout to the backend. Negative will count as 0s.
+        " Set the connection timeout to the backend.
         Native backends pool their connections, meaning that connecting may not
         be necessary for all request."
     );

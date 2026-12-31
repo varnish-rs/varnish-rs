@@ -28,7 +28,7 @@ impl txt {
     }
 
     /// Convert the `txt` struct to a `&[u8]`.
-    /// We want to explicitly differentiate between empty (`None`) and null (`Some([])`) strings.
+    /// We want to explicitly differentiate between null (`None`) and empty (`Some([])`) strings.
     #[expect(clippy::wrong_self_convention)] // TODO: drop Copy trait for txt?
     pub fn to_slice(&self) -> Option<&[u8]> {
         if self.b.is_null() {

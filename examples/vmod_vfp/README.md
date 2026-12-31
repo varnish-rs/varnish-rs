@@ -8,9 +8,9 @@
 -->
 # Varnish Module (VMOD) `vfp`
 
-Manipulate `resp.body`
+Manipulate `beresp.body`
 
-Varnish Fetch Processors allow a vmod writer to insert themselves into a delivery
+Varnish Fetch Processors allow a vmod writer to insert themselves into a fetch
 pipeline and alter an object body as it is being received from the backend.
 In this vmod, we simply lowercase the ascii letters using a filter processor (VFP) named "lower".
 

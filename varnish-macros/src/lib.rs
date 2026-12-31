@@ -29,7 +29,8 @@ pub(crate) type ProcResult<T> = Result<T, Errors>;
 /// All tests for the proc-macro crate must be part of the crate itself
 /// because the tests must call functions not tagged with the `#[proc_macro_attribute]`,
 /// but the current proc-macro limitation does not allow these functions to be exported.
-/// The only real shortcoming of this approach is that we must add each test file to `tests/mod.rs`
+/// Each `.rs` fixture in `varnish/tests/pass`, `pass_full` and `pass_ffi` is picked up by a glob in
+/// `tests.rs`.
 #[cfg(test)]
 mod tests;
 
@@ -49,20 +50,22 @@ mod tests;
 ///
 /// The `#[vmod]` attribute can only be applied to a module. All `pub` functions in that module
 /// are exported as VMOD functions. `impl` blocks export their `pub` methods as VMOD object
-/// methods; `pub fn new(...)` is treated as the object constructor.
+/// methods; one that returns `Self` or `Result<Self, _>` is an object constructor, whatever its
+/// name.
 ///
 /// # Special function attributes
 ///
 /// ## `#[event]`
 ///
 /// Marks a function as a VCL event handler. Called by Varnish on `Load`, `Warm`, `Cold`, and
-/// `Discard` events. The function may accept an `Event` argument, a `&Ctx` or `&mut Ctx`
-/// argument, and any number of `#[shared_per_vcl]` arguments, in any order. All are optional.
+/// `Discard` events. The function may accept an `Event` argument, a reference to a `Ctx` or a
+/// `Workspace` (`&` or `&mut`), one `#[shared_per_vcl]` argument, and `&mut FetchFilters` and
+/// `&mut DeliveryFilters` ones, in any order. All are optional.
 ///
 /// ## `#[restrict(scope, ...)]`
 ///
 /// Restricts which VCL subroutines may call this function. A violation is a **VCL compile
-/// error**, not a runtime panic. Cannot be used on `#[event]` functions.
+/// error**, not a runtime panic. Cannot be used on `#[event]` functions or constructors.
 ///
 /// Valid individual scopes: `vcl_recv`, `vcl_pass`, `vcl_hash`, `vcl_purge`, `vcl_miss`,
 /// `vcl_hit`, `vcl_deliver`, `vcl_synth`, `vcl_pipe`, `vcl_backend_fetch`,
@@ -92,7 +95,7 @@ mod tests;
 /// ## `#[shared_per_task]`
 ///
 /// Applied to a function argument to share state across all calls within a single
-/// request/task. The value is created on first use and dropped when the task ends — it does
+/// request/task. The value is dropped when the task ends: it does
 /// not outlive the request. This maps to `PRIV_TASK` in C VMODs.
 ///
 /// The type must be one of:
@@ -100,7 +103,8 @@ mod tests;
 /// - `&mut Option<Box<T>>` — mutable access, value initialized to `None` on first call
 /// - `&RefCell<Option<T>>` — interior-mutable access, useful for vmods calling subroutines.
 ///
-/// Only one `T` type is allowed per VMOD.
+/// Only one `T` type is allowed per VMOD, and `&RefCell<Option<T>>` can't be mixed with the other
+/// two forms.
 ///
 /// ```rust,ignore
 /// # use varnish::vmod;
@@ -163,7 +167,7 @@ mod tests;
 ///
 /// Marks a constructor parameter that will receive the name given to the object in VCL
 /// (e.g. `new myobj = myvmod.mytype()` passes `"myobj"`). Useful for logging and
-/// identification. Only valid on object constructors (`pub fn new`), at most once per
+/// identification. Only valid on object constructors, at most once per
 /// constructor. The type must be `&str` or `&CStr`.
 ///
 /// ```rust,ignore
@@ -180,6 +184,14 @@ mod tests;
 ///     }
 /// }
 /// ```
+///
+/// # Other attributes
+///
+/// - `#[default(value)]` on an argument: its value when VCL omits it. A literal, or
+///   `MyEnum::MyVariant` for an enum.
+/// - `#[required]` on an `Option<...>` argument that can be `NULL` (strings, probes, IPs,
+///   backends): VCL can't omit it, and `None` means `NULL`.
+/// - `#[vcl_rename(name)]` on a function, method or constructor: its name in VCL.
 ///
 /// # `docs` attribute
 ///
