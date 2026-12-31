@@ -22,7 +22,7 @@ Which libvarnish versions each `varnish-rs` release supports: see the table in [
 
 Use `just` (install: `cargo install just`). Key recipes:
 
-- `just build` / `just test` — needs real `varnishapi` installed (pkg-config finds it, or set `VARNISH_INCLUDE_PATHS=path1:path2`, assumes latest version if used).
+- `just build` / `just test` — needs real `varnishapi` installed (pkg-config finds it, or set `VARNISH_INCLUDE_PATHS=path1:path2`, version read from `vmod_abi.h`).
 - `just bless` — regen insta snapshots + trybuild `.stderr` for current Varnish version (`-p varnish-macros -p varnish`).
 - `just bless-all` — same, across all supported versions via Docker.
 - `just docker-run <version>` — multi-version dev container, state cached in `docker/.cache/<version>`.

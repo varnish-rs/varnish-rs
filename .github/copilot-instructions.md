@@ -15,7 +15,7 @@ This is **varnish-rs**, a Rust framework for building Varnish Cache VMODs (modul
 The supported Varnish versions are listed in the [README](../README.md#requirements); trunk is tested too. Version detection happens at build time:
 
 - `varnish-sys/build.rs` detects installed libvarnish version via `pkg-config` and sets `DEP_VARNISHAPI_VERSION_NUMBER`
-- For non-standard installs, use `VARNISH_INCLUDE_PATHS=/path1:/path2` (assumes latest version)
+- For non-standard installs, use `VARNISH_INCLUDE_PATHS=/path1:/path2` (version read from `vmod_abi.h`, latest assumed if not found)
 
 ### Snapshot-Based Testing
 

@@ -46,7 +46,7 @@ Before v0.1.0, this library relied on a specific version of `libvarnish`. Since 
 * To get a list of available commands, run `just`.
 * To run tests, use `just test`.
 
-It is recommended if your `varnish` headers are installed where `pkg-config` can find them.  If not, you can set the `VARNISH_INCLUDE_PATHS` environment variable to a colon-separated list of paths to search, but note that `build.rs` script cannot detect `libvarnish` version, and assumes the latest.
+It is recommended if your `varnish` headers are installed where `pkg-config` can find them.  If not, you can set the `VARNISH_INCLUDE_PATHS` environment variable to a colon-separated list of paths to search. The `build.rs` script then reads the `libvarnish` version from `vmod_abi.h`, and assumes the latest supported one, with a warning, if it finds none.
 
 ```
 VARNISH_INCLUDE_PATHS=/my/custom/libpath:/my/other/custom/libpath cargo build
