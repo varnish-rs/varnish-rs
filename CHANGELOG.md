@@ -57,16 +57,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The error returned by a `DeliveryProcessor::new()` (`InitResult::Err`) is now logged as `Error: Delivery filter <name> failed to open: <error>`, before Varnish's generic `Failure to push processors`; it was dropped. A delivery processor whose `new()` failed no longer risks panicking the child when Varnish cleans up the pipeline ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - An error returned by `VclResponse::read()` now fails the fetch, and is logged as `FetchError` instead of `Error`. Before, Varnish treated the truncated body as complete: it cached it and served it as a 200 ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 
-## [0.8.0](https://github.com/gquintard/varnish-rs-fork/compare/varnish-sys-v0.7.2...varnish-sys-v0.8.0) - 2026-09-21
+## [0.8.0](https://github.com/varnish-rs/varnish-rs/compare/v0.7.2...v0.8.0) - 2026-09-21
 
 ### Other
 
 - update varnish-sys/bindings.for-doc
 - compile on both 9.0 and 9.1
-- Fix CI: clippy lint, snapshot flakes, and Varnish-trunk build ([#322](https://github.com/gquintard/varnish-rs-fork/pull/322))
-- Blocklist libc runtime symbols from bindgen output ([#319](https://github.com/gquintard/varnish-rs-fork/pull/319))
-- Add Ctx::response_buffer() and vmod_synthbuffer example ([#316](https://github.com/gquintard/varnish-rs-fork/pull/316))
-- Add Ctx::subroutine() to expose the currently executing VCL subroutine ([#315](https://github.com/gquintard/varnish-rs-fork/pull/315))
+- Fix CI: clippy lint, snapshot flakes, and Varnish-trunk build ([#322](https://github.com/varnish-rs/varnish-rs/pull/322))
+- Blocklist libc runtime symbols from bindgen output ([#319](https://github.com/varnish-rs/varnish-rs/pull/319))
+- Add Ctx::response_buffer() and vmod_synthbuffer example ([#316](https://github.com/varnish-rs/varnish-rs/pull/316))
+- Add Ctx::subroutine() to expose the currently executing VCL subroutine ([#315](https://github.com/varnish-rs/varnish-rs/pull/315))
 
 ### Added
 
@@ -77,7 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generate docs for `#[restrict(...)]`-decorated vmod functions, and show `(optional)`/`(optional, default: ...)` for optional and defaulted arguments instead of bracket notation ([#317](https://github.com/varnish-rs/varnish-rs/pull/317))
 
-## [0.7.2](https://github.com/varnish-rs/varnish-rs/compare/varnish-sys-v0.7.1...varnish-sys-v0.7.2) - 2026-08-10
+## [0.7.2](https://github.com/varnish-rs/varnish-rs/compare/v0.7.1...v0.7.2) - 2026-08-10
 
 ### Added
 
@@ -88,13 +88,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix build against syn 3 / darling 0.24 / prettyplease 0.3 ([#313](https://github.com/varnish-rs/varnish-rs/pull/313))
 
-## [0.7.1](https://github.com/varnish-rs/varnish-rs/compare/varnish-sys-v0.7.0...varnish-sys-v0.7.1)
+## [0.7.1](https://github.com/varnish-rs/varnish-rs/compare/v0.7.0...v0.7.1)
 
 ### Other
 
 - Add new Acl type ([#297](https://github.com/varnish-rs/varnish-rs/pull/297))
 
-## [0.7.0](https://github.com/varnish-rs/varnish-rs/compare/varnish-sys-v0.6.0...varnish-sys-v0.7.0) - 2026-06-11
+## [0.7.0](https://github.com/varnish-rs/varnish-rs/compare/v0.6.0...v0.7.0) - 2026-06-11
 
 ### Fixed
 
@@ -117,7 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add test for blob_copy ([#279](https://github.com/varnish-rs/varnish-rs/pull/279))
 - [internal] cleanup version_after_v6 blocks ([#262](https://github.com/varnish-rs/varnish-rs/pull/262))
 
-## [0.6.0](https://github.com/varnish-rs/varnish-rs/compare/varnish-sys-v0.5.5...varnish-sys-v0.6.0) - 2026-03-23
+## [0.6.0](https://github.com/varnish-rs/varnish-rs/compare/v0.5.5...v0.6.0) - 2026-03-23
 
 ### Other
 
@@ -131,7 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add set_url() method to HttpHeaders ([#250](https://github.com/varnish-rs/varnish-rs/pull/250))
 - allow VCL_BLOB arguments as &[u8] ([#239](https://github.com/varnish-rs/varnish-rs/pull/239))
 
-## [0.5.5](https://github.com/varnish-rs/varnish-rs/compare/varnish-sys-v0.5.4...varnish-sys-v0.5.5) - 2025-09-18
+## [0.5.5](https://github.com/varnish-rs/varnish-rs/compare/v0.5.4...v0.5.5) - 2025-09-18
 
 ### Other
 
@@ -140,7 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix readme vmod example links ([#224](https://github.com/varnish-rs/varnish-rs/pull/224))
 - CI fixes
 
-## [0.5.4](https://github.com/varnish-rs/varnish-rs/compare/varnish-sys-v0.5.3...varnish-sys-v0.5.4) - 2025-07-06
+## [0.5.4](https://github.com/varnish-rs/varnish-rs/compare/v0.5.3...v0.5.4) - 2025-07-06
 
 ### Other
 
