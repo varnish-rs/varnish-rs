@@ -393,6 +393,7 @@ mod full {
         /// Retrieve the cached request body as a list of byte slices.
         ///
         /// Returns slices pointing into the workspace; each slice is a contiguous chunk of the body.
+        /// Chunks are never empty: an empty body gives an empty `Vec`.
         /// Fails if the body has not been cached (i.e. `std.cache_req_body()` was not called in VCL
         /// before this subroutine ran).
         pub fn cached_req_body(&mut self) -> Result<Vec<&'a [u8]>, VclError> {
@@ -402,6 +403,10 @@ mod full {
                 ptr: *const c_void,
                 len: isize,
             ) -> c_int {
+                // VRB_Iterate() may call with (NULL, 0), which from_raw_parts() does not accept
+                if ptr.is_null() || len <= 0 {
+                    return 0;
+                }
                 let v = priv_
                     .cast::<Vec<&[u8]>>()
                     .as_mut()
@@ -649,15 +654,17 @@ mod full {
         /// `struct vsb *`: building a synthetic response body (`vcl_synth`) or a
         /// backend error page (`vcl_backend_error`).
         ///
-        /// Returns `Err` if called from any other subroutine.
+        /// Returns `Err` if called from any other subroutine, or outside of any subroutine (e.g. in
+        /// backend callbacks).
         ///
         /// # Panics
         /// Panics if `specific` is null or isn't a VSB even though the
         /// subroutine check passed — that would mean the crate's understanding
         /// of Varnish's contract is wrong, not a recoverable misuse by the caller.
         pub fn response_buffer(&mut self) -> VclResult<Buffer<'_>> {
-            match self.subroutine() {
-                Id::Synth | Id::BackendError => {
+            // not `self.subroutine()`: it panics when `method` is 0, as in backend callbacks
+            match Id::from_bitfield(self.raw.method) {
+                Some(Id::Synth | Id::BackendError) => {
                     Ok(Buffer::from_ptr(self.raw.specific.cast::<ffi::vsb>()))
                 }
                 _ => Err(
@@ -783,6 +790,13 @@ mod full {
             let mut ctx = test_ctx.ctx();
             assert_eq!(ctx.subroutine(), Id::Recv);
             assert!(ctx.response_buffer().is_err());
+        }
+
+        #[test]
+        fn response_buffer_without_subroutine_errs() {
+            let mut test_ctx = TestCtx::new(100);
+            assert_eq!(test_ctx.vrt_ctx.method, 0);
+            assert!(test_ctx.ctx().response_buffer().is_err());
         }
 
         #[test]

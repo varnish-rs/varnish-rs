@@ -1,0 +1,25 @@
+varnishtest "cached_req_body() with an empty cached body"
+
+server s1 {} -start
+
+varnish v1 -vcl+backend {
+    import std;
+    import rustest from "${vmod}";
+
+    sub vcl_recv {
+        std.cache_req_body(50b);
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.body = "<" + rustest.req_body() + ">";
+    }
+} -start
+
+client c1 {
+    txreq -method "POST" -nolen -hdr "Transfer-encoding: chunked"
+    chunkedlen 0
+    rxresp
+    expect resp.status == 200
+    expect resp.http.body == "<>"
+} -run
