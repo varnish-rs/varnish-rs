@@ -1,0 +1,26 @@
+varnishtest "enum arguments are checked when the VCL is compiled"
+
+varnish v1 -errvcl {Wrong enum value.  Expected one of:} {
+    import enums from "${vmod}";
+    backend be none;
+    sub vcl_recv {
+        set req.http.foo = enums.change_case("Foo", Upper);
+    }
+}
+
+# START is a value of another enum of the same vmod
+varnish v1 -errvcl {Wrong enum value.  Expected one of:} {
+    import enums from "${vmod}";
+    backend be none;
+    sub vcl_recv {
+        set req.http.foo = enums.change_case("Foo", START);
+    }
+}
+
+varnish v1 -errvcl {Argument 'to' missing} {
+    import enums from "${vmod}";
+    backend be none;
+    sub vcl_recv {
+        set req.http.foo = enums.change_case("Foo");
+    }
+}

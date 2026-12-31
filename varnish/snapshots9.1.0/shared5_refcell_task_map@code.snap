@@ -19,7 +19,9 @@ mod refcell_task_map {
         static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"RefCell < Option < HashMap < String , String > > >".as_ptr(),
-            fini: Some(vmod_priv::on_fini::<RefCell<Option<HashMap<String, String>>>>),
+            fini: ::std::option::Option::Some(
+                vmod_priv::on_fini::<RefCell<Option<HashMap<String, String>>>>,
+            ),
         };
         unsafe extern "C" fn vmod_c_with_map(
             __ctx: *mut vrt_ctx,
@@ -44,12 +46,12 @@ mod refcell_task_map {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_with_map: Option<
+            vmod_c_with_map: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_with_map: Some(vmod_c_with_map),
+            vmod_c_with_map: ::std::option::Option::Some(vmod_c_with_map),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

@@ -27,13 +27,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_acl(__ctx: *mut vrt_ctx) -> VCL_ACL {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_acl()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_acl()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_backend(__ctx: *mut vrt_ctx) -> VCL_BACKEND {
@@ -41,13 +42,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_backend(__ctx: *mut vrt_ctx) -> VCL_BACKEND {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_backend()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_backend()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_blob(__ctx: *mut vrt_ctx) -> VCL_BLOB {
@@ -55,13 +57,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_blob(__ctx: *mut vrt_ctx) -> VCL_BLOB {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_blob()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_blob()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_body(__ctx: *mut vrt_ctx) -> VCL_BODY {
@@ -69,13 +72,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_body(__ctx: *mut vrt_ctx) -> VCL_BODY {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_body()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_body()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_bool(__ctx: *mut vrt_ctx) -> VCL_BOOL {
@@ -83,13 +87,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_bool(__ctx: *mut vrt_ctx) -> VCL_BOOL {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_bool()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_bool()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_bytes(__ctx: *mut vrt_ctx) -> VCL_BYTES {
@@ -97,13 +102,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_bytes(__ctx: *mut vrt_ctx) -> VCL_BYTES {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_bytes()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_bytes()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_duration(__ctx: *mut vrt_ctx) -> VCL_DURATION {
@@ -111,13 +117,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_duration(__ctx: *mut vrt_ctx) -> VCL_DURATION {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_duration()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_duration()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_enum(__ctx: *mut vrt_ctx) -> VCL_ENUM {
@@ -125,13 +132,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_enum(__ctx: *mut vrt_ctx) -> VCL_ENUM {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_enum()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_enum()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_header(__ctx: *mut vrt_ctx) -> VCL_HEADER {
@@ -139,13 +147,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_header(__ctx: *mut vrt_ctx) -> VCL_HEADER {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_header()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_header()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_http(__ctx: *mut vrt_ctx) -> VCL_HTTP {
@@ -153,13 +162,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_http(__ctx: *mut vrt_ctx) -> VCL_HTTP {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_http()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_http()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_instance(__ctx: *mut vrt_ctx) -> VCL_INSTANCE {
@@ -170,13 +180,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_int(__ctx: *mut vrt_ctx) -> VCL_INT {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_int()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_int()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_ip(__ctx: *mut vrt_ctx) -> VCL_IP {
@@ -184,13 +195,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_ip(__ctx: *mut vrt_ctx) -> VCL_IP {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_ip()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_ip()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_probe(__ctx: *mut vrt_ctx) -> VCL_PROBE {
@@ -198,13 +210,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_probe(__ctx: *mut vrt_ctx) -> VCL_PROBE {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_probe()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_probe()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_real(__ctx: *mut vrt_ctx) -> VCL_REAL {
@@ -212,13 +225,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_real(__ctx: *mut vrt_ctx) -> VCL_REAL {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_real()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_real()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_regex(__ctx: *mut vrt_ctx) -> VCL_REGEX {
@@ -226,13 +240,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_regex(__ctx: *mut vrt_ctx) -> VCL_REGEX {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_regex()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_regex()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_stevedore(__ctx: *mut vrt_ctx) -> VCL_STEVEDORE {
@@ -240,13 +255,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_stevedore(__ctx: *mut vrt_ctx) -> VCL_STEVEDORE {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_stevedore()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_stevedore()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_strands(__ctx: *mut vrt_ctx) -> VCL_STRANDS {
@@ -254,13 +270,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_strands(__ctx: *mut vrt_ctx) -> VCL_STRANDS {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_strands()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_strands()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_string(__ctx: *mut vrt_ctx) -> VCL_STRING {
@@ -268,13 +285,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_string(__ctx: *mut vrt_ctx) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_string()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_string()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_sub(__ctx: *mut vrt_ctx) -> VCL_SUB {
@@ -282,13 +300,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_sub(__ctx: *mut vrt_ctx) -> VCL_SUB {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_sub()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_sub()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_time(__ctx: *mut vrt_ctx) -> VCL_TIME {
@@ -296,13 +315,14 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_time(__ctx: *mut vrt_ctx) -> VCL_TIME {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_time()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_time()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_val_vcl(__ctx: *mut vrt_ctx) -> VCL_VCL {
@@ -310,175 +330,196 @@ mod vcl_returns {
         }
         unsafe extern "C" fn vmod_c_res_vcl(__ctx: *mut vrt_ctx) -> VCL_VCL {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::res_vcl()?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::res_vcl()?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_arg_vcl_backend: Option<
+            vmod_c_arg_vcl_backend: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__backend: VCL_BACKEND),
             >,
-            vmod_c_val_acl: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ACL>,
-            vmod_c_res_acl: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ACL>,
-            vmod_c_val_backend: Option<
+            vmod_c_val_acl: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ACL,
+            >,
+            vmod_c_res_acl: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ACL,
+            >,
+            vmod_c_val_backend: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BACKEND,
             >,
-            vmod_c_res_backend: Option<
+            vmod_c_res_backend: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BACKEND,
             >,
-            vmod_c_val_blob: Option<
+            vmod_c_val_blob: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BLOB,
             >,
-            vmod_c_res_blob: Option<
+            vmod_c_res_blob: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BLOB,
             >,
-            vmod_c_val_body: Option<
+            vmod_c_val_body: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BODY,
             >,
-            vmod_c_res_body: Option<
+            vmod_c_res_body: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BODY,
             >,
-            vmod_c_val_bool: Option<
+            vmod_c_val_bool: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BOOL,
             >,
-            vmod_c_res_bool: Option<
+            vmod_c_res_bool: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BOOL,
             >,
-            vmod_c_val_bytes: Option<
+            vmod_c_val_bytes: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BYTES,
             >,
-            vmod_c_res_bytes: Option<
+            vmod_c_res_bytes: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_BYTES,
             >,
-            vmod_c_val_duration: Option<
+            vmod_c_val_duration: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_DURATION,
             >,
-            vmod_c_res_duration: Option<
+            vmod_c_res_duration: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_DURATION,
             >,
-            vmod_c_val_enum: Option<
+            vmod_c_val_enum: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ENUM,
             >,
-            vmod_c_res_enum: Option<
+            vmod_c_res_enum: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_ENUM,
             >,
-            vmod_c_val_header: Option<
+            vmod_c_val_header: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_HEADER,
             >,
-            vmod_c_res_header: Option<
+            vmod_c_res_header: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_HEADER,
             >,
-            vmod_c_val_http: Option<
+            vmod_c_val_http: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_HTTP,
             >,
-            vmod_c_res_http: Option<
+            vmod_c_res_http: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_HTTP,
             >,
-            vmod_c_val_instance: Option<
+            vmod_c_val_instance: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INSTANCE,
             >,
-            vmod_c_val_int: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT>,
-            vmod_c_res_int: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT>,
-            vmod_c_val_ip: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_IP>,
-            vmod_c_res_ip: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_IP>,
-            vmod_c_val_probe: Option<
+            vmod_c_val_int: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
+            >,
+            vmod_c_res_int: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
+            >,
+            vmod_c_val_ip: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_IP,
+            >,
+            vmod_c_res_ip: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_IP,
+            >,
+            vmod_c_val_probe: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_PROBE,
             >,
-            vmod_c_res_probe: Option<
+            vmod_c_res_probe: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_PROBE,
             >,
-            vmod_c_val_real: Option<
+            vmod_c_val_real: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_REAL,
             >,
-            vmod_c_res_real: Option<
+            vmod_c_res_real: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_REAL,
             >,
-            vmod_c_val_regex: Option<
+            vmod_c_val_regex: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_REGEX,
             >,
-            vmod_c_res_regex: Option<
+            vmod_c_res_regex: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_REGEX,
             >,
-            vmod_c_val_stevedore: Option<
+            vmod_c_val_stevedore: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_STEVEDORE,
             >,
-            vmod_c_res_stevedore: Option<
+            vmod_c_res_stevedore: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_STEVEDORE,
             >,
-            vmod_c_val_strands: Option<
+            vmod_c_val_strands: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_STRANDS,
             >,
-            vmod_c_res_strands: Option<
+            vmod_c_res_strands: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_STRANDS,
             >,
-            vmod_c_val_string: Option<
+            vmod_c_val_string: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_STRING,
             >,
-            vmod_c_res_string: Option<
+            vmod_c_res_string: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_STRING,
             >,
-            vmod_c_val_sub: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_SUB>,
-            vmod_c_res_sub: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_SUB>,
-            vmod_c_val_time: Option<
+            vmod_c_val_sub: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_SUB,
+            >,
+            vmod_c_res_sub: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_SUB,
+            >,
+            vmod_c_val_time: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_TIME,
             >,
-            vmod_c_res_time: Option<
+            vmod_c_res_time: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_TIME,
             >,
-            vmod_c_val_vcl: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_VCL>,
-            vmod_c_res_vcl: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_VCL>,
+            vmod_c_val_vcl: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_VCL,
+            >,
+            vmod_c_res_vcl: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_VCL,
+            >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_arg_vcl_backend: Some(vmod_c_arg_vcl_backend),
-            vmod_c_val_acl: Some(vmod_c_val_acl),
-            vmod_c_res_acl: Some(vmod_c_res_acl),
-            vmod_c_val_backend: Some(vmod_c_val_backend),
-            vmod_c_res_backend: Some(vmod_c_res_backend),
-            vmod_c_val_blob: Some(vmod_c_val_blob),
-            vmod_c_res_blob: Some(vmod_c_res_blob),
-            vmod_c_val_body: Some(vmod_c_val_body),
-            vmod_c_res_body: Some(vmod_c_res_body),
-            vmod_c_val_bool: Some(vmod_c_val_bool),
-            vmod_c_res_bool: Some(vmod_c_res_bool),
-            vmod_c_val_bytes: Some(vmod_c_val_bytes),
-            vmod_c_res_bytes: Some(vmod_c_res_bytes),
-            vmod_c_val_duration: Some(vmod_c_val_duration),
-            vmod_c_res_duration: Some(vmod_c_res_duration),
-            vmod_c_val_enum: Some(vmod_c_val_enum),
-            vmod_c_res_enum: Some(vmod_c_res_enum),
-            vmod_c_val_header: Some(vmod_c_val_header),
-            vmod_c_res_header: Some(vmod_c_res_header),
-            vmod_c_val_http: Some(vmod_c_val_http),
-            vmod_c_res_http: Some(vmod_c_res_http),
-            vmod_c_val_instance: Some(vmod_c_val_instance),
-            vmod_c_val_int: Some(vmod_c_val_int),
-            vmod_c_res_int: Some(vmod_c_res_int),
-            vmod_c_val_ip: Some(vmod_c_val_ip),
-            vmod_c_res_ip: Some(vmod_c_res_ip),
-            vmod_c_val_probe: Some(vmod_c_val_probe),
-            vmod_c_res_probe: Some(vmod_c_res_probe),
-            vmod_c_val_real: Some(vmod_c_val_real),
-            vmod_c_res_real: Some(vmod_c_res_real),
-            vmod_c_val_regex: Some(vmod_c_val_regex),
-            vmod_c_res_regex: Some(vmod_c_res_regex),
-            vmod_c_val_stevedore: Some(vmod_c_val_stevedore),
-            vmod_c_res_stevedore: Some(vmod_c_res_stevedore),
-            vmod_c_val_strands: Some(vmod_c_val_strands),
-            vmod_c_res_strands: Some(vmod_c_res_strands),
-            vmod_c_val_string: Some(vmod_c_val_string),
-            vmod_c_res_string: Some(vmod_c_res_string),
-            vmod_c_val_sub: Some(vmod_c_val_sub),
-            vmod_c_res_sub: Some(vmod_c_res_sub),
-            vmod_c_val_time: Some(vmod_c_val_time),
-            vmod_c_res_time: Some(vmod_c_res_time),
-            vmod_c_val_vcl: Some(vmod_c_val_vcl),
-            vmod_c_res_vcl: Some(vmod_c_res_vcl),
+            vmod_c_arg_vcl_backend: ::std::option::Option::Some(vmod_c_arg_vcl_backend),
+            vmod_c_val_acl: ::std::option::Option::Some(vmod_c_val_acl),
+            vmod_c_res_acl: ::std::option::Option::Some(vmod_c_res_acl),
+            vmod_c_val_backend: ::std::option::Option::Some(vmod_c_val_backend),
+            vmod_c_res_backend: ::std::option::Option::Some(vmod_c_res_backend),
+            vmod_c_val_blob: ::std::option::Option::Some(vmod_c_val_blob),
+            vmod_c_res_blob: ::std::option::Option::Some(vmod_c_res_blob),
+            vmod_c_val_body: ::std::option::Option::Some(vmod_c_val_body),
+            vmod_c_res_body: ::std::option::Option::Some(vmod_c_res_body),
+            vmod_c_val_bool: ::std::option::Option::Some(vmod_c_val_bool),
+            vmod_c_res_bool: ::std::option::Option::Some(vmod_c_res_bool),
+            vmod_c_val_bytes: ::std::option::Option::Some(vmod_c_val_bytes),
+            vmod_c_res_bytes: ::std::option::Option::Some(vmod_c_res_bytes),
+            vmod_c_val_duration: ::std::option::Option::Some(vmod_c_val_duration),
+            vmod_c_res_duration: ::std::option::Option::Some(vmod_c_res_duration),
+            vmod_c_val_enum: ::std::option::Option::Some(vmod_c_val_enum),
+            vmod_c_res_enum: ::std::option::Option::Some(vmod_c_res_enum),
+            vmod_c_val_header: ::std::option::Option::Some(vmod_c_val_header),
+            vmod_c_res_header: ::std::option::Option::Some(vmod_c_res_header),
+            vmod_c_val_http: ::std::option::Option::Some(vmod_c_val_http),
+            vmod_c_res_http: ::std::option::Option::Some(vmod_c_res_http),
+            vmod_c_val_instance: ::std::option::Option::Some(vmod_c_val_instance),
+            vmod_c_val_int: ::std::option::Option::Some(vmod_c_val_int),
+            vmod_c_res_int: ::std::option::Option::Some(vmod_c_res_int),
+            vmod_c_val_ip: ::std::option::Option::Some(vmod_c_val_ip),
+            vmod_c_res_ip: ::std::option::Option::Some(vmod_c_res_ip),
+            vmod_c_val_probe: ::std::option::Option::Some(vmod_c_val_probe),
+            vmod_c_res_probe: ::std::option::Option::Some(vmod_c_res_probe),
+            vmod_c_val_real: ::std::option::Option::Some(vmod_c_val_real),
+            vmod_c_res_real: ::std::option::Option::Some(vmod_c_res_real),
+            vmod_c_val_regex: ::std::option::Option::Some(vmod_c_val_regex),
+            vmod_c_res_regex: ::std::option::Option::Some(vmod_c_res_regex),
+            vmod_c_val_stevedore: ::std::option::Option::Some(vmod_c_val_stevedore),
+            vmod_c_res_stevedore: ::std::option::Option::Some(vmod_c_res_stevedore),
+            vmod_c_val_strands: ::std::option::Option::Some(vmod_c_val_strands),
+            vmod_c_res_strands: ::std::option::Option::Some(vmod_c_res_strands),
+            vmod_c_val_string: ::std::option::Option::Some(vmod_c_val_string),
+            vmod_c_res_string: ::std::option::Option::Some(vmod_c_res_string),
+            vmod_c_val_sub: ::std::option::Option::Some(vmod_c_val_sub),
+            vmod_c_res_sub: ::std::option::Option::Some(vmod_c_res_sub),
+            vmod_c_val_time: ::std::option::Option::Some(vmod_c_val_time),
+            vmod_c_res_time: ::std::option::Option::Some(vmod_c_res_time),
+            vmod_c_val_vcl: ::std::option::Option::Some(vmod_c_val_vcl),
+            vmod_c_res_vcl: ::std::option::Option::Some(vmod_c_res_vcl),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

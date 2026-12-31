@@ -19,7 +19,7 @@ mod obj2 {
         static PRIV_VCL_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"PerVcl".as_ptr(),
-            fini: Some(vmod_priv::on_fini_per_vcl::<PerVcl>),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini_per_vcl::<PerVcl>),
         };
         #[repr(C)]
         struct arg_vmod_obj2_Obj1_obj1 {
@@ -37,17 +37,21 @@ mod obj2 {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let mut __obj_per_vcl = (*__args.__vp).take_per_vcl::<PerVcl>();
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::Obj1::obj1(
                     &mut __obj_per_vcl.user_data,
-                    if __args.valid_arg_val != 0 { __args.arg_val.into() } else { None },
+                    if __args.valid_arg_val != 0 {
+                        __args.arg_val.into()
+                    } else {
+                        ::std::option::Option::None
+                    },
                 ),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__args.__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj1__fini(__objp: *mut *mut Obj1) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_Obj2_obj2(
@@ -58,14 +62,14 @@ mod obj2 {
             arg_val: VCL_INT,
         ) {
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::Obj2::obj2(&mut __obj_per_vcl.user_data, arg_val.into()),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj2__fini(__objp: *mut *mut Obj2) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         #[repr(C)]
@@ -85,18 +89,22 @@ mod obj2 {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let mut __obj_per_vcl = (*__args.__vp).take_per_vcl::<PerVcl>();
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::Obj3::obj3(
                     &mut __ctx,
                     &mut __obj_per_vcl.user_data,
-                    if __args.valid_arg_val != 0 { __args.arg_val.into() } else { None },
+                    if __args.valid_arg_val != 0 {
+                        __args.arg_val.into()
+                    } else {
+                        ::std::option::Option::None
+                    },
                 ),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__args.__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj3__fini(__objp: *mut *mut Obj3) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_Obj4_obj4(
@@ -108,23 +116,23 @@ mod obj2 {
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = (*__vp).take_per_vcl::<PerVcl>();
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::Obj4::obj4(
                     &mut __ctx,
                     &mut __obj_per_vcl.user_data,
                     arg_val.into(),
                 ),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj4__fini(__objp: *mut *mut Obj4) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_Obj1_obj1: Option<
+            vmod_c_Obj1_obj1: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj1,
@@ -132,8 +140,10 @@ mod obj2 {
                     __args: *const arg_vmod_obj2_Obj1_obj1,
                 ),
             >,
-            vmod_c_Obj1__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj1)>,
-            vmod_c_Obj2_obj2: Option<
+            vmod_c_Obj1__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj1),
+            >,
+            vmod_c_Obj2_obj2: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj2,
@@ -142,8 +152,10 @@ mod obj2 {
                     arg_val: VCL_INT,
                 ),
             >,
-            vmod_c_Obj2__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj2)>,
-            vmod_c_Obj3_obj3: Option<
+            vmod_c_Obj2__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj2),
+            >,
+            vmod_c_Obj3_obj3: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj3,
@@ -151,8 +163,10 @@ mod obj2 {
                     __args: *const arg_vmod_obj2_Obj3_obj3,
                 ),
             >,
-            vmod_c_Obj3__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj3)>,
-            vmod_c_Obj4_obj4: Option<
+            vmod_c_Obj3__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj3),
+            >,
+            vmod_c_Obj4_obj4: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj4,
@@ -161,17 +175,19 @@ mod obj2 {
                     arg_val: VCL_INT,
                 ),
             >,
-            vmod_c_Obj4__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj4)>,
+            vmod_c_Obj4__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj4),
+            >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_Obj1_obj1: Some(vmod_c_Obj1_obj1),
-            vmod_c_Obj1__fini: Some(vmod_c_Obj1__fini),
-            vmod_c_Obj2_obj2: Some(vmod_c_Obj2_obj2),
-            vmod_c_Obj2__fini: Some(vmod_c_Obj2__fini),
-            vmod_c_Obj3_obj3: Some(vmod_c_Obj3_obj3),
-            vmod_c_Obj3__fini: Some(vmod_c_Obj3__fini),
-            vmod_c_Obj4_obj4: Some(vmod_c_Obj4_obj4),
-            vmod_c_Obj4__fini: Some(vmod_c_Obj4__fini),
+            vmod_c_Obj1_obj1: ::std::option::Option::Some(vmod_c_Obj1_obj1),
+            vmod_c_Obj1__fini: ::std::option::Option::Some(vmod_c_Obj1__fini),
+            vmod_c_Obj2_obj2: ::std::option::Option::Some(vmod_c_Obj2_obj2),
+            vmod_c_Obj2__fini: ::std::option::Option::Some(vmod_c_Obj2__fini),
+            vmod_c_Obj3_obj3: ::std::option::Option::Some(vmod_c_Obj3_obj3),
+            vmod_c_Obj3__fini: ::std::option::Option::Some(vmod_c_Obj3__fini),
+            vmod_c_Obj4_obj4: ::std::option::Option::Some(vmod_c_Obj4_obj4),
+            vmod_c_Obj4__fini: ::std::option::Option::Some(vmod_c_Obj4__fini),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

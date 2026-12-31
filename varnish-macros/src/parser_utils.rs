@@ -1,5 +1,6 @@
 use proc_macro2::Ident;
 use quote::quote;
+use syn::ext::IdentExt as _;
 use syn::Expr::Lit;
 use syn::Lit::Str;
 use syn::Meta::NameValue;
@@ -113,6 +114,11 @@ pub fn as_slice_ty(ty: &Type) -> Option<&Type> {
         return Some(&slice.elem);
     }
     None
+}
+
+/// Check if `ident` is `name`: with or without `r#`, it's the same one for the compiler
+pub fn is_same_name(ident: &Ident, name: &str) -> bool {
+    ident.unraw() == name.strip_prefix("r#").unwrap_or(name)
 }
 
 /// Try to get the ident of a simple type, or return None if it's not a simple type.

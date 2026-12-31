@@ -19,12 +19,12 @@ mod arg_names {
         static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"i64".as_ptr(),
-            fini: Some(vmod_priv::on_fini::<i64>),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini::<i64>),
         };
         static PRIV_VCL_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"i64".as_ptr(),
-            fini: Some(vmod_priv::on_fini_per_vcl::<i64>),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini_per_vcl::<i64>),
         };
         unsafe extern "C" fn vmod_c_mandatory(
             __ctx: *mut vrt_ctx,
@@ -50,19 +50,22 @@ mod arg_names {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
                     super::optional(
                         __args.arg_type.into(),
                         if __args.valid_arg_default != 0 {
                             __args.arg_default.into()
                         } else {
-                            None
+                            ::std::option::Option::None
                         },
                         if __args.valid_arg_static != 0 {
                             __args.arg_static.try_into()?
                         } else {
-                            None
+                            ::std::option::Option::None
                         },
                     ),
                 )
@@ -86,7 +89,11 @@ mod arg_names {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             super::flag(
-                if __args.valid_arg_n != 0 { __args.arg_n.into() } else { None },
+                if __args.valid_arg_n != 0 {
+                    __args.arg_n.into()
+                } else {
+                    ::std::option::Option::None
+                },
                 __args.arg_valid_n.into(),
             )
         }
@@ -112,9 +119,13 @@ mod arg_names {
                     .as_ref()
                     .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                     .and_then(|v| v.get_user_data()),
-                if __args.valid_arg_type != 0 { __args.arg_type.into() } else { None },
+                if __args.valid_arg_type != 0 {
+                    __args.arg_type.into()
+                } else {
+                    ::std::option::Option::None
+                },
             );
-            if let Some(obj) = __obj_per_task {
+            if let ::std::option::Option::Some(obj) = __obj_per_task {
                 (*__args.arg_static).put(obj, &PRIV_TASK_METHODS);
             }
             __result
@@ -135,21 +146,21 @@ mod arg_names {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let mut __obj_per_vcl = (*__args.__vp).take_per_vcl::<i64>();
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::Obj::new(
                     &mut __obj_per_vcl.user_data,
                     if __args.valid_arg_type != 0 {
                         __args.arg_type.into()
                     } else {
-                        None
+                        ::std::option::Option::None
                     },
                 ),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
             (*__args.__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
         }
         unsafe extern "C" fn vmod_c_Obj__fini(__objp: *mut *mut Obj) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         #[repr(C)]
@@ -173,13 +184,13 @@ mod arg_names {
                     if __args.valid_arg_static != 0 {
                         __args.arg_static.into()
                     } else {
-                        None
+                        ::std::option::Option::None
                     },
                 )
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_mandatory: Option<
+            vmod_c_mandatory: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     arg_type: VCL_INT,
@@ -187,25 +198,25 @@ mod arg_names {
                     arg_static: VCL_INT,
                 ),
             >,
-            vmod_c_optional: Option<
+            vmod_c_optional: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __args: *const arg_vmod_arg_names_optional,
                 ),
             >,
-            vmod_c_flag: Option<
+            vmod_c_flag: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __args: *const arg_vmod_arg_names_flag,
                 ),
             >,
-            vmod_c_shared: Option<
+            vmod_c_shared: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __args: *const arg_vmod_arg_names_shared,
                 ),
             >,
-            vmod_c_Obj_new: Option<
+            vmod_c_Obj_new: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut Obj,
@@ -213,8 +224,10 @@ mod arg_names {
                     __args: *const arg_vmod_arg_names_Obj_new,
                 ),
             >,
-            vmod_c_Obj__fini: Option<unsafe extern "C" fn(__objp: *mut *mut Obj)>,
-            vmod_c_Obj_method: Option<
+            vmod_c_Obj__fini: ::std::option::Option<
+                unsafe extern "C" fn(__objp: *mut *mut Obj),
+            >,
+            vmod_c_Obj_method: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::Obj,
@@ -223,13 +236,13 @@ mod arg_names {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_mandatory: Some(vmod_c_mandatory),
-            vmod_c_optional: Some(vmod_c_optional),
-            vmod_c_flag: Some(vmod_c_flag),
-            vmod_c_shared: Some(vmod_c_shared),
-            vmod_c_Obj_new: Some(vmod_c_Obj_new),
-            vmod_c_Obj__fini: Some(vmod_c_Obj__fini),
-            vmod_c_Obj_method: Some(vmod_c_Obj_method),
+            vmod_c_mandatory: ::std::option::Option::Some(vmod_c_mandatory),
+            vmod_c_optional: ::std::option::Option::Some(vmod_c_optional),
+            vmod_c_flag: ::std::option::Option::Some(vmod_c_flag),
+            vmod_c_shared: ::std::option::Option::Some(vmod_c_shared),
+            vmod_c_Obj_new: ::std::option::Option::Some(vmod_c_Obj_new),
+            vmod_c_Obj__fini: ::std::option::Option::Some(vmod_c_Obj__fini),
+            vmod_c_Obj_method: ::std::option::Option::Some(vmod_c_Obj_method),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

@@ -227,6 +227,7 @@
 /// | `std::time::SystemTime` | `VCL_TIME` |
 /// | `&str` | `VCL_STRING` |
 /// | `&[u8]` | `VCL_BLOB` |
+/// | [an enum of your vmod](#enums) | `VCL_ENUM` |
 /// | `Option<CowProbe>` | `VCL_PROBE` (`full` only) |
 /// | `Option<Probe>` | `VCL_PROBE` (`full` only) |
 /// | `Option<std::net::SocketAddr>` | `VCL_IP` (`full` only) |
@@ -259,6 +260,47 @@
 ///     Duration::try_from_secs_f64(secs.abs()).map_err(|e| format!("abs: {e}"))
 /// }
 /// ```
+///
+/// ## Enums
+///
+/// An `ENUM` argument accepts only some names, written without quotes in VCL. Any other name is an error when the VCL is compiled, your function never gets it.
+///
+/// To get one, declare a `pub enum` **inside** the `#[varnish::vmod]` module, and use it as the type of an argument. Its variants can't have fields or a `#[cfg]`, and each of them is one of the names. If VCL needs another name than Rust, add `#[vcl_rename(...)]` to the variant. VCL can leave out an argument with a `#[default(...)]`, which then has that value:
+///
+/// ```rust
+/// #[varnish::vmod]
+/// mod text {
+///     /// The case to convert a string to
+///     #[derive(Debug, Clone, Copy)]
+///     pub enum Case {
+///         /// `Foo Bar` becomes `foo bar`
+///         #[vcl_rename(LOWER)]
+///         Lower,
+///         /// `Foo Bar` becomes `FOO BAR`
+///         #[vcl_rename(UPPER)]
+///         Upper,
+///     }
+///
+///     /// Convert a string to lower case, or to another one
+///     pub fn change_case(s: &str, #[default(Case::Lower)] to: Case) -> String {
+///         match to {
+///             Case::Lower => s.to_lowercase(),
+///             Case::Upper => s.to_uppercase(),
+///         }
+///     }
+/// }
+/// ```
+///
+/// ```vcl
+/// set resp.http.lower = text.change_case("Foo Bar");
+/// set resp.http.upper = text.change_case("Foo Bar", UPPER);
+/// ```
+///
+/// The module only holds what VCL can see, so these are compile errors:
+/// - an enum that isn't the type of any argument
+/// - an `impl` block for an enum, `impl Display for Case` for instance: put it outside of the module
+///
+/// You can check [vmod_enum](https://github.com/varnish-rs/varnish-rs/tree/main/examples/vmod_enum) for a complete example.
 ///
 /// ## Context
 ///
@@ -518,8 +560,8 @@ pub mod ffi {
     // This list must match the `use_ffi_items` in generator.rs
     pub use varnish_sys::ffi::{
         vmod_data, vmod_priv, vmod_priv_methods, vrt_ctx, VMOD_ABI_Version, VclEvent,
-        VARNISH_RS_FULL_ABI, VCL_ACL, VCL_BACKEND, VCL_BLOB, VCL_BOOL, VCL_DURATION, VCL_INT,
-        VCL_IP, VCL_MET_BACKEND_ERROR, VCL_MET_BACKEND_FETCH, VCL_MET_BACKEND_REFRESH,
+        VARNISH_RS_FULL_ABI, VCL_ACL, VCL_BACKEND, VCL_BLOB, VCL_BOOL, VCL_DURATION, VCL_ENUM,
+        VCL_INT, VCL_IP, VCL_MET_BACKEND_ERROR, VCL_MET_BACKEND_FETCH, VCL_MET_BACKEND_REFRESH,
         VCL_MET_BACKEND_RESPONSE, VCL_MET_DELIVER, VCL_MET_FINI, VCL_MET_HASH, VCL_MET_HIT,
         VCL_MET_INIT, VCL_MET_MISS, VCL_MET_PASS, VCL_MET_PIPE, VCL_MET_PURGE, VCL_MET_RECV,
         VCL_MET_SYNTH, VCL_MET_TASK_B, VCL_MET_TASK_C, VCL_MET_TASK_H, VCL_PROBE, VCL_REAL,

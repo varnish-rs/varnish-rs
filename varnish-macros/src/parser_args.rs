@@ -6,11 +6,12 @@ use syn::{ext::IdentExt as _, FnArg, GenericArgument, Lit, Meta, Pat, PatType, T
 use crate::errors::error;
 use crate::model::FuncType::{Constructor, Event, Function, Method};
 use crate::model::{
-    FuncType, OutputTy, ParamInfo, ParamKind, ParamTy, ParamType, ParamTypeInfo, SharedTypes,
+    EnumInfo, EnumVariantInfo, FuncType, OutputTy, ParamInfo, ParamKind, ParamTy, ParamType,
+    ParamTypeInfo, SharedTypes,
 };
 use crate::parser_utils::{
     as_box_type, as_one_gen_arg, as_option_type, as_ref_cell_type, as_ref_mut_ty, as_ref_ty,
-    as_simple_ty, as_slice_ty, parse_and_rm_doc, parse_shared_mut, parse_shared_ref,
+    as_simple_ty, as_slice_ty, is_same_name, parse_and_rm_doc, parse_shared_mut, parse_shared_ref,
     parse_shared_ref_cell, remove_attr,
 };
 
@@ -21,8 +22,10 @@ use crate::ProcResult;
 /// Parser state for a function parser. This is not part of the model, but helps with error detection.
 #[derive(Debug, Default)]
 #[expect(clippy::struct_excessive_bools)]
-pub struct FuncStatus {
+pub struct FuncStatus<'a> {
     func_type: FuncType,
+    /// The enums declared in the vmod
+    enums: &'a [EnumInfo],
     has_ctx_or_ws: bool,
     has_shared_per_task: bool,
     has_shared_per_vcl: bool,
@@ -32,10 +35,11 @@ pub struct FuncStatus {
     has_delivery_filters: bool,
 }
 
-impl FuncStatus {
-    pub fn new(func_type: FuncType) -> Self {
+impl<'a> FuncStatus<'a> {
+    pub fn new(func_type: FuncType, enums: &'a [EnumInfo]) -> Self {
         Self {
             func_type,
+            enums,
             ..Default::default()
         }
     }
@@ -193,6 +197,7 @@ impl ParamType {
         } else if as_simple_ty(arg_ty)
             .as_ref()
             .is_some_and(|ident| *ident == "Event")
+            && EnumInfo::find(status.enums, arg_ty).is_none()
         {
             only_in! { Event, "Event parameters are only allowed in event handlers. Try adding `#[event]` to this function." }
             unique! { has_event, "Event param is allowed only once in a function args list" }
@@ -250,8 +255,8 @@ impl ParamType {
         } else {
             // Only standard types left, possibly optional
             not_in! { Event, "Event functions can only have `Ctx`, `#[event] Event`, and `#[shared_per_vcl] &mut Option<Box<T>>` arguments." }
-            let Some((opt, arg_ty)) = ParamTy::try_parse_or_optional(arg_ty) else {
-                error! {"unsupported argument type" }
+            let Some((opt, arg_ty)) = ParamTy::try_parse_or_optional(arg_ty, status.enums) else {
+                error! { "unsupported argument type. If this is an enum, declare it inside this `mod`, and use it as `MyEnum` or `Option<MyEnum>`" }
             };
             if !opt && arg_ty.must_be_optional() {
                 error! { "This type of argument must be declared as optional with `Option<...>`" }
@@ -259,7 +264,7 @@ impl ParamType {
             if let Some(msg) = arg_ty.unavailable_reason() {
                 error! { &msg }
             }
-            let default = Self::get_arg_opts(pat_ty, arg_ty)?;
+            let default = Self::get_arg_opts(pat_ty, &arg_ty)?;
             let has_required = Self::get_required_attr(pat_ty)?;
             let opt = if has_required {
                 if !opt {
@@ -279,13 +284,23 @@ impl ParamType {
     }
 
     /// Try to get the default value from the #[default(...)] attribute on an argument
-    fn get_arg_opts(pat_ty: &mut PatType, arg_type: ParamTy) -> ProcResult<Value> {
+    fn get_arg_opts(pat_ty: &mut PatType, arg_type: &ParamTy) -> ProcResult<Value> {
         let Some(arg) = remove_attr(&mut pat_ty.attrs, "default") else {
             return Ok(Value::Null);
         };
         let Meta::List(arg) = arg.meta else {
             Err(error(&pat_ty, "Unexpected #[default(...)] attribute"))?
         };
+        if let ParamTy::Enum(info) = arg_type {
+            let Some(variant) = arg.parse_args().ok().and_then(|v| info.find_variant(&v)) else {
+                let msg = format!(
+                    "Default value must be a variant of `{0}`, written as `{0}::MyVariant`",
+                    info.ident
+                );
+                Err(error(&pat_ty, &msg))?
+            };
+            return Ok(Value::String(variant.vcl_name.clone()));
+        }
         let arg = NestedMeta::parse_meta_list(arg.tokens)?;
         let [NestedMeta::Lit(lit)] = arg.as_slice() else {
             Err(error(&pat_ty, "Default value must be a literal value"))?
@@ -373,13 +388,38 @@ impl ParamInfo {
     }
 }
 
+impl EnumInfo {
+    /// Find the enum that `ty` is, if it's one of `enums`
+    pub fn find<'a>(enums: &'a [Self], ty: &Type) -> Option<&'a Self> {
+        let ident = as_simple_ty(ty)?;
+        enums.iter().find(|e| is_same_name(ident, &e.ident))
+    }
+
+    /// Find a variant by its Rust path: `MyEnum::MyVariant`
+    fn find_variant(&self, path: &syn::Path) -> Option<&EnumVariantInfo> {
+        let mut idents = path.segments.iter().map(|s| &s.ident);
+        match (idents.next(), idents.next(), idents.next()) {
+            (Some(ty), Some(name), None) if is_same_name(ty, &self.ident) => {
+                self.variants.iter().find(|v| is_same_name(name, &v.ident))
+            }
+            _ => None,
+        }
+    }
+}
+
 impl ParamTy {
     /// Tries parsing supported VCL types like `i64`, `Probe`, `Duration`, or Option-wrapped like `Option<&str>`.
-    pub fn try_parse_or_optional(ty: &Type) -> Option<(bool, Self)> {
-        if let Some(ty) = as_option_type(ty).and_then(Self::try_parse) {
+    /// One of the `enums` wins over a VCL type of the same name, like it does for the compiler.
+    pub fn try_parse_or_optional(ty: &Type, enums: &[EnumInfo]) -> Option<(bool, Self)> {
+        let try_parse = |ty| {
+            EnumInfo::find(enums, ty)
+                .map(|e| Self::Enum(e.clone()))
+                .or_else(|| Self::try_parse(ty))
+        };
+        if let Some(ty) = as_option_type(ty).and_then(try_parse) {
             Some((true, ty))
         } else {
-            Self::try_parse(ty).map(|ty| (false, ty))
+            try_parse(ty).map(|ty| (false, ty))
         }
     }
 
@@ -538,7 +578,7 @@ mod tests {
             panic!("the test argument must not be `self`");
         };
         let ty = ParamTy::try_parse(&pat_ty.ty).expect("unsupported test argument type");
-        match ParamType::get_arg_opts(&mut pat_ty, ty) {
+        match ParamType::get_arg_opts(&mut pat_ty, &ty) {
             Ok(value) => Ok(value.to_string()),
             Err(err) => Err(err.to_string()),
         }

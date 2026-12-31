@@ -1,4 +1,4 @@
-error: unsupported argument type
+error: unsupported argument type. If this is an enum, declare it inside this `mod`, and use it as `MyEnum` or `Option<MyEnum>`
  --> tests/fail/error_fn_args_logic.rs:3:19
   |
 3 |     pub fn string(s: String) {}

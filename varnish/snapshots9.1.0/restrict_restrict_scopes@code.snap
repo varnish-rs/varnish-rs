@@ -22,16 +22,19 @@ mod restrict_scopes {
                     & (::varnish::vcl::subroutine::bitmask::CLIENT) as c_uint == 0
             {
                 Ctx::from_ptr(__ctx).fail("'client_only' is only allowed in: client");
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::client_only().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(super::client_only().into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_backend_only(__ctx: *mut vrt_ctx) -> VCL_INT {
@@ -40,16 +43,19 @@ mod restrict_scopes {
                     & (::varnish::vcl::subroutine::bitmask::BACKEND) as c_uint == 0
             {
                 Ctx::from_ptr(__ctx).fail("'backend_only' is only allowed in: backend");
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::backend_only().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(super::backend_only().into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_housekeeping_only(__ctx: *mut vrt_ctx) -> VCL_INT {
@@ -59,16 +65,21 @@ mod restrict_scopes {
             {
                 Ctx::from_ptr(__ctx)
                     .fail("'housekeeping_only' is only allowed in: housekeeping");
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::housekeeping_only().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
+                    super::housekeeping_only().into_vcl(&mut __ctx.ws)?,
+                )
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_client_or_backend(__ctx: *mut vrt_ctx) -> VCL_INT {
@@ -79,16 +90,21 @@ mod restrict_scopes {
             {
                 Ctx::from_ptr(__ctx)
                     .fail("'client_or_backend' is only allowed in: client, backend");
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::client_or_backend().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(
+                    super::client_or_backend().into_vcl(&mut __ctx.ws)?,
+                )
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_recv_only(__ctx: *mut vrt_ctx) -> VCL_INT {
@@ -97,16 +113,17 @@ mod restrict_scopes {
                     & (::varnish::vcl::subroutine::bitmask::RECV) as c_uint == 0
             {
                 Ctx::from_ptr(__ctx).fail("'recv_only' is only allowed in: vcl_recv");
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::recv_only().into_vcl(&mut __ctx.ws)?)
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(super::recv_only().into_vcl(&mut __ctx.ws)?) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_recv_or_hash(__ctx: *mut vrt_ctx) -> VCL_INT {
@@ -117,16 +134,19 @@ mod restrict_scopes {
             {
                 Ctx::from_ptr(__ctx)
                     .fail("'recv_or_hash' is only allowed in: vcl_recv, vcl_hash");
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::recv_or_hash().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(super::recv_or_hash().into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         unsafe extern "C" fn vmod_c_backend_subs(__ctx: *mut vrt_ctx) -> VCL_INT {
@@ -141,50 +161,57 @@ mod restrict_scopes {
                     .fail(
                         "'backend_subs' is only allowed in: vcl_backend_fetch, vcl_backend_response, vcl_backend_error",
                     );
-                return Default::default();
+                return ::std::default::Default::default();
             }
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(super::backend_subs().into_vcl(&mut __ctx.ws)?)
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
+                ::std::result::Result::Ok(super::backend_subs().into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    Default::default()
+                    ::std::default::Default::default()
                 })
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_client_only: Option<
+            vmod_c_client_only: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
-            vmod_c_backend_only: Option<
+            vmod_c_backend_only: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
-            vmod_c_housekeeping_only: Option<
+            vmod_c_housekeeping_only: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
-            vmod_c_client_or_backend: Option<
+            vmod_c_client_or_backend: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
-            vmod_c_recv_only: Option<
+            vmod_c_recv_only: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
-            vmod_c_recv_or_hash: Option<
+            vmod_c_recv_or_hash: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
-            vmod_c_backend_subs: Option<
+            vmod_c_backend_subs: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx) -> VCL_INT,
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_client_only: Some(vmod_c_client_only),
-            vmod_c_backend_only: Some(vmod_c_backend_only),
-            vmod_c_housekeeping_only: Some(vmod_c_housekeeping_only),
-            vmod_c_client_or_backend: Some(vmod_c_client_or_backend),
-            vmod_c_recv_only: Some(vmod_c_recv_only),
-            vmod_c_recv_or_hash: Some(vmod_c_recv_or_hash),
-            vmod_c_backend_subs: Some(vmod_c_backend_subs),
+            vmod_c_client_only: ::std::option::Option::Some(vmod_c_client_only),
+            vmod_c_backend_only: ::std::option::Option::Some(vmod_c_backend_only),
+            vmod_c_housekeeping_only: ::std::option::Option::Some(
+                vmod_c_housekeeping_only,
+            ),
+            vmod_c_client_or_backend: ::std::option::Option::Some(
+                vmod_c_client_or_backend,
+            ),
+            vmod_c_recv_only: ::std::option::Option::Some(vmod_c_recv_only),
+            vmod_c_recv_or_hash: ::std::option::Option::Some(vmod_c_recv_or_hash),
+            vmod_c_backend_subs: ::std::option::Option::Some(vmod_c_backend_subs),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

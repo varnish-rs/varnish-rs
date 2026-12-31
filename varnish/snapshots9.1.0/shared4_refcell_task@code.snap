@@ -19,7 +19,9 @@ mod refcell_task {
         static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"RefCell < Option < PerTaskCell > >".as_ptr(),
-            fini: Some(vmod_priv::on_fini::<RefCell<Option<PerTaskCell>>>),
+            fini: ::std::option::Option::Some(
+                vmod_priv::on_fini::<RefCell<Option<PerTaskCell>>>,
+            ),
         };
         unsafe extern "C" fn vmod_c_read(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv) {
             let mut __ctx = Ctx::from_ptr(__ctx);
@@ -86,18 +88,22 @@ mod refcell_task {
                 .expect("vmod_priv RefCell was just initialized");
             super::read_with_opt(
                 __refcell_per_task,
-                if __args.valid_arg_op != 0 { __args.arg_op.into() } else { None },
+                if __args.valid_arg_op != 0 {
+                    __args.arg_op.into()
+                } else {
+                    ::std::option::Option::None
+                },
             )
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_read: Option<
+            vmod_c_read: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
-            vmod_c_write: Option<
+            vmod_c_write: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_tsk: *mut vmod_priv),
             >,
-            vmod_c_read_with_opt: Option<
+            vmod_c_read_with_opt: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __args: *const arg_vmod_refcell_task_read_with_opt,
@@ -105,9 +111,9 @@ mod refcell_task {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_read: Some(vmod_c_read),
-            vmod_c_write: Some(vmod_c_write),
-            vmod_c_read_with_opt: Some(vmod_c_read_with_opt),
+            vmod_c_read: ::std::option::Option::Some(vmod_c_read),
+            vmod_c_write: ::std::option::Option::Some(vmod_c_write),
+            vmod_c_read_with_opt: ::std::option::Option::Some(vmod_c_read_with_opt),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

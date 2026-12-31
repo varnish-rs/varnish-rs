@@ -23,13 +23,14 @@ TokenStream (attr args, ItemMod)
 ## src/ map
 
 - `lib.rs` — 3 macro entry points + full `#[vmod]` attribute reference in doc comments (`#[event]`, `#[restrict(...)]`, `#[shared_per_task]`, `#[shared_per_vcl]`, `#[vcl_name]`, `docs = "..."`).
-- `parser.rs` — `tokens_to_model`: walks `ItemMod`, rejects disallowed items (structs/enums/consts/macros/nested mods/statics/traits/type aliases outside allowed shape), builds `VmodInfo`.
+- `parser.rs` — `tokens_to_model`: walks `ItemMod`, rejects disallowed items (structs/consts/macros/nested mods/statics/traits/type aliases outside allowed shape, enums not used as an argument type), builds `VmodInfo`.
 - `parser_args.rs` — function-signature parsing (`FuncStatus`, arg kinds, dedup checks, shared-state detection).
 - `parser_utils.rs` — low-level `syn` helpers (`remove_attr`, `has_attr`, `find_attr`, type-shape checks).
 - `model.rs` — validated data model: `VmodInfo`, `ObjInfo`, `FuncInfo`, `VmodParams{docs}`, `ParamType`. Treat as source of truth.
 - `generator.rs` — `render_model`, top-level codegen driver.
 - `gen_func.rs` (671 lines, largest) — per-function/method wrapper + C proto/JSON generation.
 - `gen_objects.rs` — per-object (impl block) codegen, delegates to `gen_func.rs`.
+- `gen_enums.rs` — `ENUM` arguments: one `enum_<value>` pointer per value in the C struct and in `VmodExports` (same order in both), `TryFrom<VCL_ENUM>` for each enum. It compares these pointers, like `VENUM()` in C, not the strings.
 - `gen_docs.rs` — writes markdown doc file when `#[vmod(docs = "…")]` set (build-time side effect).
 - `metrics.rs` — `derive_vsc_metric` impl.
 - `names.rs` — centralized identifier generation (`Names` struct).
@@ -48,14 +49,15 @@ TokenStream (attr args, ItemMod)
 
 ## Testing — two systems, see [varnish/tests/AGENTS.md](../varnish/tests/AGENTS.md) for the fixture side
 
-1. `src/tests.rs` (insta): reads real fixtures from `varnish/tests/pass*/*.rs` (cross-crate!), runs parser/generator directly, snapshots 4 outputs per fixture (`@model`, `@docs`, `@code`, `@json`) into `varnish/snapshots<VARNISHAPI_VERSION>/` — one dir per supported Varnish version. Fixtures always render as `$ABI strict` regardless of this crate's features; `parse_vrt_abi` renders one inline vmod as `$ABI vrt` (`abi_vrt@*.snap`, VRT numbers not redacted — stable per Varnish release).
-2. `varnish/tests/compile.rs` (trybuild, lives in `varnish` crate): `fail/*.rs` + `.stderr` compile-fail (`fail_vrt/*.rs` only without `full`), `pass/*.rs` compile-pass in both modes, `pass_full/*.rs` only with `full`, `pass_ffi/*.rs` only with `ffi` (same fixtures reused above).
+1. `src/tests.rs` (insta): reads real fixtures from `varnish/tests/{pass,pass_full,pass_ffi}/*.rs` (cross-crate!), runs parser/generator directly, snapshots 4 outputs per fixture (`@model`, `@docs`, `@code`, `@json`) into `varnish/snapshots<VARNISHAPI_VERSION>/` — one dir per supported Varnish version. Fixtures always render as `$ABI strict` regardless of this crate's features; `parse_vrt_abi` renders one inline vmod as `$ABI vrt` (`abi_vrt@*.snap`, VRT numbers not redacted — stable per Varnish release).
+2. `varnish/tests/compile.rs` (trybuild, lives in `varnish` crate): `fail/*.rs` + `.stderr` compile-fail (`fail_vrt/*.rs` only without `full`), `pass/*.rs` and `pass_no_snapshot/*.rs` compile-pass in both modes, `pass_full/*.rs` only with `full`, `pass_ffi/*.rs` only with `ffi` (same fixtures reused above, except `pass_no_snapshot`).
 
 **Update snapshots**: `just bless` (wraps `cargo insta test --accept --unreferenced=ignore -p varnish-macros -p varnish` + `TRYBUILD=overwrite`).
 
 ## Gotchas
 
 - Any codegen change touches insta snapshots under `varnish/snapshots*` — expect large diffs. `varnish/snapshots*` has more entries than this, but only `snapshots8.0.0`, `snapshots9.0.0`, `snapshotstrunk` are real directories holding actual snapshot data — every other entry is a symlink to one of those three (see [varnish/tests/AGENTS.md](../varnish/tests/AGENTS.md)), so you don't need to bless each one separately per patch release.
+- Generated code must name what's in the prelude by its full path, like `::std::option::Option::Some` or `::std::mem::drop`: it does `use super::*`, so any item, import or enum variant of the user's module hides the prelude. `varnish/tests/pass_no_snapshot/enum_names.rs` has such names; when you generate new code, make sure that it goes through it.
 - Debug generated code with `cargo expand` (see root CONTRIBUTING.md for the exact recipe).
 - `run_vtc_tests!` needs `CARGO_MANIFEST_DIR` at compile time — errors outside cargo build.
 - Breaking macro API changes ripple into every downstream VMOD example — run `just semver` (cargo-semver-checks).

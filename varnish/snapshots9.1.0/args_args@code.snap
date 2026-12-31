@@ -41,18 +41,22 @@ mod args {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             super::opt_vcl_duration(
-                if __args.valid_arg__v != 0 { __args.arg__v.into() } else { None },
+                if __args.valid_arg__v != 0 {
+                    __args.arg__v.into()
+                } else {
+                    ::std::option::Option::None
+                },
             )
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_arg_subroutine: Option<
+            vmod_c_arg_subroutine: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__sub: VCL_SUB),
             >,
-            vmod_c_arg_vcl_duration: Option<
+            vmod_c_arg_vcl_duration: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_DURATION),
             >,
-            vmod_c_opt_vcl_duration: Option<
+            vmod_c_opt_vcl_duration: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __args: *const arg_vmod_args_opt_vcl_duration,
@@ -60,9 +64,11 @@ mod args {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_arg_subroutine: Some(vmod_c_arg_subroutine),
-            vmod_c_arg_vcl_duration: Some(vmod_c_arg_vcl_duration),
-            vmod_c_opt_vcl_duration: Some(vmod_c_opt_vcl_duration),
+            vmod_c_arg_subroutine: ::std::option::Option::Some(vmod_c_arg_subroutine),
+            vmod_c_arg_vcl_duration: ::std::option::Option::Some(
+                vmod_c_arg_vcl_duration,
+            ),
+            vmod_c_opt_vcl_duration: ::std::option::Option::Some(vmod_c_opt_vcl_duration),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

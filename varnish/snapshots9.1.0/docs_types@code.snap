@@ -55,15 +55,19 @@ mod types {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let __result = Box::new(
+            let __result = ::std::boxed::Box::new(
                 super::DocStruct::new(
-                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
+                    if __args.valid_arg_cap != 0 {
+                        __args.arg_cap.into()
+                    } else {
+                        ::std::option::Option::None
+                    },
                 ),
             );
-            *__objp = Box::into_raw(__result);
+            *__objp = ::std::boxed::Box::into_raw(__result);
         }
         unsafe extern "C" fn vmod_c_DocStruct__fini(__objp: *mut *mut DocStruct) {
-            drop(Box::from_raw(*__objp));
+            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_DocStruct_function(
@@ -73,9 +77,10 @@ mod types {
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
-                Ok(__obj.function(arg_key.try_into()?))
-            };
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > { ::std::result::Result::Ok(__obj.function(arg_key.try_into()?)) };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
@@ -83,19 +88,23 @@ mod types {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_with_docs: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx)>,
-            vmod_c_no_docs: Option<unsafe extern "C" fn(__ctx: *mut vrt_ctx)>,
-            vmod_c_doctest: Option<
+            vmod_c_with_docs: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx),
+            >,
+            vmod_c_no_docs: ::std::option::Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx),
+            >,
+            vmod_c_doctest: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     arg__no_docs: VCL_INT,
                     arg__v: VCL_INT,
                 ),
             >,
-            vmod_c_arg_only: Option<
+            vmod_c_arg_only: ::std::option::Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg__v: VCL_INT),
             >,
-            vmod_c_DocStruct_new: Option<
+            vmod_c_DocStruct_new: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __objp: *mut *mut DocStruct,
@@ -103,10 +112,10 @@ mod types {
                     __args: *const arg_vmod_types_DocStruct_new,
                 ),
             >,
-            vmod_c_DocStruct__fini: Option<
+            vmod_c_DocStruct__fini: ::std::option::Option<
                 unsafe extern "C" fn(__objp: *mut *mut DocStruct),
             >,
-            vmod_c_DocStruct_function: Option<
+            vmod_c_DocStruct_function: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::DocStruct,
@@ -115,13 +124,15 @@ mod types {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_with_docs: Some(vmod_c_with_docs),
-            vmod_c_no_docs: Some(vmod_c_no_docs),
-            vmod_c_doctest: Some(vmod_c_doctest),
-            vmod_c_arg_only: Some(vmod_c_arg_only),
-            vmod_c_DocStruct_new: Some(vmod_c_DocStruct_new),
-            vmod_c_DocStruct__fini: Some(vmod_c_DocStruct__fini),
-            vmod_c_DocStruct_function: Some(vmod_c_DocStruct_function),
+            vmod_c_with_docs: ::std::option::Option::Some(vmod_c_with_docs),
+            vmod_c_no_docs: ::std::option::Option::Some(vmod_c_no_docs),
+            vmod_c_doctest: ::std::option::Option::Some(vmod_c_doctest),
+            vmod_c_arg_only: ::std::option::Option::Some(vmod_c_arg_only),
+            vmod_c_DocStruct_new: ::std::option::Option::Some(vmod_c_DocStruct_new),
+            vmod_c_DocStruct__fini: ::std::option::Option::Some(vmod_c_DocStruct__fini),
+            vmod_c_DocStruct_function: ::std::option::Option::Some(
+                vmod_c_DocStruct_function,
+            ),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

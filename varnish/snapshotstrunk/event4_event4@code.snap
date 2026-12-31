@@ -19,7 +19,7 @@ mod event4 {
         static PRIV_VCL_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"()".as_ptr(),
-            fini: Some(vmod_priv::on_fini_per_vcl::<()>),
+            fini: ::std::option::Option::Some(vmod_priv::on_fini_per_vcl::<()>),
         };
         unsafe extern "C" fn vmod_c_on_event(
             __ctx: *mut vrt_ctx,
@@ -37,7 +37,7 @@ mod event4 {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_on_event: Option<
+            vmod_c_on_event: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
@@ -46,7 +46,7 @@ mod event4 {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_on_event: Some(vmod_c_on_event),
+            vmod_c_on_event: ::std::option::Option::Some(vmod_c_on_event),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]
