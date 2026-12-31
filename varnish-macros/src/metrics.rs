@@ -11,10 +11,10 @@ use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::token::Comma;
-use syn::{Attribute, Data, DeriveInput, Field, Fields, Meta, Type};
+use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Field, Fields, Lit, Meta, Token, Type};
 
 use crate::errors::{error, Errors};
-use crate::parser_utils::{has_attr, parse_doc_str};
+use crate::parser_utils::parse_doc_str;
 use crate::ProcResult;
 
 type FieldList = Punctuated<Field, Comma>;
@@ -39,6 +39,17 @@ enum MetricType {
     Counter,
     Gauge,
     Bitmap,
+}
+
+impl MetricType {
+    fn from_attr(attr: &Attribute) -> Option<Self> {
+        match attr.path().get_ident()?.to_string().as_str() {
+            "counter" => Some(Self::Counter),
+            "gauge" => Some(Self::Gauge),
+            "bitmap" => Some(Self::Bitmap),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Serialize, Clone, Default)]
@@ -120,6 +131,10 @@ pub fn derive_vsc_metric(input: &DeriveInput) -> ProcResult<TokenStream> {
     let fields = get_struct_fields(input)?;
     let mut errors = Errors::new();
     errors.on_err(check_repr(input));
+    if !input.generics.params.is_empty() {
+        // `validate_fields()` only sees names: `AtomicU64` could be a type parameter
+        errors.add(&input.generics, "VSC structs can't be generic");
+    }
     errors.on_err(validate_fields(fields));
     let metadata = errors
         .on_err(generate_metadata_json(input, fields))
@@ -217,43 +232,32 @@ fn generate_metrics(fields: &FieldList) -> ProcResult<BTreeMap<String, VscMetric
             .expect("struct field must have a name")
             .to_string();
 
-        let has_counter = has_attr(&field.attrs, "counter");
-        let has_gauge = has_attr(&field.attrs, "gauge");
-        let has_bitmap = has_attr(&field.attrs, "bitmap");
-        let metric_type = match (has_counter, has_gauge, has_bitmap) {
-            (true, false, false) => MetricType::Counter,
-            (false, true, false) => MetricType::Gauge,
-            (false, false, true) => MetricType::Bitmap,
-            (false, false, false) => {
-                errors.add(
-                    &field.ident,
-                    &format!(
-                        "Field {name} must have either #[counter], #[gauge], or #[bitmap] attribute"
-                    ),
-                );
+        // Parse them all before looking at their number, to report every error at once
+        let mut metrics = Vec::new();
+        for attr in &field.attrs {
+            let Some(metric_type) = MetricType::from_attr(attr) else {
                 continue;
+            };
+            if !metrics.is_empty() {
+                errors.add(attr, &format!("Field {name} cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])"));
             }
-            _ => {
-                errors.add(
-                    &field.ident,
-                    &format!("Field {name} cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])"),
-                );
-                continue;
-            }
+            let args = errors.on_err(parse_metric_args(&name, attr, &metric_type));
+            metrics.push((metric_type, args));
+        }
+        if metrics.is_empty() {
+            errors.add(
+                &field.ident,
+                &format!(
+                    "Field {name} must have either #[counter], #[gauge], or #[bitmap] attribute"
+                ),
+            );
+        }
+        // Without a single valid attribute, an error was reported above
+        let Some((metric_type, Some((level, format)))) = metrics.pop() else {
+            continue;
         };
 
         let (oneliner, docs) = parse_oneliner_and_docs(&field.attrs);
-
-        let Some((level, format)) = errors.on_err(parse_metric_attributes(
-            field,
-            match metric_type {
-                MetricType::Counter => "counter",
-                MetricType::Gauge => "gauge",
-                MetricType::Bitmap => "bitmap",
-            },
-        )) else {
-            continue;
-        };
 
         let ctype = CType::Uint64;
         let index = Some(offset);
@@ -302,57 +306,79 @@ pub fn generate_metadata_json(input: &DeriveInput, fields: &FieldList) -> ProcRe
     )
 }
 
-fn parse_metric_attributes(field: &Field, metric_type: &str) -> ProcResult<(Level, Format)> {
-    /// Helper function to parse the attribute value
-    fn parse<T: FromStr>(id: &Ident, meta: &ParseNestedMeta, field: &Field) -> Result<T, syn::Error>
+/// Parse the arguments of a metric attribute, and report all the invalid ones
+fn parse_metric_args(
+    field_name: &str,
+    attr: &Attribute,
+    metric_type: &MetricType,
+) -> ProcResult<(Level, Format)> {
+    /// Helper function to parse the value of an argument
+    fn parse<T: FromStr>(id: &Ident, meta: &ParseNestedMeta, field: &str) -> syn::Result<T>
     where
         <T as FromStr>::Err: Display,
     {
-        let value = meta.value()?.parse::<syn::LitStr>()?.value();
-        T::from_str(&value).map_err(|e| {
-            meta.error(format!(
-                "Invalid {id} value for field {}: {e}",
-                field.ident.as_ref().expect("struct field must have a name")
-            ))
-        })
+        // Take any expression, so that the arguments after an invalid one can be parsed too
+        let mut value: Expr = meta.value()?.parse()?;
+        // `macro_rules!` puts its arguments in an invisible group
+        while let Expr::Group(group) = value {
+            value = *group.expr;
+        }
+        let Expr::Lit(ExprLit {
+            lit: Lit::Str(value),
+            ..
+        }) = &value
+        else {
+            return Err(error(&value, "expected string literal"));
+        };
+        T::from_str(&value.value())
+            .map_err(|e| meta.error(format!("Invalid {id} value for field {field}: {e}")))
     }
 
+    let is_bitmap = matches!(metric_type, MetricType::Bitmap);
     let mut level = Level::default();
-    let mut format = if metric_type == "bitmap" {
+    let mut format = if is_bitmap {
         Format::Bitmap
     } else {
         Format::default()
     };
-    let attrs = field.attrs.iter();
-    for attr in attrs.filter(|a| a.path().is_ident(metric_type)) {
-        // A bare `#[counter]` has no arguments to parse
-        if !matches!(attr.meta, Meta::Path(_)) {
-            attr.parse_nested_meta(|meta| {
-                let field_name = field.ident.as_ref().expect("struct field must have a name");
-                let is_bitmap = metric_type == "bitmap";
-                match meta.path.get_ident() {
-                    Some(id) if id == "level" => level = parse(id, &meta, field)?,
-                    Some(id) if id == "format" && is_bitmap => {
-                        return Err(meta.error(format!(
-                            "Field {field_name}: #[bitmap] does not support format attribute (always uses 'bitmap' format)"
-                        )));
-                    }
-                    Some(id) if id == "format" => format = parse(id, &meta, field)?,
-                    _ => {
-                        let expected = if is_bitmap {
-                            "`level`"
-                        } else {
-                            "`level` or `format`"
-                        };
-                        return Err(meta.error(format!(
-                            "Field {field_name}: unknown #[{metric_type}] argument, expected {expected}"
-                        )));
-                    }
-                }
-                Ok(())
-            })?;
-        }
+    // A bare `#[counter]` has no arguments to parse
+    if matches!(attr.meta, Meta::Path(_)) {
+        return Ok((level, format));
     }
+
+    let mut errors = Errors::new();
+    attr.parse_nested_meta(|meta| {
+        let result = match meta.path.get_ident() {
+            Some(id) if id == "level" => parse(id, &meta, field_name).map(|v| level = v),
+            Some(id) if id == "format" && !is_bitmap => {
+                parse(id, &meta, field_name).map(|v| format = v)
+            }
+            id => {
+                let err = meta.error(if id.is_some_and(|id| id == "format") {
+                    format!("Field {field_name}: #[bitmap] does not support format attribute (always uses 'bitmap' format)")
+                } else {
+                    let name = attr.path().to_token_stream();
+                    let expected = if is_bitmap {
+                        "`level`"
+                    } else {
+                        "`level` or `format`"
+                    };
+                    format!("Field {field_name}: unknown #[{name}] argument, expected {expected}")
+                });
+                // Skip the value
+                if meta.input.peek(Token![=]) {
+                    meta.value()?.parse::<Expr>()?;
+                }
+                Err(err)
+            }
+        };
+        if let Err(err) = result {
+            errors.push(err);
+        }
+        Ok(())
+    })
+    .unwrap_or_else(|err| errors.push(err));
+    errors.into_result()?;
     Ok((level, format))
 }
 

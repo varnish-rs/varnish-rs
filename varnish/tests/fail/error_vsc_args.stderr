@@ -40,8 +40,32 @@ error: expected string literal
 25 |     #[counter(level = debug)]
    |                       ^^^^^
 
+error: Field repeated cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])
+  --> tests/fail/error_vsc_args.rs:29:5
+   |
+29 |     #[counter(lvl = "debug")]
+   |     ^
+
 error: Field repeated: unknown #[counter] argument, expected `level` or `format`
   --> tests/fail/error_vsc_args.rs:29:15
    |
 29 |     #[counter(lvl = "debug")]
    |               ^^^
+
+error: Invalid level value for field several: Invalid level value 'bogus'. Must be one of: info, diag, debug
+  --> tests/fail/error_vsc_args.rs:32:15
+   |
+32 |     #[counter(level = "bogus", lvl = "debug", format = 3)]
+   |               ^^^^^^^^^^^^^^^
+
+error: Field several: unknown #[counter] argument, expected `level` or `format`
+  --> tests/fail/error_vsc_args.rs:32:32
+   |
+32 |     #[counter(level = "bogus", lvl = "debug", format = 3)]
+   |                                ^^^
+
+error: expected string literal
+  --> tests/fail/error_vsc_args.rs:32:56
+   |
+32 |     #[counter(level = "bogus", lvl = "debug", format = 3)]
+   |                                                        ^

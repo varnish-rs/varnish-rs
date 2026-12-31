@@ -5,10 +5,10 @@ error: Field no_attribute must have either #[counter], #[gauge], or #[bitmap] at
   |     ^^^^^^^^^^^^
 
 error: Field two_kinds cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])
-  --> tests/fail/error_vsc_fields.rs:11:5
+  --> tests/fail/error_vsc_fields.rs:10:5
    |
-11 |     two_kinds: AtomicU64,
-   |     ^^^^^^^^^
+10 |     #[gauge]
+   |     ^
 
 error: Invalid level value for field bad_level: Invalid level value 'bogus'. Must be one of: info, diag, debug
   --> tests/fail/error_vsc_fields.rs:13:15
@@ -16,14 +16,44 @@ error: Invalid level value for field bad_level: Invalid level value 'bogus'. Mus
 13 |     #[counter(level = "bogus")]
    |               ^^^^^^^^^^^^^^^
 
-error: Only named fields are supported
-  --> tests/fail/error_vsc_fields.rs:19:12
+error: Field same_kind_twice cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])
+  --> tests/fail/error_vsc_fields.rs:17:5
    |
-19 | pub struct TupleStruct(AtomicU64);
+17 |     #[gauge(format = "duration")]
+   |     ^
+
+error: Invalid level value for field two_kinds_and_bad_arguments: Invalid level value 'bogus'. Must be one of: info, diag, debug
+  --> tests/fail/error_vsc_fields.rs:20:15
+   |
+20 |     #[counter(level = "bogus")]
+   |               ^^^^^^^^^^^^^^^
+
+error: Field two_kinds_and_bad_arguments cannot have multiple metric type attributes (#[counter], #[gauge], #[bitmap])
+  --> tests/fail/error_vsc_fields.rs:21:5
+   |
+21 |     #[gauge(format = "bogus")]
+   |     ^
+
+error: Invalid format value for field two_kinds_and_bad_arguments: Invalid format value 'bogus'. Must be one of: integer, duration, bytes
+  --> tests/fail/error_vsc_fields.rs:21:13
+   |
+21 |     #[gauge(format = "bogus")]
+   |             ^^^^^^^^^^^^^^^^
+
+error: Only named fields are supported
+  --> tests/fail/error_vsc_fields.rs:27:12
+   |
+27 | pub struct TupleStruct(AtomicU64);
    |            ^^^^^^^^^^^
 
-error: Only structs are supported
-  --> tests/fail/error_vsc_fields.rs:23:10
+error: VSC structs can't be generic
+  --> tests/fail/error_vsc_fields.rs:31:19
    |
-23 | pub enum Enum {
+31 | pub struct Generic<AtomicU64> {
+   |                   ^
+
+error: Only structs are supported
+  --> tests/fail/error_vsc_fields.rs:38:10
+   |
+38 | pub enum Enum {
    |          ^^^^

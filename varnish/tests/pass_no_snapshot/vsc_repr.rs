@@ -25,4 +25,17 @@ pub struct SplitRepr {
     hits: AtomicU64,
 }
 
+// An argument given by a macro reaches the derive in an invisible group
+macro_rules! stats {
+    ($name:ident, $level:literal, $format:expr) => {
+        #[derive(VscMetric)]
+        #[repr(C)]
+        pub struct $name {
+            #[counter(level = $level, format = $format)]
+            hits: AtomicU64,
+        }
+    };
+}
+stats!(FromMacro, "debug", "bytes");
+
 fn main() {}

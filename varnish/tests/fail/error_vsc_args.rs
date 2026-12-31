@@ -28,6 +28,9 @@ pub struct BadArguments {
     #[counter]
     #[counter(lvl = "debug")]
     repeated: AtomicU64,
+
+    #[counter(level = "bogus", lvl = "debug", format = 3)]
+    several: AtomicU64,
 }
 
 fn main() {
