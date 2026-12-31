@@ -263,6 +263,26 @@ mod full {
 
     use super::{Ctx, Req};
 
+    /// `VRB_Iterate()` callback of [`Ctx::cached_req_body()`]: add a chunk to the `Vec<&[u8]>` in `priv_`
+    unsafe extern "C" fn chunk_collector(
+        priv_: *mut c_void,
+        _flush: c_uint,
+        ptr: *const c_void,
+        len: isize,
+    ) -> c_int {
+        // VRB_Iterate() may call with (NULL, 0), which from_raw_parts() does not accept
+        if ptr.is_null() || len <= 0 {
+            return 0;
+        }
+        let v = priv_
+            .cast::<Vec<&[u8]>>()
+            .as_mut()
+            .expect("cached_req_body callback priv pointer must not be null");
+        let buf = std::slice::from_raw_parts(ptr.cast::<u8>(), len as usize);
+        v.push(buf);
+        0
+    }
+
     /// The state of a request or response body, mirroring Varnish's `body_status_t`
     /// (see `tbl/body_status.h`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -397,25 +417,6 @@ mod full {
         /// Fails if the body has not been cached (i.e. `std.cache_req_body()` was not called in VCL
         /// before this subroutine ran).
         pub fn cached_req_body(&mut self) -> Result<Vec<&'a [u8]>, VclError> {
-            unsafe extern "C" fn chunk_collector(
-                priv_: *mut c_void,
-                _flush: c_uint,
-                ptr: *const c_void,
-                len: isize,
-            ) -> c_int {
-                // VRB_Iterate() may call with (NULL, 0), which from_raw_parts() does not accept
-                if ptr.is_null() || len <= 0 {
-                    return 0;
-                }
-                let v = priv_
-                    .cast::<Vec<&[u8]>>()
-                    .as_mut()
-                    .expect("cached_req_body callback priv pointer must not be null");
-                let buf = std::slice::from_raw_parts(ptr.cast::<u8>(), len as usize);
-                v.push(buf);
-                0
-            }
-
             let req = &mut *self.req.as_mut().ok_or("req object isn't available")?.raw;
             unsafe {
                 if req.req_body_status != ffi::BS_CACHED.as_ptr() {
@@ -797,6 +798,20 @@ mod full {
             let mut test_ctx = TestCtx::new(100);
             assert_eq!(test_ctx.vrt_ctx.method, 0);
             assert!(test_ctx.ctx().response_buffer().is_err());
+        }
+
+        #[test]
+        fn chunk_collector_skips_empty_chunks() {
+            let mut chunks: Vec<&[u8]> = Vec::new();
+            let priv_ = (&raw mut chunks).cast::<c_void>();
+            for (ptr, len) in [
+                (std::ptr::null(), 0),
+                (b"x".as_ptr().cast::<c_void>(), 0),
+                (b"body".as_ptr().cast::<c_void>(), 4),
+            ] {
+                assert_eq!(unsafe { chunk_collector(priv_, 0, ptr, len) }, 0);
+            }
+            assert_eq!(chunks, [b"body"]);
         }
 
         #[test]
