@@ -9,7 +9,7 @@ pub struct Object;
 /// An enum can have the name of any type that `#[vmod]` knows, or that the generated code uses
 #[vmod]
 mod enum_names {
-    // The generated code sees these variants too
+    // The variants have names of the prelude too
     use self::Answer::*;
     use super::Object;
 
@@ -50,17 +50,30 @@ mod enum_names {
         Some,
     }
 
+    // These two are also the crates that the generated code uses
+    #[expect(non_camel_case_types)]
+    pub enum std {
+        A,
+    }
+
+    #[expect(non_camel_case_types)]
+    pub enum varnish {
+        A,
+    }
+
     // With or without `r#`, these are the same names
     pub enum Speed {
         r#Fast,
         Slow,
     }
 
-    pub fn event(a: Event, b: std::option::Option<Event>) {}
+    pub fn event(a: Event, b: ::std::option::Option<Event>) {}
 
     pub fn duration(a: Duration) {}
 
-    pub fn raw_type(a: r#Speed, b: std::option::Option<r#Speed>) {}
+    pub fn crates(a: std, b: varnish) {}
+
+    pub fn raw_type(a: r#Speed, b: ::std::option::Option<r#Speed>) {}
 
     pub fn raw_default(
         #[default(Speed::Fast)] a: Speed,
@@ -72,7 +85,7 @@ mod enum_names {
     // `drop()` is in the prelude too, and all the rest adds code that uses it
     #[restrict(client)]
     pub fn drop(
-        #[shared_per_task] task: &mut std::option::Option<std::boxed::Box<i64>>,
+        #[shared_per_task] task: &::std::cell::RefCell<::std::option::Option<i64>>,
         a: Box,
         b: Default,
         c: Option,
@@ -82,7 +95,7 @@ mod enum_names {
         0
     }
 
-    pub fn answer(a: std::option::Option<Answer>) -> i64 {
+    pub fn answer(a: ::std::option::Option<Answer>) -> i64 {
         match a.unwrap_or(None) {
             None => 0,
             Some => 1,

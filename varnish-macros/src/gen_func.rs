@@ -5,11 +5,10 @@ use std::fmt::Write as _;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 use serde_json::{json, Value};
-use syn::Type;
 
 use crate::model::FuncType::{Constructor, Destructor, Event, Function, Method};
 use crate::model::{FuncInfo, OutputTy, ParamKind, ParamTy, ParamType, ParamTypeInfo, SharedTypes};
-use crate::names::{Names, ToIdent};
+use crate::names::{parse_user_type, with_user_names, Names, ToIdent};
 
 #[derive(Debug, Default)]
 pub struct FuncProcessor {
@@ -85,13 +84,13 @@ impl FuncProcessor {
     fn init(&mut self, info: &FuncInfo, shared_types: &SharedTypes) {
         if matches!(info.func_type, Destructor) {
             self.func_pre_call
-                .push(quote! { ::std::mem::drop(::std::boxed::Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
+                .push(quote! { drop(Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
         } else {
             self.wrap_fn_arg_decl.push(quote! { __ctx: *mut vrt_ctx });
             self.cproto_fn_arg_decl.push("VRT_CTX".to_string());
         }
         if matches!(info.func_type, Constructor | Destructor) {
-            let obj_name = self.names.obj_name().to_ident();
+            let obj_name = self.names.obj_access();
             self.wrap_fn_arg_decl
                 .push(quote! { __objp: *mut *mut #obj_name });
             self.cproto_fn_arg_decl
@@ -122,12 +121,11 @@ impl FuncProcessor {
         if info.use_shared_per_vcl() {
             let arg_name = "__vp".to_ident();
             let arg_value = Self::get_arg_value(info, &arg_name);
-            let shared_ty = shared_types.get_per_vcl_ty();
-            let shared_ty = syn::parse_str::<Type>(shared_ty).expect("Unable to parse second time");
+            let shared_ty = parse_user_type(shared_types.get_per_vcl_ty());
             self.add_wrapper_arg(info, quote! { #arg_name: *mut vmod_priv });
-            self.func_pre_call.push(
-                quote! { let mut __obj_per_vcl = (* #arg_value).take_per_vcl::<#shared_ty>(); },
-            );
+            let take = with_user_names(&quote! { (* #arg_value).take_per_vcl::<#shared_ty>() });
+            self.func_pre_call
+                .push(quote! { let mut __obj_per_vcl = #take; });
             self.func_always_after_call.push(quote! {
                 // Release ownership back to Varnish
                 (* #arg_value).put(__obj_per_vcl, &PRIV_VCL_METHODS);
@@ -145,9 +143,8 @@ impl FuncProcessor {
         let wrapper_fn_name = self.names.wrapper_fn_name().to_ident();
         let signature = self.get_wrapper_fn_sig(false);
 
-        self.export_decl = quote! { #wrapper_fn_name: ::std::option::Option< #signature > };
-        self.export_init =
-            quote! { #wrapper_fn_name: ::std::option::Option::Some(#wrapper_fn_name) };
+        self.export_decl = quote! { #wrapper_fn_name: Option< #signature > };
+        self.export_init = quote! { #wrapper_fn_name: Some(#wrapper_fn_name) };
         self.wrapper_function_body = self.gen_callback_fn(info);
         (self.cproto_typedef_init, self.cproto_typedef_decl) = self.gen_cproto(info);
         self.json = self.json_func(info);
@@ -270,12 +267,16 @@ impl FuncProcessor {
             ParamType::SharedPerTaskMut => {
                 self.add_wrapper_arg(func_info, quote! { #arg_name_ident: *mut vmod_priv });
                 let temp_var = format_ident!("__obj_per_task");
+                // Without this type, the compiler would accept an object that isn't the one that
+                // `PRIV_TASK_METHODS` frees
+                let shared_ty = parse_user_type(shared_types.get_per_task_ty());
+                let take = with_user_names(&quote! { (* #arg_value).take::<#shared_ty>() });
                 self.func_pre_call
-                    .push(quote! { let mut #temp_var = (* #arg_value).take(); });
+                    .push(quote! { let mut #temp_var = #take; });
                 self.func_call_vars.push(quote! { &mut #temp_var });
                 self.func_always_after_call.push(quote! {
                     // Release ownership back to Varnish
-                    if let ::std::option::Option::Some(obj) = #temp_var {
+                    if let Some(obj) = #temp_var {
                         (* #arg_value).put(obj, &PRIV_TASK_METHODS);
                     }
                 });
@@ -289,22 +290,21 @@ impl FuncProcessor {
                 self.add_wrapper_arg(func_info, quote! { #arg_name_ident: *mut vmod_priv });
                 let temp_var = format_ident!("__refcell_per_task");
                 // shared_per_task_ty stores "RefCell<Option<T>>" for this variant
-                let refcell_ty = syn::parse_str::<Type>(
-                    shared_types.shared_per_task_ty.as_deref().unwrap_or("()"),
-                )
-                .expect("Unable to re-parse shared_per_task type");
-                self.func_pre_call.push(quote! {
+                let refcell_ty = parse_user_type(shared_types.get_per_task_ty());
+                let get_or_init = with_user_names(&quote! {
                     // Auto-initialize on first call; stays in storage for reentrant sub calls
                     if (* #arg_value).get_ref::<#refcell_ty>().is_none() {
                         (* #arg_value).put(
                             ::std::boxed::Box::new(<#refcell_ty as ::std::default::Default>::default()),
-                            &PRIV_TASK_METHODS,
+                            &self::PRIV_TASK_METHODS,
                         );
                     }
-                    let #temp_var = (* #arg_value)
+                    (* #arg_value)
                         .get_ref::<#refcell_ty>()
-                        .expect("vmod_priv RefCell was just initialized");
+                        .expect("vmod_priv RefCell was just initialized")
                 });
+                self.func_pre_call
+                    .push(quote! { let #temp_var = #get_or_init; });
                 self.func_call_vars.push(quote! { #temp_var });
 
                 let json =
@@ -354,11 +354,11 @@ impl FuncProcessor {
                     if matches!(pi.ty_info, ParamTy::Enum(_)) {
                         // The conversion to `Option<T>` can't be implemented in the user's crate
                         // because of the orphan rule
-                        input_expr = quote! { ::std::option::Option::Some(#input_expr) };
+                        input_expr = quote! { Some(#input_expr) };
                     }
                     let arg_valid = format_ident!("valid_{c_name}");
                     let is_arg_valid = quote! { __args.#arg_valid != 0 };
-                    input_expr = quote! { if #is_arg_valid { #input_expr } else { ::std::option::Option::None } };
+                    input_expr = quote! { if #is_arg_valid { #input_expr } else { None } };
                     self.add_wrapper_arg(func_info, quote! { #arg_valid: c_char });
                     self.cproto_opt_arg_decl.push(format!("char {arg_valid}"));
                 }
@@ -459,7 +459,12 @@ impl FuncProcessor {
             quote! {}
         } else {
             let ident = self.output_hdr.to_ident();
-            quote! { -> #ident }
+            if matches!(ty, OutputTy::VclType(_)) {
+                // The user can return types that the generated code doesn't import
+                quote! { -> super::#ident }
+            } else {
+                quote! { -> #ident }
+            }
         };
         self.output_vcc = ty.to_vcc_type();
     }
@@ -533,8 +538,8 @@ impl FuncProcessor {
 
             if matches!(info.func_type, Constructor) {
                 func_steps.push(quote! {
-                    let __result = ::std::boxed::Box::new( #func_call );
-                    *__objp = ::std::boxed::Box::into_raw(__result);
+                    let __result = Box::new( #func_call );
+                    *__objp = Box::into_raw(__result);
                 });
                 func_call = quote! {};
             }
@@ -549,16 +554,16 @@ impl FuncProcessor {
                 // Events require special handling - convert errors into 1, otherwise 0
                 quote! { VCL_INT(1) }
             } else {
-                quote! { ::std::default::Default::default() }
+                quote! { Default::default() }
             };
 
             if result_stmt.is_empty() {
                 result_stmt = quote! { () };
             }
             let lambda = quote! {
-                let mut __call_user_func = || -> ::std::result::Result<_, ::varnish::vcl::VclError> {
+                let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
                     #(#func_steps)*
-                    ::std::result::Result::Ok( #result_stmt )
+                    Ok( #result_stmt )
                 }
             };
             let res = if func_always_after_call.is_empty() {
@@ -639,7 +644,7 @@ impl FuncProcessor {
         let return_stmt = if self.output_hdr == "VCL_VOID" {
             quote! { return; }
         } else {
-            quote! { return ::std::default::Default::default(); }
+            quote! { return Default::default(); }
         };
         quote! {
             if !__ctx.is_null() && (*__ctx).method & (#mask_expr) as c_uint == 0 {

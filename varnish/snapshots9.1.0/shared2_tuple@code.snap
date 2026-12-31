@@ -15,25 +15,31 @@ mod tuple {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"(PerTask1 , PerTask2)".as_ptr(),
-            fini: ::std::option::Option::Some(vmod_priv::on_fini::<(PerTask1, PerTask2)>),
+            fini: Some({
+                use super::*;
+                ::varnish::ffi::vmod_priv::on_fini::<(PerTask1, PerTask2)>
+            }),
         };
         static PRIV_VCL_METHODS: vmod_priv_methods = vmod_priv_methods {
             magic: VMOD_PRIV_METHODS_MAGIC,
             type_: c"(PerVcl1 , PerVcl2)".as_ptr(),
-            fini: ::std::option::Option::Some(
-                vmod_priv::on_fini_per_vcl::<(PerVcl1, PerVcl2)>,
-            ),
+            fini: Some({
+                use super::*;
+                ::varnish::ffi::vmod_priv::on_fini_per_vcl::<(PerVcl1, PerVcl2)>
+            }),
         };
         unsafe extern "C" fn vmod_c_on_event(
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
             __ev: VclEvent,
         ) -> VCL_INT {
-            let mut __obj_per_vcl = (*__vp).take_per_vcl::<(PerVcl1, PerVcl2)>();
+            let mut __obj_per_vcl = {
+                use super::*;
+                (*__vp).take_per_vcl::<(PerVcl1, PerVcl2)>()
+            };
             super::on_event(&mut __obj_per_vcl.user_data);
             let __result = VCL_INT(0);
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
@@ -44,7 +50,10 @@ mod tuple {
             arg_tsk_vals: *mut vmod_priv,
             arg_vcl_vals: *const vmod_priv,
         ) {
-            let mut __obj_per_task = (*arg_tsk_vals).take();
+            let mut __obj_per_task = {
+                use super::*;
+                (*arg_tsk_vals).take::<(PerTask1, PerTask2)>()
+            };
             let __result = super::per_tsk_val(
                 &mut __obj_per_task,
                 arg_vcl_vals
@@ -52,21 +61,21 @@ mod tuple {
                     .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                     .and_then(|v| v.get_user_data()),
             );
-            if let ::std::option::Option::Some(obj) = __obj_per_task {
+            if let Some(obj) = __obj_per_task {
                 (*arg_tsk_vals).put(obj, &PRIV_TASK_METHODS);
             }
             __result
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_on_event: ::std::option::Option<
+            vmod_c_on_event: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
                 ) -> VCL_INT,
             >,
-            vmod_c_per_tsk_val: ::std::option::Option<
+            vmod_c_per_tsk_val: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     arg_tsk_vals: *mut vmod_priv,
@@ -75,8 +84,8 @@ mod tuple {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_on_event: ::std::option::Option::Some(vmod_c_on_event),
-            vmod_c_per_tsk_val: ::std::option::Option::Some(vmod_c_per_tsk_val),
+            vmod_c_on_event: Some(vmod_c_on_event),
+            vmod_c_per_tsk_val: Some(vmod_c_per_tsk_val),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

@@ -15,7 +15,6 @@ mod obj {
             VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
         };
         use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
-        use super::*;
         #[repr(C)]
         struct arg_vmod_obj_kv1_kv1 {
             valid_arg_cap: c_char,
@@ -23,26 +22,22 @@ mod obj {
         }
         unsafe extern "C" fn vmod_c_kv1_kv1(
             __ctx: *mut vrt_ctx,
-            __objp: *mut *mut kv1,
+            __objp: *mut *mut super::kv1,
             __vcl_name: *const c_char,
             __args: *const arg_vmod_obj_kv1_kv1,
         ) {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let __result = ::std::boxed::Box::new(
+            let __result = Box::new(
                 super::kv1::kv1(
-                    if __args.valid_arg_cap != 0 {
-                        __args.arg_cap.into()
-                    } else {
-                        ::std::option::Option::None
-                    },
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
                 ),
             );
-            *__objp = ::std::boxed::Box::into_raw(__result);
+            *__objp = Box::into_raw(__result);
         }
-        unsafe extern "C" fn vmod_c_kv1__fini(__objp: *mut *mut kv1) {
-            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
+        unsafe extern "C" fn vmod_c_kv1__fini(__objp: *mut *mut super::kv1) {
+            drop(Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         unsafe extern "C" fn vmod_c_kv1_set(
@@ -53,13 +48,8 @@ mod obj {
         ) {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    __obj.set(arg_key.try_into()?, arg_value.try_into()?),
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(__obj.set(arg_key.try_into()?, arg_value.try_into()?))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -73,18 +63,13 @@ mod obj {
         ) -> VCL_STRING {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
-                    __obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?,
-                )
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(__obj.get(arg_key.try_into()?).into_vcl(&mut __ctx.ws)?)
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
-                    ::std::default::Default::default()
+                    Default::default()
                 })
         }
         #[repr(C)]
@@ -94,7 +79,7 @@ mod obj {
         }
         unsafe extern "C" fn vmod_c_kv2_kv2(
             __ctx: *mut vrt_ctx,
-            __objp: *mut *mut kv2,
+            __objp: *mut *mut super::kv2,
             __vcl_name: *const c_char,
             __args: *const arg_vmod_obj_kv2_kv2,
         ) {
@@ -102,30 +87,27 @@ mod obj {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                let __result = ::std::boxed::Box::new(
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                let __result = Box::new(
                     super::kv2::kv2(
                         if __args.valid_arg_cap != 0 {
                             __args.arg_cap.into()
                         } else {
-                            ::std::option::Option::None
+                            None
                         },
                         VCL_STRING(__vcl_name).try_into()?,
                     ),
                 );
-                *__objp = ::std::boxed::Box::into_raw(__result);
-                ::std::result::Result::Ok(())
+                *__objp = Box::into_raw(__result);
+                Ok(())
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
                 })
         }
-        unsafe extern "C" fn vmod_c_kv2__fini(__objp: *mut *mut kv2) {
-            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
+        unsafe extern "C" fn vmod_c_kv2__fini(__objp: *mut *mut super::kv2) {
+            drop(Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         #[repr(C)]
@@ -144,18 +126,15 @@ mod obj {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
                     __obj
                         .set(
                             __args.arg_key.try_into()?,
                             if __args.valid_arg_value != 0 {
                                 __args.arg_value.try_into()?
                             } else {
-                                ::std::option::Option::None
+                                None
                             },
                         ),
                 )
@@ -172,7 +151,7 @@ mod obj {
         }
         unsafe extern "C" fn vmod_c_kv3_kv3(
             __ctx: *mut vrt_ctx,
-            __objp: *mut *mut kv3,
+            __objp: *mut *mut super::kv3,
             __vcl_name: *const c_char,
             __args: *const arg_vmod_obj_kv3_kv3,
         ) {
@@ -180,31 +159,28 @@ mod obj {
             let __args = __args
                 .as_ref()
                 .expect("optional args pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                let __result = ::std::boxed::Box::new(
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                let __result = Box::new(
                     super::kv3::kv3(
                         &mut __ctx,
                         if __args.valid_arg_cap != 0 {
                             __args.arg_cap.into()
                         } else {
-                            ::std::option::Option::None
+                            None
                         },
                         VCL_STRING(__vcl_name).try_into()?,
                     ),
                 );
-                *__objp = ::std::boxed::Box::into_raw(__result);
-                ::std::result::Result::Ok(())
+                *__objp = Box::into_raw(__result);
+                Ok(())
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
                     __ctx.fail(err);
                 })
         }
-        unsafe extern "C" fn vmod_c_kv3__fini(__objp: *mut *mut kv3) {
-            ::std::mem::drop(::std::boxed::Box::from_raw(*__objp));
+        unsafe extern "C" fn vmod_c_kv3__fini(__objp: *mut *mut super::kv3) {
+            drop(Box::from_raw(*__objp));
             *__objp = ::std::ptr::null_mut();
         }
         #[repr(C)]
@@ -223,11 +199,8 @@ mod obj {
                 .as_ref()
                 .expect("optional args pointer must not be null");
             let __obj = __obj.as_ref().expect("object pointer must not be null");
-            let mut __call_user_func = || -> ::std::result::Result<
-                _,
-                ::varnish::vcl::VclError,
-            > {
-                ::std::result::Result::Ok(
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
                     __obj
                         .set(
                             &mut __ctx,
@@ -235,7 +208,7 @@ mod obj {
                             if __args.valid_arg_value != 0 {
                                 __args.arg_value.try_into()?
                             } else {
-                                ::std::option::Option::None
+                                None
                             },
                         ),
                 )
@@ -247,18 +220,16 @@ mod obj {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_kv1_kv1: ::std::option::Option<
+            vmod_c_kv1_kv1: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    __objp: *mut *mut kv1,
+                    __objp: *mut *mut super::kv1,
                     __vcl_name: *const c_char,
                     __args: *const arg_vmod_obj_kv1_kv1,
                 ),
             >,
-            vmod_c_kv1__fini: ::std::option::Option<
-                unsafe extern "C" fn(__objp: *mut *mut kv1),
-            >,
-            vmod_c_kv1_set: ::std::option::Option<
+            vmod_c_kv1__fini: Option<unsafe extern "C" fn(__objp: *mut *mut super::kv1)>,
+            vmod_c_kv1_set: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv1,
@@ -266,43 +237,39 @@ mod obj {
                     arg_value: VCL_STRING,
                 ),
             >,
-            vmod_c_kv1_get: ::std::option::Option<
+            vmod_c_kv1_get: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv1,
                     arg_key: VCL_STRING,
                 ) -> VCL_STRING,
             >,
-            vmod_c_kv2_kv2: ::std::option::Option<
+            vmod_c_kv2_kv2: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    __objp: *mut *mut kv2,
+                    __objp: *mut *mut super::kv2,
                     __vcl_name: *const c_char,
                     __args: *const arg_vmod_obj_kv2_kv2,
                 ),
             >,
-            vmod_c_kv2__fini: ::std::option::Option<
-                unsafe extern "C" fn(__objp: *mut *mut kv2),
-            >,
-            vmod_c_kv2_set: ::std::option::Option<
+            vmod_c_kv2__fini: Option<unsafe extern "C" fn(__objp: *mut *mut super::kv2)>,
+            vmod_c_kv2_set: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv2,
                     __args: *const arg_vmod_obj_kv2_set,
                 ),
             >,
-            vmod_c_kv3_kv3: ::std::option::Option<
+            vmod_c_kv3_kv3: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
-                    __objp: *mut *mut kv3,
+                    __objp: *mut *mut super::kv3,
                     __vcl_name: *const c_char,
                     __args: *const arg_vmod_obj_kv3_kv3,
                 ),
             >,
-            vmod_c_kv3__fini: ::std::option::Option<
-                unsafe extern "C" fn(__objp: *mut *mut kv3),
-            >,
-            vmod_c_kv3_set: ::std::option::Option<
+            vmod_c_kv3__fini: Option<unsafe extern "C" fn(__objp: *mut *mut super::kv3)>,
+            vmod_c_kv3_set: Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __obj: *const super::kv3,
@@ -311,16 +278,16 @@ mod obj {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_kv1_kv1: ::std::option::Option::Some(vmod_c_kv1_kv1),
-            vmod_c_kv1__fini: ::std::option::Option::Some(vmod_c_kv1__fini),
-            vmod_c_kv1_set: ::std::option::Option::Some(vmod_c_kv1_set),
-            vmod_c_kv1_get: ::std::option::Option::Some(vmod_c_kv1_get),
-            vmod_c_kv2_kv2: ::std::option::Option::Some(vmod_c_kv2_kv2),
-            vmod_c_kv2__fini: ::std::option::Option::Some(vmod_c_kv2__fini),
-            vmod_c_kv2_set: ::std::option::Option::Some(vmod_c_kv2_set),
-            vmod_c_kv3_kv3: ::std::option::Option::Some(vmod_c_kv3_kv3),
-            vmod_c_kv3__fini: ::std::option::Option::Some(vmod_c_kv3__fini),
-            vmod_c_kv3_set: ::std::option::Option::Some(vmod_c_kv3_set),
+            vmod_c_kv1_kv1: Some(vmod_c_kv1_kv1),
+            vmod_c_kv1__fini: Some(vmod_c_kv1__fini),
+            vmod_c_kv1_set: Some(vmod_c_kv1_set),
+            vmod_c_kv1_get: Some(vmod_c_kv1_get),
+            vmod_c_kv2_kv2: Some(vmod_c_kv2_kv2),
+            vmod_c_kv2__fini: Some(vmod_c_kv2__fini),
+            vmod_c_kv2_set: Some(vmod_c_kv2_set),
+            vmod_c_kv3_kv3: Some(vmod_c_kv3_kv3),
+            vmod_c_kv3__fini: Some(vmod_c_kv3__fini),
+            vmod_c_kv3_set: Some(vmod_c_kv3_set),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

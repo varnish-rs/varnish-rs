@@ -57,7 +57,7 @@ TokenStream (attr args, ItemMod)
 ## Gotchas
 
 - Any codegen change touches insta snapshots under `varnish/snapshots*` — expect large diffs. `varnish/snapshots*` has more entries than this, but only `snapshotstrunk` and one `snapshotsX.Y.0` per supported Varnish minor version are real directories holding actual snapshot data — every other entry is a symlink to the `X.Y.0` directory of its minor version (see [varnish/tests/AGENTS.md](../varnish/tests/AGENTS.md)), so you don't need to bless each one separately per patch release.
-- Generated code must name what's in the prelude by its full path, like `::std::option::Option::Some` or `::std::mem::drop`: it does `use super::*`, so any item, import or enum variant of the user's module hides the prelude. `varnish/tests/pass_no_snapshot/enum_names.rs` has such names; when you generate new code, make sure that it goes through it.
+- The generated module must not see the names of the user's module, so never add `use super::*` to it: an enum or an import called `Result` or `std` would hide the one that the generated code means, and our `Workspace` would hide theirs. Refer to the user's items as `super::name`. For a type that they wrote, use `parse_user_type()`, and wrap the expression that contains it in `with_user_names()` (both in `names.rs`). `enum_names.rs` and `shared_names.rs` in `varnish/tests/pass_no_snapshot` check it.
 - Debug generated code with `cargo expand` (see root CONTRIBUTING.md for the exact recipe).
 - `run_vtc_tests!` needs `CARGO_MANIFEST_DIR` at compile time — errors outside cargo build.
 - Breaking macro API changes ripple into every downstream VMOD example — run `just semver` (cargo-semver-checks).
