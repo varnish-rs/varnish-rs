@@ -1,4 +1,4 @@
-use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
+use std::ffi::{c_int, c_uint, c_void, CStr, CString};
 use std::marker::PhantomData;
 use std::mem::size_of;
 use std::net::{SocketAddr, TcpStream};
@@ -110,9 +110,8 @@ impl<S: VclBackend<T>, T: VclResponse> Backend<S, T> {
                 ctx.raw,
                 &raw const *methods,
                 ptr::from_mut::<S>(&mut *inner).cast::<c_void>(),
-                c"%.*s".as_ptr(),
-                cname.as_bytes().len(),
-                cname.as_ptr().cast::<c_char>(),
+                c"%s".as_ptr(),
+                cname.as_ptr(),
             )
         };
         if bep.0.is_null() {

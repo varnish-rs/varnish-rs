@@ -1,4 +1,4 @@
-use std::ffi::{c_char, c_void, CString};
+use std::ffi::{c_void, CString};
 use std::ptr;
 use std::ptr::null;
 
@@ -113,9 +113,8 @@ impl<D: VclDirector> Director<D> {
                 ctx.raw,
                 &raw const *methods,
                 ptr::from_mut::<D>(&mut *inner).cast::<c_void>(),
-                c"%.*s".as_ptr(),
-                cname.as_bytes().len(),
-                cname.as_ptr().cast::<c_char>(),
+                c"%s".as_ptr(),
+                cname.as_ptr(),
             )
         };
         if bep.0.is_null() {

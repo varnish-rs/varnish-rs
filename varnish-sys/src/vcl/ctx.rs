@@ -1,6 +1,6 @@
 //! Expose the Varnish context [`vrt_ctx`] as a Rust object
 //!
-use std::ffi::CStr;
+use std::ffi::{c_int, CStr};
 
 use crate::ffi;
 use crate::ffi::{vrt_ctx, VRT_call, VRT_check_call, VRT_fail, VRT_handled, VRT_CTX_MAGIC};
@@ -11,6 +11,11 @@ use crate::vcl::{
 
 #[cfg(feature = "full")]
 pub use full::{log, BodyState, TestCtx};
+
+/// Precision for a `%.*s` argument: C reads an `int`, and ignores a negative one
+pub(crate) fn printf_precision(len: usize) -> c_int {
+    c_int::try_from(len).unwrap_or(c_int::MAX)
+}
 
 /// VCL context
 ///
@@ -101,7 +106,12 @@ impl<'a> Ctx<'a> {
         let msg = msg.into();
         let msg = msg.as_str();
         unsafe {
-            VRT_fail(self.raw, c"%.*s".as_ptr(), msg.len(), msg.as_ptr());
+            VRT_fail(
+                self.raw,
+                c"%.*s".as_ptr(),
+                printf_precision(msg.len()),
+                msg.as_ptr(),
+            );
         }
     }
 
@@ -261,7 +271,7 @@ mod full {
     use crate::vcl::subroutine::Id;
     use crate::vcl::{sc_to_ptr, Acl, Buffer, LogTag, StreamClose, TestWS, VclError, VclResult};
 
-    use super::{Ctx, Req};
+    use super::{printf_precision, Ctx, Req};
 
     /// The state of a request or response body, mirroring Varnish's `body_status_t`
     /// (see `tbl/body_status.h`).
@@ -752,7 +762,13 @@ mod full {
         let msg = msg.as_ref();
         unsafe {
             let vxids = ffi::vxids::default();
-            ffi::VSL(tag, vxids, c"%.*s".as_ptr(), msg.len(), msg.as_ptr());
+            ffi::VSL(
+                tag,
+                vxids,
+                c"%.*s".as_ptr(),
+                printf_precision(msg.len()),
+                msg.as_ptr(),
+            );
         }
     }
 
@@ -761,6 +777,13 @@ mod full {
         use std::ffi::c_void;
 
         use super::*;
+
+        #[test]
+        fn printf_precision_never_negative() {
+            assert_eq!(printf_precision(0), 0);
+            assert_eq!(printf_precision(5), 5);
+            assert_eq!(printf_precision(usize::MAX), c_int::MAX);
+        }
 
         #[test]
         fn ctx_test() {
