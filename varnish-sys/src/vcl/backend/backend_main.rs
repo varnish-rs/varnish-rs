@@ -824,7 +824,10 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                 .cast::<ffi::http_conn>()
                 .as_mut()
             else {
-                ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
+                ctx.fail(format!(
+                    "{}: insufficient workspace for the http_conn",
+                    bep.get_type()
+                ));
                 return -1;
             };
             // `WS_Alloc()` doesn't zero the memory, so set every field, like `INIT_OBJ()` in C:
@@ -861,13 +864,19 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                                 .cast::<ffi::vfp>()
                                 .as_mut()
                         else {
-                            ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
+                            ctx.fail(format!(
+                                "{}: insufficient workspace for the vfp",
+                                bep.get_type()
+                            ));
                             return -1;
                         };
                         let Ok(t) = Workspace::from_ptr(bo.ws.as_mut_ptr())
                             .copy_bytes_with_null(bep.get_type())
                         else {
-                            ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
+                            ctx.fail(format!(
+                                "{}: insufficient workspace for the vfp name",
+                                bep.get_type()
+                            ));
                             return -1;
                         };
 

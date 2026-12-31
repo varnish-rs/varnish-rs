@@ -1028,9 +1028,12 @@ impl VclBackend<DropResponse> for DropBackend {
                 .take(self.allocs)
                 .map(|s| s.next_multiple_of(size_of::<usize>()))
                 .sum();
-            // SAFETY: `ws.raw` points to the workspace of this task
-            let ws = unsafe { &*ctx.ws.raw };
-            let free = unsafe { ws.e.offset_from(ws.f) };
+            // SAFETY: `ws.raw` points to the workspace of this task, and nothing else reserves it
+            let free = unsafe {
+                let free = varnish::ffi::WS_ReserveAll(ctx.ws.raw);
+                varnish::ffi::WS_Release(ctx.ws.raw, 0);
+                free
+            };
             let fill = usize::try_from(free)
                 .ok()
                 .and_then(|free| free.checked_sub(keep))

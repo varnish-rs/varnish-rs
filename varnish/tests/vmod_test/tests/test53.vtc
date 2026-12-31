@@ -53,14 +53,26 @@ varnish v1 -vcl {
     }
 } -start
 
-# `d3` got as far as `VFP_Push()`, so the sizes used to stop `d1` and `d2` earlier are right
-logexpect l1 -v v1 -g raw {
+# Each fetch must fail where it is meant to
+logexpect l0 -v v1 -g vxid -q {BereqURL eq "/0"} {
+    expect * * VCL_Error "^drop_test: insufficient workspace for the http_conn$"
+} -start
+
+logexpect l1 -v v1 -g vxid -q {BereqURL eq "/1"} {
+    expect * * VCL_Error "^drop_test: insufficient workspace for the vfp$"
+} -start
+
+logexpect l2 -v v1 -g vxid -q {BereqURL eq "/2"} {
+    expect * * VCL_Error "^drop_test: insufficient workspace for the vfp name$"
+} -start
+
+logexpect l3 -v v1 -g vxid -q {BereqURL eq "/3"} {
     expect * * VCL_Error "^drop_test: couldn't insert vfp$"
 } -start
 
 # The response of a successful fetch is dropped by `wrap_finish()`, which may run after the client
 # got its answer. The log of a fetch is flushed after that, so wait for it
-logexpect l2 -v v1 -g vxid -q {BereqURL eq "/4"} {
+logexpect l4 -v v1 -g vxid -q {BereqURL eq "/4"} {
     expect * * End
 } -start
 
@@ -86,8 +98,11 @@ client c1 {
     expect resp.status == 200
 } -run
 
+logexpect l0 -wait
 logexpect l1 -wait
 logexpect l2 -wait
+logexpect l3 -wait
+logexpect l4 -wait
 
 client c2 {
     txreq -url "/drops"
