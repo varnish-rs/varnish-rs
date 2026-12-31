@@ -317,16 +317,21 @@ impl ParamType {
         Ok(match lit {
             Lit::Str(v) => {
                 only! { ParamTy::Str | ParamTy::CStr, "Only `&str` and `&CStr` arguments can have a default string value" }
-                Value::String(v.value())
+                let v = v.value();
+                if v.contains('\0') {
+                    Err(error(
+                        &pat_ty,
+                        "Default string value must not contain a NUL character",
+                    ))?;
+                }
+                Value::String(v)
             }
             Lit::CStr(v) => {
                 only! { ParamTy::Str | ParamTy::CStr, "Only `&str` and `&CStr` arguments can have a default string value" }
-                Value::String(
-                    v.value()
-                        .to_str()
-                        .expect("CStr literal must be valid UTF-8")
-                        .to_string(),
-                )
+                let Ok(v) = v.value().into_string() else {
+                    Err(error(&pat_ty, "Default string value must be valid UTF-8"))?
+                };
+                Value::String(v)
             }
             Lit::Int(v) => {
                 only! { ParamTy::I64, "Only `i64` arguments can have a default integer value" }
@@ -571,6 +576,8 @@ mod tests {
     const INT_RANGE: &str = "Default integer value must fit in an `i64`";
     const FLOAT_SUFFIX: &str = "Default float value can only have an `f64` suffix";
     const FLOAT_RANGE: &str = "Default float value must be a finite `f64`";
+    const STR_UTF8: &str = "Default string value must be valid UTF-8";
+    const STR_NUL: &str = "Default string value must not contain a NUL character";
 
     /// Default value as rendered in the VCC JSON and the docs, or the compile error message.
     fn default_of(arg: FnArg) -> Result<String, String> {
@@ -633,6 +640,19 @@ mod tests {
             (parse_quote!(#[default(10u8)] v: i64), INT_SUFFIX),
             (parse_quote!(#[default(1e999)] v: f64), FLOAT_RANGE),
             (parse_quote!(#[default(1.5f32)] v: f64), FLOAT_SUFFIX),
+        ];
+        for (arg, expected) in cases {
+            assert_eq!(default_of(arg), Err(expected.to_string()));
+        }
+    }
+
+    #[test]
+    fn default_string_literal_errors() {
+        let cases: [(FnArg, &str); 4] = [
+            (parse_quote!(#[default(c"\xff")] v: &str), STR_UTF8),
+            (parse_quote!(#[default(c"\xff")] v: &CStr), STR_UTF8),
+            (parse_quote!(#[default("a\0b")] v: &str), STR_NUL),
+            (parse_quote!(#[default("a\0b")] v: &CStr), STR_NUL),
         ];
         for (arg, expected) in cases {
             assert_eq!(default_of(arg), Err(expected.to_string()));
