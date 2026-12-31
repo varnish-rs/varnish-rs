@@ -642,7 +642,7 @@ impl FuncProcessor {
             .into_iter()
             .reduce(|a, b| quote! { #a | #b })
             .unwrap();
-        let fn_name = &info.ident;
+        let fn_name = info.vcl_ident();
         let scope_list = info.restrict.join(", ");
         let err_msg = format!("'{fn_name}' is only allowed in: {scope_list}");
         let return_stmt = if self.output_hdr == "VCL_VOID" {

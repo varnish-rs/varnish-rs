@@ -266,11 +266,138 @@ fn write_docs(docs: &mut String, user_doc: &str, prefix: &str) {
     }
 }
 
-/// If the user provided documentation contains a `#`, we need to indent the subsections
+/// If the user provided documentation contains a `#`, we need to indent the subsections.
+/// In a fenced code block, `#` is not a heading, but a comment of the code.
 fn shift_headings(user_doc: &str, prefix: &str) -> String {
-    let mut user_doc = user_doc.replace("\n#", &format!("\n#{prefix}"));
-    if user_doc.starts_with('#') {
-        user_doc.insert_str(0, prefix);
+    // Character and length of the fence of the code block we are in
+    let mut open = None;
+    // Columns where the content of the current list items starts, outermost first
+    let mut items: Vec<usize> = Vec::new();
+    let mut res = String::new();
+    for line in user_doc.split_inclusive('\n') {
+        let mut content = line.trim_start_matches(' ');
+        let mut column = line.len() - content.len();
+        let is_blank = content.trim().is_empty();
+        if !is_blank && column < *items.last().unwrap_or(&0) {
+            // The list item is over, and so is its code block
+            open = None;
+        }
+        if open.is_none() && !is_blank {
+            items.retain(|item| *item <= column);
+            // A code block can be opened right after a list marker
+            while column < items.last().unwrap_or(&0) + 4 {
+                let Some(rest) = strip_list_marker(content) else {
+                    break;
+                };
+                items.push(column + content.len() - rest.len());
+                content = rest.trim_start_matches(' ');
+                column = line.len() - content.len();
+            }
+        }
+        // Indented by 4 columns or more in its list item, it's not a fence, but code
+        let is_code = column >= items.last().unwrap_or(&0) + 4;
+        let fence = fence_line(content).filter(|_| !is_code);
+        if let Some((ch, len)) = open {
+            if fence.is_some_and(|(c, n, rest)| c == ch && n >= len && rest.trim().is_empty()) {
+                open = None;
+            }
+        } else if let Some((ch, len, rest)) = fence {
+            // With a backtick after them, the backticks are inline code
+            if ch != '`' || !rest.contains('`') {
+                open = Some((ch, len));
+            }
+        } else if line.starts_with('#') {
+            res.push_str(prefix);
+        }
+        res.push_str(line);
     }
-    user_doc
+    res
+}
+
+/// If the text starts with a code fence, return its character, its length, and the text following it
+fn fence_line(text: &str) -> Option<(char, usize, &str)> {
+    let ch = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let rest = text.trim_start_matches(ch);
+    let len = text.len() - rest.len();
+    (len >= 3).then_some((ch, len, rest))
+}
+
+/// If the text starts with a list marker, return what follows it
+fn strip_list_marker(text: &str) -> Option<&str> {
+    let number = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    let markers: &[&str] = if number.len() < text.len() {
+        &[". ", ") "]
+    } else {
+        &["- ", "* ", "+ "]
+    };
+    markers
+        .iter()
+        .find_map(|marker| number.strip_prefix(marker))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shift_headings;
+
+    #[test]
+    fn shift_headings_skips_fenced_code() {
+        let cases = [
+            ("# a\ntext\n## b\n\n", "### a\ntext\n#### b\n\n"),
+            ("```sh\n# x\n```\n# a", "```sh\n# x\n```\n### a"),
+            ("~~~\n# x\n~~~\n# a", "~~~\n# x\n~~~\n### a"),
+            ("  ```\n# x\n  ```  \n# a", "  ```\n# x\n  ```  \n### a"),
+            ("# a\n```\n# x\n# y\n", "### a\n```\n# x\n# y\n"),
+            ("````\n```\n# x\n````\n# a", "````\n```\n# x\n````\n### a"),
+            ("```\n~~~\n# x\n```\n# a", "```\n~~~\n# x\n```\n### a"),
+            (
+                "```\n``` not closing\n# x\n```\n# a",
+                "```\n``` not closing\n# x\n```\n### a",
+            ),
+            ("- ```\n  x\n  ```\n# a", "- ```\n  x\n  ```\n### a"),
+            (
+                "* ~~~\n  ~~~\n+ ```\n  ```\n# a",
+                "* ~~~\n  ~~~\n+ ```\n  ```\n### a",
+            ),
+            (
+                "1. ```\n   ```\n12) ```\n    ```\n# a",
+                "1. ```\n   ```\n12) ```\n    ```\n### a",
+            ),
+            ("```x```\n# a", "```x```\n### a"),
+            ("```\n# x\n```\t\n# a", "```\n# x\n```\t\n### a"),
+            (
+                "```md\n    ```\n# x\n```\n# a",
+                "```md\n    ```\n# x\n```\n### a",
+            ),
+            // Indented by 4 columns: code, not a fence
+            ("text\n\n    ```\n\n# a", "text\n\n    ```\n\n### a"),
+            (
+                "  ```\n    ```\n# x\n  ```\n# a",
+                "  ```\n    ```\n# x\n  ```\n### a",
+            ),
+            ("- b\n\n      ```\n\n# a", "- b\n\n      ```\n\n### a"),
+            // ... but not in a list item, where the columns start at its content
+            (
+                "1.  b\n\n    ```\n    x\n    ```\n# a",
+                "1.  b\n\n    ```\n    x\n    ```\n### a",
+            ),
+            (
+                "- b\n  - c\n\n    ```\n    x\n    ```\n# a",
+                "- b\n  - c\n\n    ```\n    x\n    ```\n### a",
+            ),
+            (
+                "- - ```\n    x\n    ```\n# a",
+                "- - ```\n    x\n    ```\n### a",
+            ),
+            // The end of the list item closes its code block
+            ("- ```\n  x\n\n# a", "- ```\n  x\n\n### a"),
+            // The list is over
+            (
+                "- b\n\ntext\n\n    ```\n\n# a",
+                "- b\n\ntext\n\n    ```\n\n### a",
+            ),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(shift_headings(input, "##"), expected, "input: {input:?}");
+        }
+    }
 }

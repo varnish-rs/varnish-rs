@@ -138,6 +138,22 @@ fn parse_vrt_abi() {
     });
 }
 
+#[test]
+fn restrict_error_uses_vcl_name() {
+    let mut item: ItemMod = syn::parse_quote! {
+        mod restricted {
+            #[restrict(client)]
+            #[vcl_rename(bar)]
+            pub fn foo() {}
+        }
+    };
+    let Ok(info) = tokens_to_model(quote! {}, &mut item) else {
+        panic!("model must parse");
+    };
+    let code = render_model_abi(item, &info, false).to_string();
+    assert!(code.contains("'bar' is only allowed in: client"), "{code}");
+}
+
 fn run_parse_tests(path: &str) {
     let version = env!("VARNISHAPI_VERSION_NUMBER");
     let snapshot_path = format!("../../varnish/snapshots{version}");
