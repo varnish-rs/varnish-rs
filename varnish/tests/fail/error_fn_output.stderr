@@ -1,0 +1,35 @@
+error: Invalid scope 'not_a_scope'. Valid scopes: vcl_recv, vcl_pipe, vcl_pass, vcl_hash, vcl_purge, vcl_miss, vcl_hit, vcl_deliver, vcl_synth, vcl_backend_fetch, vcl_backend_refresh, vcl_backend_response, vcl_backend_error, vcl_init, vcl_fini, client, backend, housekeeping
+ --> tests/fail/error_fn_output.rs:9:16
+  |
+9 |     #[restrict(not_a_scope)]
+  |                ^^^^^^^^^^^
+
+error: This content type is not supported
+  --> tests/fail/error_fn_output.rs:10:30
+   |
+10 |     pub fn all(a: String) -> Vec<u8> {
+   |                              ^^^
+
+error: unsupported argument type. If this is an enum, declare it inside this `mod`, and use it as `MyEnum` or `Option<MyEnum>`
+  --> tests/fail/error_fn_output.rs:10:16
+   |
+10 |     pub fn all(a: String) -> Vec<u8> {
+   |                ^
+
+error: This content type is not supported
+  --> tests/fail/error_fn_output.rs:14:26
+   |
+14 |     pub unsafe fn f() -> Vec<u8> {
+   |                          ^^^
+
+error: This content type is not supported
+  --> tests/fail/error_fn_output.rs:21:44
+   |
+21 |         pub fn new(#[vcl_name] n: &str) -> Option<Self> {
+   |                                            ^^^^^^
+
+error: Object must have a constructor (a public method returning `Self` or `Result<Self, _>`)
+  --> tests/fail/error_fn_output.rs:20:10
+   |
+20 |     impl Obj {
+   |          ^^^

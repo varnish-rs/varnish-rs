@@ -266,11 +266,96 @@ fn write_docs(docs: &mut String, user_doc: &str, prefix: &str) {
     }
 }
 
-/// If the user provided documentation contains a `#`, we need to indent the subsections
+/// If the user provided documentation contains a `#`, we need to indent the subsections.
+/// In a fenced code block, `#` is not a heading, but a comment of the code.
 fn shift_headings(user_doc: &str, prefix: &str) -> String {
-    let mut user_doc = user_doc.replace("\n#", &format!("\n#{prefix}"));
-    if user_doc.starts_with('#') {
-        user_doc.insert_str(0, prefix);
+    // Character, length and column of the fence of the code block we are in
+    let mut open = None;
+    let mut res = String::new();
+    for line in user_doc.split_inclusive('\n') {
+        let content = line.trim_end_matches('\n');
+        let column = |len: usize, rest: &str| content.len() - rest.len() - len;
+        if let Some((ch, len, col)) = open {
+            // A fence indented by 4 more columns is part of the code
+            if fence_line(content).is_some_and(|(c, n, rest)| {
+                c == ch && n >= len && column(n, rest) < col + 4 && rest.trim().is_empty()
+            }) {
+                open = None;
+            }
+        } else if let Some((ch, len, rest)) = fence_line(strip_list_marker(content)) {
+            // With a backtick after them, the backticks are inline code
+            if ch != '`' || !rest.contains('`') {
+                open = Some((ch, len, column(len, rest)));
+            }
+        } else if line.starts_with('#') {
+            res.push_str(prefix);
+        }
+        res.push_str(line);
     }
-    user_doc
+    res
+}
+
+/// If the line is a code fence, with any indentation, return its character, its length,
+/// and the text following it
+fn fence_line(line: &str) -> Option<(char, usize, &str)> {
+    let line = line.trim_start();
+    let ch = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let rest = line.trim_start_matches(ch);
+    let len = line.len() - rest.len();
+    (len >= 3).then_some((ch, len, rest))
+}
+
+/// Remove the list marker at the start of a line, if any: a code block can be opened after it
+fn strip_list_marker(line: &str) -> &str {
+    let line = line.trim_start();
+    let number = line.trim_start_matches(|c: char| c.is_ascii_digit());
+    let markers: &[&str] = if number.len() < line.len() {
+        &[". ", ") "]
+    } else {
+        &["- ", "* ", "+ "]
+    };
+    markers
+        .iter()
+        .find_map(|marker| number.strip_prefix(marker))
+        .unwrap_or(line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shift_headings;
+
+    #[test]
+    fn shift_headings_skips_fenced_code() {
+        let cases = [
+            ("# a\ntext\n## b\n\n", "### a\ntext\n#### b\n\n"),
+            ("```sh\n# x\n```\n# a", "```sh\n# x\n```\n### a"),
+            ("~~~\n# x\n~~~\n# a", "~~~\n# x\n~~~\n### a"),
+            ("  ```\n# x\n  ```  \n# a", "  ```\n# x\n  ```  \n### a"),
+            ("# a\n```\n# x\n# y\n", "### a\n```\n# x\n# y\n"),
+            ("````\n```\n# x\n````\n# a", "````\n```\n# x\n````\n### a"),
+            ("```\n~~~\n# x\n```\n# a", "```\n~~~\n# x\n```\n### a"),
+            (
+                "```\n``` not closing\n# x\n```\n# a",
+                "```\n``` not closing\n# x\n```\n### a",
+            ),
+            ("- ```\n  x\n  ```\n# a", "- ```\n  x\n  ```\n### a"),
+            (
+                "* ~~~\n  ~~~\n+ ```\n  ```\n# a",
+                "* ~~~\n  ~~~\n+ ```\n  ```\n### a",
+            ),
+            (
+                "1. ```\n   ```\n12) ```\n    ```\n# a",
+                "1. ```\n   ```\n12) ```\n    ```\n### a",
+            ),
+            ("```x```\n# a", "```x```\n### a"),
+            ("```\n# x\n```\t\n# a", "```\n# x\n```\t\n### a"),
+            (
+                "```md\n    ```\n# x\n```\n# a",
+                "```md\n    ```\n# x\n```\n### a",
+            ),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(shift_headings(input, "##"), expected, "input: {input:?}");
+        }
+    }
 }

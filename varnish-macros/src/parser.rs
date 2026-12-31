@@ -9,8 +9,8 @@ use syn::ext::IdentExt as _;
 use syn::punctuated::Punctuated;
 use syn::token::Comma;
 use syn::{
-    Attribute, Fields, Ident, ImplItem, Item, ItemEnum, ItemImpl, ItemMod, ReturnType, Signature,
-    Type, Visibility,
+    Attribute, Fields, FnArg, Ident, ImplItem, Item, ItemEnum, ItemImpl, ItemMod, ReturnType,
+    Signature, Type, Visibility,
 };
 
 use crate::errors::{error, Errors};
@@ -451,24 +451,29 @@ impl FuncInfo {
             FuncType::Function
         };
 
-        let (output_ty, out_result) = match &signature.output {
-            ReturnType::Default => (OutputTy::Default, false),
+        let output = match &signature.output {
+            ReturnType::Default => Ok((OutputTy::Default, false)),
             ReturnType::Type(_, ty) => {
-                if let Some(ty) = parser_utils::as_result_type(ty.as_ref()) {
-                    (OutputTy::parse(ty, func_type)?, true)
-                } else {
-                    (OutputTy::parse(ty.as_ref(), func_type)?, false)
-                }
+                let ok_ty = parser_utils::as_result_type(ty);
+                OutputTy::parse(ok_ty.unwrap_or(ty), func_type).map(|ty| (ty, ok_ty.is_some()))
             }
         };
+        let output = errors.on_err(output);
+        // Without `&self`, this may be a constructor whose return type wasn't recognized
+        // (`Option<Self>`): errors about its arguments would only confuse
+        let skip_args = output.is_none()
+            && matches!(func_type, FuncType::Method)
+            && !matches!(signature.inputs.first(), Some(FnArg::Receiver(_)));
 
         let mut status = FuncStatus::new(func_type, enums);
         let mut args = Vec::new();
 
-        for (idx, arg) in signature.inputs.iter_mut().enumerate() {
-            let arg = ParamTypeInfo::parse(shared_types, &mut status, idx, arg);
-            if let Some(arg) = errors.on_err(arg) {
-                args.push(arg);
+        if !skip_args {
+            for (idx, arg) in signature.inputs.iter_mut().enumerate() {
+                let arg = ParamTypeInfo::parse(shared_types, &mut status, idx, arg);
+                if let Some(arg) = errors.on_err(arg) {
+                    args.push(arg);
+                }
             }
         }
 
@@ -476,18 +481,21 @@ impl FuncInfo {
             |arg| matches!(&arg.ty, ParamType::Value(v) if matches!(v.kind, ParamKind::Optional)),
         );
 
-        let is_unsafe = matches!(signature.safety, syn::Safety::Unsafe(_));
-        let out_vcl = output_ty.requires_unsafe();
-        if is_unsafe && !out_vcl {
-            errors.add(signature, "functions and methods must not be tagged as `unsafe` unless they return a VCL_* type");
-        } else if out_vcl && !is_unsafe {
-            errors.add(
-                signature,
-                "functions and methods that return a VCL_* type must be tagged as `unsafe`",
-            );
+        if let Some((output_ty, _)) = &output {
+            let is_unsafe = matches!(signature.safety, syn::Safety::Unsafe(_));
+            let out_vcl = output_ty.requires_unsafe();
+            if is_unsafe && !out_vcl {
+                errors.add(signature, "functions and methods must not be tagged as `unsafe` unless they return a VCL_* type");
+            } else if out_vcl && !is_unsafe {
+                errors.add(
+                    signature,
+                    "functions and methods that return a VCL_* type must be tagged as `unsafe`",
+                );
+            }
         }
 
         errors.into_result()?;
+        let (output_ty, out_result) = output.expect("output err already reported");
         Ok(Self {
             func_type,
             ident: signature.ident.to_string(),
