@@ -3,7 +3,8 @@
 use std::ffi::{CStr, CString};
 use std::io::Write;
 use std::net::TcpStream;
-use std::sync::LazyLock;
+use std::num::NonZeroUsize;
+use std::sync::{Arc, LazyLock};
 use std::time::SystemTime;
 
 use varnish::vcl::{
@@ -30,10 +31,10 @@ mod rustest {
     };
 
     use super::{
-        DefaultReportDirector, DefaultReportDirectorTest, FailBodyBackend, FailBodyTest,
-        NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, VdpFailInit, VdpFailPush,
-        VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr, VdpPass, VfpFailInit,
-        VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit, VfpMsgInitErr,
+        DefaultReportDirector, DefaultReportDirectorTest, DropBackend, DropTest, FailBodyBackend,
+        FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, VdpFailInit,
+        VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr, VdpPass,
+        VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit, VfpMsgInitErr,
     };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
@@ -141,6 +142,35 @@ mod rustest {
 
         pub unsafe fn backend(&self) -> VCL_BACKEND {
             self.backend.as_ref().vcl_ptr()
+        }
+    }
+
+    /// A backend that leaves room in the workspace for only `allocs` of the allocations needed
+    /// to set up a response body, to test that the response object is dropped when they fail.
+    /// With 4 or more, the workspace is left alone
+    impl DropTest {
+        pub fn new_drop_backend(
+            ctx: &mut Ctx,
+            #[vcl_name] name: &str,
+            allocs: i64,
+        ) -> Result<Self, VclError> {
+            let drops = std::sync::Arc::default();
+            let backend = DropBackend {
+                allocs: usize::try_from(allocs).map_err(|e| e.to_string())?,
+                drops: std::sync::Arc::clone(&drops),
+            };
+            let backend = Backend::new(ctx, super::DROP_TYPE, name, backend, false)?;
+            Ok(DropTest { backend, drops })
+        }
+
+        pub unsafe fn backend(&self) -> VCL_BACKEND {
+            self.backend.as_ref().vcl_ptr()
+        }
+
+        /// How many response objects of this backend have been dropped
+        pub fn drops(&self) -> i64 {
+            let drops = self.drops.load(std::sync::atomic::Ordering::SeqCst);
+            i64::try_from(drops).unwrap_or(i64::MAX)
         }
     }
 
@@ -962,6 +992,72 @@ impl VclResponse for FailBody {
         let n = chunk.len().min(buf.len());
         buf[..n].copy_from_slice(&chunk[..n]);
         Ok(n)
+    }
+}
+
+struct DropTest {
+    backend: Backend<DropBackend, DropResponse>,
+    drops: Arc<std::sync::atomic::AtomicU64>,
+}
+
+/// Answers 200 with a chunked, empty body, after filling the workspace (see `DropTest`)
+struct DropBackend {
+    allocs: usize,
+    drops: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl VclBackend<DropResponse> for DropBackend {
+    fn get_response(&self, ctx: &mut Ctx) -> VclResult<Option<DropResponse>> {
+        // before filling the workspace, as these may need some of it
+        let beresp = ctx.http_beresp.as_mut().ok_or("drop: no beresp")?;
+        beresp.set_status(200);
+        beresp.set_proto("HTTP/1.1")?;
+
+        if self.allocs < 4 {
+            // What the framework then takes from the workspace, in order: the `http_conn`, the
+            // `vfp`, the filter name (the backend type and its NUL) and, in `VFP_Push()`, the
+            // `vfp_entry`. `WS_Alloc()` rounds each of them up to the size of a pointer
+            let sizes = [
+                size_of::<varnish::ffi::http_conn>(),
+                size_of::<varnish::ffi::vfp>(),
+                DROP_TYPE.len() + 1,
+                size_of::<varnish::ffi::vfp_entry>(),
+            ];
+            let keep: usize = sizes
+                .iter()
+                .take(self.allocs)
+                .map(|s| s.next_multiple_of(size_of::<usize>()))
+                .sum();
+            // SAFETY: `ws.raw` points to the workspace of this task
+            let ws = unsafe { &*ctx.ws.raw };
+            let free = unsafe { ws.e.offset_from(ws.f) };
+            let fill = usize::try_from(free)
+                .ok()
+                .and_then(|free| free.checked_sub(keep))
+                .and_then(NonZeroUsize::new)
+                .ok_or("drop: workspace too small")?;
+            ctx.ws.allocate(fill)?;
+        }
+
+        Ok(Some(DropResponse {
+            drops: Arc::clone(&self.drops),
+        }))
+    }
+}
+
+/// The backend type, which the framework also uses as the name of its fetch filter
+const DROP_TYPE: &str = "drop_test";
+
+/// Counts how many times it is dropped
+struct DropResponse {
+    drops: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl VclResponse for DropResponse {}
+
+impl Drop for DropResponse {
+    fn drop(&mut self) {
+        self.drops.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
