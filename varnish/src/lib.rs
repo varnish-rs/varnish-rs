@@ -239,7 +239,7 @@
 /// Types marked `full` only need the [`full` feature](#the-full-feature-and-abi). Without it,
 /// `#[vmod]` rejects them with a "requires the `full` feature" error.
 ///
-/// All types except `Subroutine` can in addition be wrapped in an `Option` to make the argument optional.
+/// The types of this table that aren't in an `Option`, except `Subroutine`, can be wrapped in one to make the argument optional. A nested `Option` isn't supported.
 ///
 /// **Note:** `VCL_BACKEND`, `VCL_PROBE` and `VCL_IP` can be `NULL`, so their Rust types must be in an `Option`. `None` means that VCL gave a `NULL`, or left the argument out. Add `#[required]` to the argument to forbid leaving it out.
 ///

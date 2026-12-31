@@ -43,8 +43,9 @@
 //!
 //! # Result
 //!
-//! It's possible for a vmod writer to return a bare value, or a `Result<_, E: Into<VclError>>` to
-//! potentially abort VCL processing in case the vmod hit an unrecoverable error.
+//! It's possible for a vmod writer to return a bare value, or a `Result<_, E>` to potentially abort
+//! VCL processing in case the vmod hit an unrecoverable error. `E` is `VclError`, or a type it can be
+//! made from (`VclError: From<E>`), like `String` or `&'static str`.
 //!
 //! If a vmod function returns `Err(msg)`, the boilerplate will log `msg`, mark the current task as
 //! failed and will return a default value to the VCL. In turn, the VCL will stop its processing
