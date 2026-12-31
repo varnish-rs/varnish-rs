@@ -269,23 +269,42 @@ fn write_docs(docs: &mut String, user_doc: &str, prefix: &str) {
 /// If the user provided documentation contains a `#`, we need to indent the subsections.
 /// In a fenced code block, `#` is not a heading, but a comment of the code.
 fn shift_headings(user_doc: &str, prefix: &str) -> String {
-    // Character, length and column of the fence of the code block we are in
+    // Character and length of the fence of the code block we are in
     let mut open = None;
+    // Columns where the content of the current list items starts, outermost first
+    let mut items: Vec<usize> = Vec::new();
     let mut res = String::new();
     for line in user_doc.split_inclusive('\n') {
-        let content = line.trim_end_matches('\n');
-        let column = |len: usize, rest: &str| content.len() - rest.len() - len;
-        if let Some((ch, len, col)) = open {
-            // A fence indented by 4 more columns is part of the code
-            if fence_line(content).is_some_and(|(c, n, rest)| {
-                c == ch && n >= len && column(n, rest) < col + 4 && rest.trim().is_empty()
-            }) {
+        let mut content = line.trim_start_matches(' ');
+        let mut column = line.len() - content.len();
+        let is_blank = content.trim().is_empty();
+        if !is_blank && column < *items.last().unwrap_or(&0) {
+            // The list item is over, and so is its code block
+            open = None;
+        }
+        if open.is_none() && !is_blank {
+            items.retain(|item| *item <= column);
+            // A code block can be opened right after a list marker
+            while column < items.last().unwrap_or(&0) + 4 {
+                let Some(rest) = strip_list_marker(content) else {
+                    break;
+                };
+                items.push(column + content.len() - rest.len());
+                content = rest.trim_start_matches(' ');
+                column = line.len() - content.len();
+            }
+        }
+        // Indented by 4 columns or more in its list item, it's not a fence, but code
+        let is_code = column >= items.last().unwrap_or(&0) + 4;
+        let fence = fence_line(content).filter(|_| !is_code);
+        if let Some((ch, len)) = open {
+            if fence.is_some_and(|(c, n, rest)| c == ch && n >= len && rest.trim().is_empty()) {
                 open = None;
             }
-        } else if let Some((ch, len, rest)) = fence_line(strip_list_marker(content)) {
+        } else if let Some((ch, len, rest)) = fence {
             // With a backtick after them, the backticks are inline code
             if ch != '`' || !rest.contains('`') {
-                open = Some((ch, len, column(len, rest)));
+                open = Some((ch, len));
             }
         } else if line.starts_with('#') {
             res.push_str(prefix);
@@ -295,21 +314,18 @@ fn shift_headings(user_doc: &str, prefix: &str) -> String {
     res
 }
 
-/// If the line is a code fence, with any indentation, return its character, its length,
-/// and the text following it
-fn fence_line(line: &str) -> Option<(char, usize, &str)> {
-    let line = line.trim_start();
-    let ch = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let rest = line.trim_start_matches(ch);
-    let len = line.len() - rest.len();
+/// If the text starts with a code fence, return its character, its length, and the text following it
+fn fence_line(text: &str) -> Option<(char, usize, &str)> {
+    let ch = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let rest = text.trim_start_matches(ch);
+    let len = text.len() - rest.len();
     (len >= 3).then_some((ch, len, rest))
 }
 
-/// Remove the list marker at the start of a line, if any: a code block can be opened after it
-fn strip_list_marker(line: &str) -> &str {
-    let line = line.trim_start();
-    let number = line.trim_start_matches(|c: char| c.is_ascii_digit());
-    let markers: &[&str] = if number.len() < line.len() {
+/// If the text starts with a list marker, return what follows it
+fn strip_list_marker(text: &str) -> Option<&str> {
+    let number = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    let markers: &[&str] = if number.len() < text.len() {
         &[". ", ") "]
     } else {
         &["- ", "* ", "+ "]
@@ -317,7 +333,6 @@ fn strip_list_marker(line: &str) -> &str {
     markers
         .iter()
         .find_map(|marker| number.strip_prefix(marker))
-        .unwrap_or(line)
 }
 
 #[cfg(test)]
@@ -352,6 +367,33 @@ mod tests {
             (
                 "```md\n    ```\n# x\n```\n# a",
                 "```md\n    ```\n# x\n```\n### a",
+            ),
+            // Indented by 4 columns: code, not a fence
+            ("text\n\n    ```\n\n# a", "text\n\n    ```\n\n### a"),
+            (
+                "  ```\n    ```\n# x\n  ```\n# a",
+                "  ```\n    ```\n# x\n  ```\n### a",
+            ),
+            ("- b\n\n      ```\n\n# a", "- b\n\n      ```\n\n### a"),
+            // ... but not in a list item, where the columns start at its content
+            (
+                "1.  b\n\n    ```\n    x\n    ```\n# a",
+                "1.  b\n\n    ```\n    x\n    ```\n### a",
+            ),
+            (
+                "- b\n  - c\n\n    ```\n    x\n    ```\n# a",
+                "- b\n  - c\n\n    ```\n    x\n    ```\n### a",
+            ),
+            (
+                "- - ```\n    x\n    ```\n# a",
+                "- - ```\n    x\n    ```\n### a",
+            ),
+            // The end of the list item closes its code block
+            ("- ```\n  x\n\n# a", "- ```\n  x\n\n### a"),
+            // The list is over
+            (
+                "- b\n\ntext\n\n    ```\n\n# a",
+                "- b\n\ntext\n\n    ```\n\n### a",
             ),
         ];
         for (input, expected) in cases {
