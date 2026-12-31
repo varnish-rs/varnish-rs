@@ -125,11 +125,7 @@ mod enums {
                 Ok(
                     super::two_enums(
                         __args.arg_level.try_into()?,
-                        if __args.valid_arg_kind != 0 {
-                            Some(__args.arg_kind.try_into()?)
-                        } else {
-                            None
-                        },
+                        Some(__args.arg_kind.try_into()?),
                     ),
                 )
             };

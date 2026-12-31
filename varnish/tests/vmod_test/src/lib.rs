@@ -299,6 +299,15 @@ mod rustest {
         arg
     }
 
+    /// VCL can omit all the arguments. The first two then get their default, the last one is `None`
+    pub fn optional_defaults(
+        #[default(5)] n: Option<i64>,
+        #[default("foo")] s: Option<&str>,
+        no_default: Option<i64>,
+    ) -> String {
+        format!("{n:?} {s:?} {no_default:?}")
+    }
+
     /// The name of the argument is a keyword in Rust. All the arguments are mandatory.
     pub fn keyword_arg(r#type: i64) -> i64 {
         r#type
