@@ -5,13 +5,15 @@ use std::str::FromStr;
 use std::sync::atomic::AtomicU64;
 
 use proc_macro2::{Ident, Literal, TokenStream};
-use quote::{format_ident, quote, ToTokens};
+use quote::{quote, quote_spanned, ToTokens};
 use serde::Serialize;
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::token::Comma;
-use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Field, Fields, Lit, Meta, Token, Type};
+use syn::{
+    Attribute, Data, DeriveInput, Expr, ExprLit, Field, Fields, Lit, LitInt, Meta, Token, Type,
+};
 
 use crate::errors::{error, Errors};
 use crate::parser_utils::parse_doc_str;
@@ -158,16 +160,16 @@ pub fn derive_vsc_metric(input: &DeriveInput) -> ProcResult<TokenStream> {
 /// `validate_fields()` only sees names: have rustc check that the fields are the real `AtomicU64`,
 /// as another type could have any size and alignment
 fn check_field_types(name: &Ident, fields: &FieldList) -> TokenStream {
-    let names: Vec<_> = fields.iter().filter_map(|f| f.ident.as_ref()).collect();
-    // Not the names of the fields, which could trigger lints in the crate of the user
-    let args: Vec<_> = (0..names.len())
-        .map(|i| format_ident!("arg{i}", span = names[i].span()))
-        .collect();
+    let values = fields.iter().filter_map(|field| {
+        let field = field.ident.as_ref()?;
+        // With this span, a type error points at the field
+        Some(quote_spanned! { field.span()=> #field: ::std::sync::atomic::AtomicU64::new(0) })
+    });
     quote! {
         const _: () = {
             #[allow(dead_code, deprecated, clippy::all, clippy::pedantic)]
-            fn check(#(#args: ::std::sync::atomic::AtomicU64),*) -> #name {
-                #name { #(#names: #args),* }
+            fn check() -> #name {
+                #name { #(#values),* }
             }
         };
     }
@@ -415,10 +417,14 @@ fn check_repr(input: &DeriveInput) -> ProcResult<()> {
                 has_c = true;
             } else if let Meta::List(list) = &meta {
                 // rustc reports an invalid `align`
-                let align = list
-                    .parse_args::<syn::LitInt>()
-                    .and_then(|n| n.base10_parse::<usize>());
-                if list.path.is_ident("align") && align.is_ok_and(|n| n > MAX_ALIGN) {
+                // A trailing comma is valid
+                let too_big = list
+                    .parse_args_with(Punctuated::<LitInt, Comma>::parse_terminated)
+                    .is_ok_and(|args| {
+                        args.iter()
+                            .any(|n| n.base10_parse::<usize>().is_ok_and(|n| n > MAX_ALIGN))
+                    });
+                if list.path.is_ident("align") && too_big {
                     errors.add(
                         &list.path,
                         "VSC structs can't be aligned on more than 8 bytes: Varnish doesn't align the counters further",

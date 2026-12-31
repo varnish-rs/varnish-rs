@@ -15,3 +15,9 @@ error: VSC structs must be marked with #[repr(C)] for correct memory layout
    |
 20 | pub struct NoReprC {
    |            ^^^^^^^
+
+error: VSC structs can't be aligned on more than 8 bytes: Varnish doesn't align the counters further
+  --> tests/fail/error_vsc_repr.rs:26:11
+   |
+26 | #[repr(C, align(64,))]
+   |           ^^^^^

@@ -22,4 +22,11 @@ pub struct NoReprC {
     hits: AtomicU64,
 }
 
+#[derive(VscMetric)]
+#[repr(C, align(64,))]
+pub struct TrailingComma {
+    #[counter]
+    hits: AtomicU64,
+}
+
 fn main() {}

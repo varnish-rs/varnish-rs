@@ -38,4 +38,10 @@ macro_rules! stats {
 }
 stats!(FromMacro, "debug", "bytes");
 
+// The generated code must not depend on the names of this module
+#[allow(non_upper_case_globals)]
+pub static arg0: u8 = 0;
+#[allow(non_upper_case_globals)]
+pub static hits: u8 = 0;
+
 fn main() {}
