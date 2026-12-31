@@ -146,7 +146,6 @@ pub(crate) fn into_vcl_probe<T: AsRef<str>>(
         threshold: src.threshold,
         initial: src.initial,
         exp_close: src.expect_close.into(),
-        #[cfg(varnishsys_90_sslflags)]
         vcl_name: null(),
     })?;
 

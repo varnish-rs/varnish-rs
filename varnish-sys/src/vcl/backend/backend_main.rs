@@ -1,6 +1,4 @@
-#[cfg(varnishsys_90_sslflags)]
-use std::ffi::c_uint;
-use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
 use std::marker::PhantomData;
 use std::mem::size_of;
 use std::net::{SocketAddr, TcpStream};
@@ -10,11 +8,9 @@ use std::ptr::{null, null_mut};
 use std::time::SystemTime;
 
 use crate::ffi::{
-    vrt_ctx, vsa_suckaddr_len, VclEvent, VfpStatus, VCL_BACKEND, VCL_BOOL, VCL_IP, VCL_PROBE,
-    VCL_TIME, VCL_VCL, VRT_CTX_MAGIC,
+    vrt_ctx, vsa_suckaddr_len, VclEvent, VfpStatus, BSSL_F_ENABLE, BSSL_F_NOVERIFY,
+    BSSL_F_VERIFY_HOST, VCL_BACKEND, VCL_BOOL, VCL_IP, VCL_PROBE, VCL_TIME, VCL_VCL, VRT_CTX_MAGIC,
 };
-#[cfg(varnishsys_90_sslflags)]
-use crate::ffi::{BSSL_F_ENABLE, BSSL_F_NOVERIFY, BSSL_F_VERIFY_HOST};
 use crate::utils::get_backend;
 use crate::vcl::{Buffer, Ctx, FetchProcCtx, IntoVCL, LogTag, VclError, VclResult, Workspace};
 use crate::{
@@ -384,7 +380,6 @@ pub struct NativeBackendBuilder<'a> {
     max_connections: Option<u32>,
     proxy_header: Option<u32>,
     backend_wait_limit: Option<u32>,
-    #[cfg(varnishsys_90_sslflags)]
     sslflags: c_uint,
     #[cfg(varnishsys_91_sslcafile)]
     ssl_ca_file: Option<&'a CStr>,
@@ -418,7 +413,6 @@ impl<'a> NativeBackendBuilder<'a> {
             max_connections: None,
             proxy_header: None,
             backend_wait_limit: None,
-            #[cfg(varnishsys_90_sslflags)]
             sslflags: 0,
             #[cfg(varnishsys_91_sslcafile)]
             ssl_ca_file: None,
@@ -440,7 +434,6 @@ impl<'a> NativeBackendBuilder<'a> {
             max_connections: None,
             proxy_header: None,
             backend_wait_limit: None,
-            #[cfg(varnishsys_90_sslflags)]
             sslflags: 0,
             #[cfg(varnishsys_91_sslcafile)]
             ssl_ca_file: None,
@@ -498,7 +491,6 @@ impl<'a> NativeBackendBuilder<'a> {
         is at its maximum."
     );
 
-    #[cfg(varnishsys_90_sslflags)]
     builder_setter!(
         hosthdr,
         &'a CStr,
@@ -522,7 +514,6 @@ impl<'a> NativeBackendBuilder<'a> {
         self
     }
 
-    #[cfg(varnishsys_90_sslflags)]
     /// Use TLS for the backend connection.
     #[must_use]
     pub fn tls(mut self, verify_host: bool, verify_peer: bool) -> Self {
@@ -595,12 +586,10 @@ impl<'a> NativeBackendBuilder<'a> {
             ipv6: VCL_IP(null()),
             uds_path: null(),
             preamble: null(),
-            #[cfg(varnishsys_90_sslflags)]
             hosthdr: match self.hosthdr {
                 Some(s) => s.as_ptr(),
                 None => null(),
             },
-            #[cfg(varnishsys_90_sslflags)]
             sslflags: self.sslflags,
             #[cfg(varnishsys_91_sslcafile)]
             ssl_ca_file: match self.ssl_ca_file {
@@ -990,7 +979,7 @@ unsafe extern "C" fn wrap_finish<S: VclBackend<T>, T: VclResponse>(
     prev_backend.finish(&mut Ctx::from_ptr(ctx));
 }
 
-#[cfg(all(test, varnishsys_90_sslflags))]
+#[cfg(test)]
 mod tests {
     use std::net::SocketAddr;
 

@@ -41,23 +41,22 @@ impl VarnishInfo {
 fn emit_version_cfgs(version: &str) {
     if version == "trunk" {
         // Treat trunk at least as latest Varnish
-        println!("cargo::rustc-cfg=varnishsys_90_sslflags");
         println!("cargo::rustc-cfg=varnishsys_91_sslcafile");
         println!("cargo::rustc-cfg=varnishsys_91_vdpinit");
         return;
     }
     let ver = semver::Version::parse(version)
         .unwrap_or_else(|_| panic!("varnishapi invalid version: {version}"));
-    if ver >= semver::Version::new(9, 0, 0) {
-        println!("cargo::rustc-cfg=varnishsys_90_sslflags");
-        if ver >= semver::Version::new(9, 1, 0) {
-            println!("cargo::rustc-cfg=varnishsys_91_sslcafile");
-            println!("cargo::rustc-cfg=varnishsys_91_vdpinit");
-        }
-    } else if ver < semver::Version::new(8, 0, 0) {
-        println!(
-            "cargo::warning=Varnish {version} is not supported and may not work with this crate"
-        );
+    // Fail here with a clear message: older headers lack struct fields this crate sets.
+    assert!(
+        ver >= semver::Version::new(9, 0, 0),
+        "Varnish {version} is not supported: varnish-sys {} needs Varnish 9.0 or newer. \
+         For older Varnish versions, see https://github.com/varnish-rs/varnish-rs#requirements",
+        env!("CARGO_PKG_VERSION"),
+    );
+    if ver >= semver::Version::new(9, 1, 0) {
+        println!("cargo::rustc-cfg=varnishsys_91_sslcafile");
+        println!("cargo::rustc-cfg=varnishsys_91_vdpinit");
     }
 }
 
@@ -75,12 +74,10 @@ fn main() {
 
 fn detect_varnish() -> Option<VarnishInfo> {
     // All varnishsys_* flags are used to enable some features that are not available in all versions.
-    // The crate must compile for the latest supported version with none of these flags enabled.
-    // By convention, the version number is the last version where the feature was available.
+    // The crate must compile for the oldest supported version with none of these flags enabled.
+    // By convention, the version number is the first version where the feature is available.
 
-    // 9.0 adds ssl_flags to the backend SSL struct
-    println!("cargo::rustc-check-cfg=cfg(varnishsys_90_sslflags)");
-    // 9.1 adds ssl_ca_file to vrt_endpoint (not yet in a stable release)
+    // 9.1 adds ssl_ca_file to vrt_endpoint
     println!("cargo::rustc-check-cfg=cfg(varnishsys_91_sslcafile)");
     // 9.1 drops the VDP entry when its init fails, so fini is never called with a NULL priv
     println!("cargo::rustc-check-cfg=cfg(varnishsys_91_vdpinit)");

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: converting a `VCL_DURATION` to a `Duration`, or a `VCL_PROBE` to an `Option<Probe>`, now uses `TryFrom` instead of `From`, and fails if a duration is negative or NaN ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
 - `varnish_sys::ffi`: libc helpers pulled in from system headers (`strncpy`, `memchr`, `strndup`, ...) now take and return `usize` for `size_t` instead of `c_ulong`. Bindgen now runs with `-fno-builtin`, so that clang >= 23 no longer turns these into opaque `__BindgenOpaqueArray8` types.
 - The default `VclBackend::pipe()` logs `Backend does not support pipe` as `VCL_Error` instead of `Error`, like Varnish does for a backend that can't pipe.
+- Building against Varnish older than 9.0, unsupported since 0.8.0, now stops in the `varnish-sys` build script with an error pointing to the [version table](https://github.com/varnish-rs/varnish-rs#requirements). The build used to go on, and only versions older than 8.0 got a warning.
 
 ### Added
 
