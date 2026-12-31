@@ -1,0 +1,11 @@
+error: VCL name `lookup` collision: `Foo` method `find` and `Foo` method `search` have the same VCL name (VCL ignores case)
+  --> tests/fail/error_vcl_name_collision.rs:16:16
+   |
+16 |         pub fn search(&self) {}
+   |                ^^^^^^
+
+error: VCL name `GET` collision: function `get` and function `get2` have the same VCL name (VCL ignores case)
+  --> tests/fail/error_vcl_name_collision.rs:25:12
+   |
+25 |     pub fn get2() {}
+   |            ^^^^
