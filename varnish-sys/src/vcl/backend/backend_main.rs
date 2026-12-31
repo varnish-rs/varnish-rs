@@ -235,7 +235,8 @@ pub trait VclResponse {
     /// cached and, without streaming, the client gets a 503.
     ///
     /// `.read()` will never be called on an empty buffer, and the implementer must return the
-    /// number of bytes written (which therefore must be less than the buffer size).
+    /// number of bytes written (which therefore must be less than the buffer size). A larger count
+    /// fails the fetch.
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, VclError> {
         let _ = buf;
         Ok(0)
@@ -680,8 +681,9 @@ unsafe extern "C" fn vfp_pull<T: VclResponse>(
     let vfe = validate_vfp_entry(vfep);
 
     let buf = std::slice::from_raw_parts_mut(ptr.cast::<u8>(), *len as usize);
+    // Errors must not leave the buffer size here: esi_gzip parses `*len` bytes even then
+    *len = 0;
     if buf.is_empty() {
-        *len = 0;
         return VfpStatus::Ok;
     }
 
@@ -697,9 +699,16 @@ unsafe extern "C" fn vfp_pull<T: VclResponse>(
             FetchProcCtx { raw: ctx }.error(e.as_str());
             VfpStatus::Error
         }
-        Ok(0) => {
-            *len = 0;
-            VfpStatus::End
+        Ok(0) => VfpStatus::End,
+        // Varnish trusts the count: it would assert or read past the buffer
+        Ok(l) if l > buf.len() => {
+            // the name of the backend type
+            let name = CStr::from_ptr((*vfe.vfp).name).to_string_lossy();
+            FetchProcCtx { raw: ctx }.error(format!(
+                "{name}: read() returned {l} bytes for a buffer of {}",
+                buf.len()
+            ));
+            VfpStatus::Error
         }
         Ok(l) => {
             *len = l as isize;

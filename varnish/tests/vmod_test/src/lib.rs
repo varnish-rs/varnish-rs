@@ -35,6 +35,7 @@ mod rustest {
         FailBodyTest, NoPipeBackend, NoPipeTest, PipeBackend, PipeTest, VFPTest, VdpFailInit,
         VdpFailPush, VdpForward, VdpMsg, VdpMsgIgnored, VdpMsgInit, VdpMsgInitErr, VdpPass,
         VfpFailInit, VfpFailPull, VfpForward, VfpMsg, VfpMsgIgnored, VfpMsgInit, VfpMsgInitErr,
+        VfpTooLong,
     };
 
     /// A backend whose `pipe()` answers on the client connection itself, to
@@ -129,14 +130,39 @@ mod rustest {
         }
     }
 
-    /// A backend whose response body fails after the first chunk, to test that an error
-    /// from `VclResponse::read()` fails the fetch
+    use super::{DupFilterTest, VdpDupName, VfpDupName};
+
+    /// Registers a filter under a name that is already used, to test that the VCL is refused
+    impl DupFilterTest {
+        pub fn new_dup_filter(
+            vfp: &mut FetchFilters,
+            vdp: &mut DeliveryFilters,
+            delivery: bool,
+        ) -> Self {
+            if delivery {
+                vdp.register::<VdpDupName>();
+            } else {
+                vfp.register::<VfpDupName>();
+            }
+            DupFilterTest
+        }
+    }
+
+    /// A backend whose response body fails after the first chunk, or whose `read()` returns more
+    /// than its buffer holds, to test that the fetch fails
     impl FailBodyTest {
         pub fn new_fail_body_backend(
             ctx: &mut Ctx,
             #[vcl_name] name: &str,
+            #[default(false)] too_long: bool,
         ) -> Result<Self, VclError> {
-            let backend = Backend::new(ctx, "fail_body_test", name, FailBodyBackend, false)?;
+            let backend = Backend::new(
+                ctx,
+                "fail_body_test",
+                name,
+                FailBodyBackend { too_long },
+                false,
+            )?;
             Ok(FailBodyTest { backend })
         }
 
@@ -552,6 +578,8 @@ mod rustest {
             vfp.register::<VfpMsgIgnored>();
             vfp.register::<VfpMsgInit>();
             vfp.register::<VfpMsgInitErr>();
+            vfp.register::<VfpTooLong<false>>();
+            vfp.register::<VfpTooLong<true>>();
             vdp.register::<VdpMsg>();
             vdp.register::<VdpMsgIgnored>();
             vdp.register::<VdpMsgInit>();
@@ -781,6 +809,69 @@ impl FetchProcessor for VfpMsgInitErr {
     }
 }
 
+/// Returns one byte more than `buf` holds, as `PullResult::End` or `PullResult::Ok`
+struct VfpTooLong<const END: bool>;
+
+impl<const END: bool> FetchProcessor for VfpTooLong<END> {
+    fn name() -> &'static CStr {
+        if END {
+            c"vfp_too_long_end"
+        } else {
+            c"vfp_too_long"
+        }
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        InitResult::Ok(VfpTooLong)
+    }
+
+    fn pull(&mut self, _: &mut FetchProcCtx, buf: &mut [u8]) -> PullResult {
+        if END {
+            PullResult::End(buf.len() + 1)
+        } else {
+            PullResult::Ok(buf.len() + 1)
+        }
+    }
+}
+
+struct DupFilterTest;
+
+/// Has the name of `vfp_forward`, which Varnish compares ignoring the case
+struct VfpDupName;
+
+impl FetchProcessor for VfpDupName {
+    fn name() -> &'static CStr {
+        c"VFP_FORWARD"
+    }
+
+    fn new(_: &mut Ctx, _: &mut FetchProcCtx) -> InitResult<Self> {
+        // never called: the VCL registering it is refused
+        InitResult::Pass
+    }
+
+    fn pull(&mut self, _: &mut FetchProcCtx, _: &mut [u8]) -> PullResult {
+        PullResult::Err
+    }
+}
+
+/// Has the name of a processor built in Varnish
+struct VdpDupName;
+
+impl DeliveryProcessor for VdpDupName {
+    fn name() -> &'static CStr {
+        c"gunzip"
+    }
+
+    fn new(_: &mut Ctx, _: &mut DeliveryProcCtx) -> InitResult<Self> {
+        // never called: the VCL registering it is refused
+        InitResult::Pass
+    }
+
+    fn push(&mut self, _: &mut DeliveryProcCtx, _: VdpAction, _: &[u8]) -> PushResult {
+        PushResult::Err
+    }
+}
+
 /// Fails with a custom message using `DeliveryProcCtx::error()`
 struct VdpMsg;
 
@@ -967,23 +1058,33 @@ struct FailBodyTest {
 }
 
 /// Answers 200 with a body that `FailBody` fails to produce in full
-struct FailBodyBackend;
+struct FailBodyBackend {
+    too_long: bool,
+}
 
 impl VclBackend<FailBody> for FailBodyBackend {
     fn get_response(&self, ctx: &mut Ctx) -> VclResult<Option<FailBody>> {
         let beresp = ctx.http_beresp.as_mut().ok_or("fail_body: no beresp")?;
         beresp.set_status(200);
-        Ok(Some(FailBody { first: true }))
+        Ok(Some(FailBody {
+            first: true,
+            too_long: self.too_long,
+        }))
     }
 }
 
-/// Sends `01234`, then fails: the fetch must fail instead of keeping a truncated body
+/// Sends `01234`, then fails: the fetch must fail instead of keeping a truncated body.
+/// With `too_long`, returns one byte more than `buf` holds instead
 struct FailBody {
     first: bool,
+    too_long: bool,
 }
 
 impl VclResponse for FailBody {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, VclError> {
+        if self.too_long {
+            return Ok(buf.len() + 1);
+        }
         if !self.first {
             return Err("fail_body: read failed".into());
         }

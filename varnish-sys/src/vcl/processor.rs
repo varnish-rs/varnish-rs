@@ -41,9 +41,10 @@ pub enum PullResult {
     /// To log your own message instead of the generic one, use [`FetchProcCtx::error`].
     Err,
     /// Specify how many bytes were written to the buffer, and that the processor is ready for the
-    /// next call
+    /// next call. A count larger than the buffer fails the fetch.
     Ok(usize),
-    /// The processor is done, and returns how many bytes were treated
+    /// The processor is done, and returns how many bytes were treated. A count larger than the
+    /// buffer fails the fetch.
     End(usize),
 }
 
@@ -319,6 +320,8 @@ pub unsafe extern "C" fn wrap_vfp_pull<T: FetchProcessor>(
     } else {
         std::slice::from_raw_parts_mut(ptr.cast::<u8>(), *len as usize)
     };
+    // Errors must not leave the buffer size here: esi_gzip parses `*len` bytes even then
+    *len = 0;
     let Some(obj) = vfe.priv1.cast::<T>().as_mut() else {
         // Avoid panicking across the FFI boundary if the invariant is violated.
         return VfpStatus::Error;
@@ -329,6 +332,15 @@ pub unsafe extern "C" fn wrap_vfp_pull<T: FetchProcessor>(
         // Returning VFP_OK with vfc->failed set would hit AZ(vfc->failed) in
         // vbf_stp_fetchbody() and panic the child.
         PullResult::Ok(_) | PullResult::End(_) if ctx.failed != 0 => VfpStatus::Error,
+        // Varnish trusts the count: it would assert or read past the buffer
+        PullResult::Ok(l) | PullResult::End(l) if l > buf.len() => {
+            FetchProcCtx { raw: ctx }.error(format!(
+                "Fetch filter {} returned {l} bytes for a buffer of {}",
+                T::name().to_string_lossy(),
+                buf.len()
+            ));
+            VfpStatus::Error
+        }
         // Returning VFP_ERROR alone only closes this filter; Varnish fails the fetch only when
         // `vfc->failed` is set, which VFP_Error() does. It logs only the first error of a fetch,
         // so an error already reported by a lower processor (relayed via FetchProcCtx::pull)
@@ -465,11 +477,19 @@ impl<'c, 'f> FetchFilters<'c, 'f> {
         self.filters.iter().position(|f| f.name == name)
     }
 
+    /// Register `T`, so that VCL can name it in `beresp.filters`. Call it on `Event::Load` or in
+    /// a constructor.
+    ///
+    /// Returns `false` if this VCL already registered `T`, or a type giving the very same
+    /// `name()` pointer, or if Varnish refuses `T` because its name is already used, which fails
+    /// the VCL load.
     pub fn register<T: FetchProcessor>(&mut self) -> bool {
         if self.find_position::<T>().is_none() {
             let instance = Box::new(new_vfp::<T>());
-            unsafe {
-                ffi::VRT_AddFilter(self.ctx, instance.as_ref(), ptr::null());
+            // On failure Varnish has called VRT_fail() and kept no pointer
+            let err = unsafe { ffi::VRT_AddFilter(self.ctx, instance.as_ref(), ptr::null()) };
+            if !err.is_null() {
+                return false;
             }
             self.filters.push(instance);
             true
@@ -517,11 +537,19 @@ impl<'c, 'f> DeliveryFilters<'c, 'f> {
         self.filters.iter().position(|f| f.name == name)
     }
 
+    /// Register `T`, so that VCL can name it in `resp.filters`. Call it on `Event::Load` or in
+    /// a constructor.
+    ///
+    /// Returns `false` if this VCL already registered `T`, or a type giving the very same
+    /// `name()` pointer, or if Varnish refuses `T` because its name is already used, which fails
+    /// the VCL load.
     pub fn register<T: DeliveryProcessor>(&mut self) -> bool {
         if self.find_position::<T>().is_none() {
             let instance = Box::new(new_vdp::<T>());
-            unsafe {
-                ffi::VRT_AddFilter(self.ctx, ptr::null(), instance.as_ref());
+            // On failure Varnish has called VRT_fail() and kept no pointer
+            let err = unsafe { ffi::VRT_AddFilter(self.ctx, ptr::null(), instance.as_ref()) };
+            if !err.is_null() {
+                return false;
             }
             self.filters.push(instance);
             true
