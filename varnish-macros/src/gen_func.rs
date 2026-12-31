@@ -38,8 +38,8 @@ pub struct FuncProcessor {
     /// Corresponding strings to be added to C declaration, matching `wrap_fn_arg_decl`
     cproto_fn_arg_decl: Vec<String>,
 
-    /// List of arguments as published in the JSON, with up to five values each e.g. `[[INT, ...], [STRING]]`
-    /// Order:  `[VCC_type, vcl_name, c_name, default_value, spec(?), is_optional]`
+    /// List of arguments as published in the JSON, with up to six values each e.g. `[[INT, ...], [STRING]]`
+    /// Order:  `[VCC_type, vcl_name, c_name, default_value, spec, is_optional]`
     /// Any arg after the first one is optional - `NULL`, and all trailing `NULLs` should be removed.
     args_json: Vec<Value>,
 
@@ -85,7 +85,7 @@ impl FuncProcessor {
     fn init(&mut self, info: &FuncInfo, shared_types: &SharedTypes) {
         if matches!(info.func_type, Destructor) {
             self.func_pre_call
-                .push(quote! { drop(Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
+                .push(quote! { ::std::mem::drop(::std::boxed::Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
         } else {
             self.wrap_fn_arg_decl.push(quote! { __ctx: *mut vrt_ctx });
             self.cproto_fn_arg_decl.push("VRT_CTX".to_string());
@@ -132,7 +132,7 @@ impl FuncProcessor {
                 // Release ownership back to Varnish
                 (* #arg_value).put(__obj_per_vcl, &PRIV_VCL_METHODS);
             });
-            let json = Self::arg_to_json("__vp", "__vp", false, "PRIV_VCL", Value::Null);
+            let json = Self::arg_to_json("__vp", "__vp", false, "PRIV_VCL", None, Value::Null);
             self.args_json.push(json);
             self.add_cproto_arg(info, "struct vmod_priv *", "__vp");
         }
@@ -145,8 +145,9 @@ impl FuncProcessor {
         let wrapper_fn_name = self.names.wrapper_fn_name().to_ident();
         let signature = self.get_wrapper_fn_sig(false);
 
-        self.export_decl = quote! { #wrapper_fn_name: Option< #signature > };
-        self.export_init = quote! { #wrapper_fn_name: Some(#wrapper_fn_name) };
+        self.export_decl = quote! { #wrapper_fn_name: ::std::option::Option< #signature > };
+        self.export_init =
+            quote! { #wrapper_fn_name: ::std::option::Option::Some(#wrapper_fn_name) };
         self.wrapper_function_body = self.gen_callback_fn(info);
         (self.cproto_typedef_init, self.cproto_typedef_decl) = self.gen_cproto(info);
         self.json = self.json_func(info);
@@ -242,7 +243,7 @@ impl FuncProcessor {
             }
             ParamType::Event => {
                 self.func_call_vars.push(quote! { __ev });
-                let json = Self::arg_to_json(&c_name, &c_name, false, "EVENT", Value::Null);
+                let json = Self::arg_to_json(&c_name, &c_name, false, "EVENT", None, Value::Null);
                 self.args_json.push(json);
             }
             ParamType::VclName(pi) => {
@@ -261,7 +262,8 @@ impl FuncProcessor {
                         .as_ref()
                         .and_then(|v| v.get_ref())
                 });
-                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", Value::Null);
+                let json =
+                    Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", None, Value::Null);
                 self.args_json.push(json);
                 self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
@@ -273,12 +275,13 @@ impl FuncProcessor {
                 self.func_call_vars.push(quote! { &mut #temp_var });
                 self.func_always_after_call.push(quote! {
                     // Release ownership back to Varnish
-                    if let Some(obj) = #temp_var {
+                    if let ::std::option::Option::Some(obj) = #temp_var {
                         (* #arg_value).put(obj, &PRIV_TASK_METHODS);
                     }
                 });
 
-                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", Value::Null);
+                let json =
+                    Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", None, Value::Null);
                 self.args_json.push(json);
                 self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
@@ -304,7 +307,8 @@ impl FuncProcessor {
                 });
                 self.func_call_vars.push(quote! { #temp_var });
 
-                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", Value::Null);
+                let json =
+                    Self::arg_to_json(&c_name, &c_name, false, "PRIV_TASK", None, Value::Null);
                 self.args_json.push(json);
                 self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
@@ -318,7 +322,8 @@ impl FuncProcessor {
                         .and_then::<&PerVclState<_>, _>(|v| v.get_ref())
                         .and_then(|v| v.get_user_data())
                 });
-                let json = Self::arg_to_json(&c_name, &c_name, false, "PRIV_VCL", Value::Null);
+                let json =
+                    Self::arg_to_json(&c_name, &c_name, false, "PRIV_VCL", None, Value::Null);
                 self.args_json.push(json);
                 self.add_cproto_arg(func_info, "struct vmod_priv *", &c_name);
             }
@@ -346,9 +351,14 @@ impl FuncProcessor {
                     quote! { #arg_value.into() }
                 };
                 if matches!(pi.kind, ParamKind::Optional) {
+                    if matches!(pi.ty_info, ParamTy::Enum(_)) {
+                        // The conversion to `Option<T>` can't be implemented in the user's crate
+                        // because of the orphan rule
+                        input_expr = quote! { ::std::option::Option::Some(#input_expr) };
+                    }
                     let arg_valid = format_ident!("valid_{c_name}");
                     let is_arg_valid = quote! { __args.#arg_valid != 0 };
-                    input_expr = quote! { if #is_arg_valid { #input_expr } else { None } };
+                    input_expr = quote! { if #is_arg_valid { #input_expr } else { ::std::option::Option::None } };
                     self.add_wrapper_arg(func_info, quote! { #arg_valid: c_char });
                     self.cproto_opt_arg_decl.push(format!("char {arg_valid}"));
                 }
@@ -362,7 +372,11 @@ impl FuncProcessor {
                     &c_name,
                     matches!(pi.kind, ParamKind::Optional),
                     pi.ty_info.to_vcc_type(),
-                    pi.default.clone(),
+                    pi.default_vcl(),
+                    match &pi.ty_info {
+                        ParamTy::Enum(info) => info.vcl_names().into(),
+                        _ => Value::Null,
+                    },
                 );
                 self.args_json.push(json);
                 self.add_cproto_arg(func_info, pi.ty_info.to_c_type(), &c_name);
@@ -406,22 +420,19 @@ impl FuncProcessor {
         c_name: &str,
         is_optional_arg: bool,
         vcc_type: &str,
-        mut default: Value,
+        default: Option<String>,
+        spec: Value,
     ) -> Value {
         // JSON data for each argument:
-        //   [VCC_type, vcl_name, c_name, default_value, spec(?), is_optional]
-        if !default.is_null() {
-            // The default value must be a string containing C code (?)
-            // This ensures the string is properly escaped and surrounded by quotes
-            default = default.to_string().into();
-        }
-
+        //   [VCC_type, vcl_name, c_name, default_value, spec, is_optional]
+        // The default value is C code, except for an `ENUM` where it is one of the values.
+        // The spec is the list of the values of an `ENUM`.
         let mut json_arg: Vec<Value> = vec![
             vcc_type.into(),
             vcl_name.into(),
             c_name.into(),
-            default,
-            Value::Null, // spec param is not used at this point
+            default.into(),
+            spec,
         ];
 
         if is_optional_arg {
@@ -522,8 +533,8 @@ impl FuncProcessor {
 
             if matches!(info.func_type, Constructor) {
                 func_steps.push(quote! {
-                    let __result = Box::new( #func_call );
-                    *__objp = Box::into_raw(__result);
+                    let __result = ::std::boxed::Box::new( #func_call );
+                    *__objp = ::std::boxed::Box::into_raw(__result);
                 });
                 func_call = quote! {};
             }
@@ -538,16 +549,16 @@ impl FuncProcessor {
                 // Events require special handling - convert errors into 1, otherwise 0
                 quote! { VCL_INT(1) }
             } else {
-                quote! { Default::default() }
+                quote! { ::std::default::Default::default() }
             };
 
             if result_stmt.is_empty() {
                 result_stmt = quote! { () };
             }
             let lambda = quote! {
-                let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                let mut __call_user_func = || -> ::std::result::Result<_, ::varnish::vcl::VclError> {
                     #(#func_steps)*
-                    Ok( #result_stmt )
+                    ::std::result::Result::Ok( #result_stmt )
                 }
             };
             let res = if func_always_after_call.is_empty() {
@@ -628,7 +639,7 @@ impl FuncProcessor {
         let return_stmt = if self.output_hdr == "VCL_VOID" {
             quote! { return; }
         } else {
-            quote! { return Default::default(); }
+            quote! { return ::std::default::Default::default(); }
         };
         quote! {
             if !__ctx.is_null() && (*__ctx).method & (#mask_expr) as c_uint == 0 {

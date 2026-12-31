@@ -21,6 +21,13 @@ fn compile_valid() {
     compile_pass("tests/pass/*.rs");
 }
 
+// Fixtures that only have to compile: `varnish-macros` takes no snapshots of them, their generated
+// code has nothing to show that isn't in the ones of `tests/pass`.
+#[test]
+fn compile_valid_no_snapshot() {
+    compile_pass("tests/pass_no_snapshot/*.rs");
+}
+
 // Fixtures using APIs that only exist with the `full` feature (filters, probes, `SocketAddr`).
 #[cfg(feature = "full")]
 #[test]

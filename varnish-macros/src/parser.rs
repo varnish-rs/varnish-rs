@@ -5,16 +5,18 @@
 use darling::ast::NestedMeta;
 use darling::FromMeta;
 use proc_macro2::TokenStream;
+use syn::ext::IdentExt as _;
 use syn::punctuated::Punctuated;
 use syn::token::Comma;
 use syn::{
-    Attribute, Ident, ImplItem, Item, ItemImpl, ItemMod, ReturnType, Signature, Type, Visibility,
+    Attribute, Fields, Ident, ImplItem, Item, ItemEnum, ItemImpl, ItemMod, ReturnType, Signature,
+    Type, Visibility,
 };
 
-use crate::errors::Errors;
+use crate::errors::{error, Errors};
 use crate::model::{
-    FuncInfo, FuncType, ObjInfo, OutputTy, ParamKind, ParamType, ParamTypeInfo, SharedTypes,
-    VmodInfo, VmodParams,
+    EnumInfo, EnumVariantInfo, FuncInfo, FuncType, ObjInfo, OutputTy, ParamKind, ParamType,
+    ParamTypeInfo, SharedTypes, VmodInfo, VmodParams,
 };
 use crate::parser_args::FuncStatus;
 use crate::{parser_utils, ProcResult};
@@ -37,11 +39,14 @@ impl VmodInfo {
         let mut shared_types = SharedTypes::default();
 
         if let Some((_, content)) = &mut item.content {
+            // Functions can use an enum declared below them, so parse all the enums first
+            let enums = parse_enums(content, &mut errors);
             for item in content {
                 match item {
                     Item::Fn(fn_item) => {
                         // a function or an event handler
                         let func = FuncInfo::parse(
+                            &enums,
                             &mut shared_types,
                             &mut fn_item.sig,
                             &fn_item.vis,
@@ -55,17 +60,15 @@ impl VmodInfo {
                     Item::Impl(impl_item) => {
                         // an object
                         if let Some(obj) =
-                            errors.on_err(ObjInfo::parse(impl_item, &mut shared_types))
+                            errors.on_err(ObjInfo::parse(impl_item, &enums, &mut shared_types))
                         {
                             objects.push(obj);
                         }
                     }
-                    Item::Use(_) => { /* ignore */ }
+                    // enums are already parsed
+                    Item::Use(_) | Item::Enum(_) => { /* ignore */ }
                     Item::Struct { .. } => {
                         errors.add(item, &err_msg_item_not_allowed("Structs"));
-                    }
-                    Item::Enum { .. } => {
-                        errors.add(item, &err_msg_item_not_allowed("Enums"));
                     }
                     Item::Const(_) => {
                         errors.add(
@@ -107,7 +110,7 @@ impl VmodInfo {
                         );
                     }
                     _ => {
-                        errors.add(item, "Only functions and impl blocks are allowed inside a `mod` tagged with `#[varnish::vmod]`");
+                        errors.add(item, "Only functions, enums and impl blocks are allowed inside a `mod` tagged with `#[varnish::vmod]`");
                     }
                 }
             }
@@ -173,6 +176,20 @@ impl VmodInfo {
             // If another error is reported, most likely it was not added to funcs or objects, so we don't need to report this one
             errors.add(&self.ident, "No functions or objects found in this module");
         }
+        if errors.is_empty() {
+            // A function in error is not in the model, so its enums would wrongly look unused
+            let used = self.enums();
+            for item in item.content.iter().flat_map(|(_, items)| items) {
+                if let Item::Enum(ItemEnum { ident, .. }) = item {
+                    if !used.iter().any(|e| *ident == e.ident) {
+                        errors.add(
+                            ident,
+                            "This enum is not used as an argument type by any function or method. Move it outside of this mod",
+                        );
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -180,16 +197,135 @@ fn err_msg_item_not_allowed(typ: &str) -> String {
     format!("{typ} are not allowed inside a `mod` tagged with `#[varnish::vmod]`.  Move it to an outer scope and keep just the `impl` block. More than one `impl` blocks are allowed.")
 }
 
+/// Parse all the enums of the `mod`
+fn parse_enums(items: &mut [Item], errors: &mut Errors) -> Vec<EnumInfo> {
+    let mut enums = Vec::<EnumInfo>::new();
+    for item in items {
+        if let Item::Enum(item) = item {
+            let info = EnumInfo::parse(item, errors);
+            if enums
+                .iter()
+                .any(|e| parser_utils::is_same_name(&item.ident, &e.ident))
+            {
+                errors.add(
+                    &item.ident,
+                    &format!(
+                        "Enum `{}` is declared more than once. `#[varnish::vmod]` can't choose between them, even if they have a `#[cfg]`",
+                        info.ident
+                    ),
+                );
+            }
+            enums.push(info);
+        }
+    }
+    enums
+}
+
+impl EnumInfo {
+    /// Parse an enum, all its variants are values of the VCL `ENUM`.
+    /// The result can be used even if there were errors: this way, the functions using the enum are
+    /// not reported too.
+    fn parse(item: &mut ItemEnum, errors: &mut Errors) -> Self {
+        if !matches!(item.vis, Visibility::Public(..)) {
+            errors.add(
+                &item.ident,
+                "Only public enums are allowed inside a `mod` tagged with `#[varnish::vmod]`. Add `pub` or move this enum outside of this mod.",
+            );
+        }
+        if !item.generics.params.is_empty() {
+            errors.add(
+                &item.generics.params,
+                "Generics are not supported for enums inside a `mod` tagged with `#[varnish::vmod]`",
+            );
+        }
+        if let Some(attr) = parser_utils::remove_attr(&mut item.attrs, "vcl_rename") {
+            errors.add(
+                &attr,
+                "#[vcl_rename] is not allowed on enums, only on their variants",
+            );
+        }
+        if item.variants.is_empty() {
+            errors.add(&item.ident, "Enum must have at least one variant");
+        }
+
+        let mut variants = Vec::<EnumVariantInfo>::new();
+        for variant in &mut item.variants {
+            if !matches!(variant.fields, Fields::Unit) {
+                errors.add(&variant.fields, "Enum variants must not have fields");
+            }
+            if let Some(attr) = parser_utils::find_attr(&variant.attrs, "cfg") {
+                errors.add(
+                    attr,
+                    "#[cfg] is not allowed on enum variants: `#[varnish::vmod]` can't evaluate it, so it doesn't know if this variant exists",
+                );
+            }
+            let vcl_name = parse_vcl_rename_attr(&mut variant.attrs, errors)
+                .unwrap_or_else(|| variant.ident.unraw().to_string());
+            if !is_vcl_enum_value(&vcl_name) {
+                errors.add(
+                    &variant.ident,
+                    &format!("`{vcl_name}` can't be an enum value in VCL. Use #[vcl_rename(my_name)] to give this variant another name: an ASCII letter, followed by ASCII letters, digits or underscores (`include` is reserved)"),
+                );
+            }
+            if let Some(other) = variants.iter().find(|v| v.vcl_name == vcl_name) {
+                errors.add(
+                    &variant.ident,
+                    &format!(
+                        "VCL name `{vcl_name}` collision: variants `{}` and `{}` have the same VCL name",
+                        other.ident, variant.ident
+                    ),
+                );
+            }
+            variants.push(EnumVariantInfo {
+                ident: variant.ident.to_string(),
+                vcl_name,
+                docs: parser_utils::parse_doc_str(&variant.attrs),
+            });
+        }
+
+        Self {
+            ident: item.ident.to_string(),
+            docs: parser_utils::parse_doc_str(&item.attrs),
+            variants,
+        }
+    }
+}
+
+/// Check if `name` can be the value of an `ENUM`: an identifier for the VCL compiler, that can also
+/// be a part of a C one. `include` is the only reserved word: VCC includes a file wherever it is.
+fn is_vcl_enum_value(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && name != "include"
+}
+
 impl ObjInfo {
     /// Parse an `impl` block and treat all public functions as object methods
-    fn parse(item_impl: &mut ItemImpl, shared_types: &mut SharedTypes) -> ProcResult<Self> {
+    fn parse(
+        item_impl: &mut ItemImpl,
+        enums: &[EnumInfo],
+        shared_types: &mut SharedTypes,
+    ) -> ProcResult<Self> {
         let mut errors = Errors::new();
         let ident = parser_utils::as_simple_ty(item_impl.self_ty.as_ref()).map(ToString::to_string);
 
+        // Return at once if this block isn't for an object: any other error would be about objects,
+        // and only confuse
+        if item_impl.trait_.is_some() {
+            Err(error(
+                &item_impl.impl_token,
+                "Trait impls are not allowed inside a `mod` tagged with `#[varnish::vmod]`. Move this `impl` block outside of this mod",
+            ))?;
+        }
+        if EnumInfo::find(enums, &item_impl.self_ty).is_some() {
+            Err(error(
+                &item_impl.self_ty,
+                "An enum declared inside this mod can't be an object. Move this `impl` block outside of this mod",
+            ))?;
+        }
+
         // Add only one error per object impl declaration
-        if item_impl.trait_.as_ref().is_some() {
-            errors.add(&item_impl, "Trait impls are not supported for object impls");
-        } else if !item_impl.generics.params.is_empty() {
+        if !item_impl.generics.params.is_empty() {
             errors.add(
                 &item_impl.generics.params,
                 "Generics are not supported for object impls",
@@ -210,6 +346,7 @@ impl ObjInfo {
         for item in &mut item_impl.items {
             if let ImplItem::Fn(fn_item) = item {
                 let Some(func) = errors.on_err(FuncInfo::parse(
+                    enums,
                     shared_types,
                     &mut fn_item.sig,
                     &fn_item.vis,
@@ -266,6 +403,7 @@ fn sig_returns_self(sig: &Signature) -> bool {
 impl FuncInfo {
     /// Parse a function or a method signature
     fn parse(
+        enums: &[EnumInfo],
         shared_types: &mut SharedTypes,
         signature: &mut Signature,
         vis: &Visibility,
@@ -324,7 +462,7 @@ impl FuncInfo {
             }
         };
 
-        let mut status = FuncStatus::new(func_type);
+        let mut status = FuncStatus::new(func_type, enums);
         let mut args = Vec::new();
 
         for (idx, arg) in signature.inputs.iter_mut().enumerate() {
@@ -399,13 +537,15 @@ fn parse_restricted_attr(attrs: &mut Vec<Attribute>, errors: &mut Errors) -> Vec
 
 fn parse_vcl_rename_attr(attrs: &mut Vec<Attribute>, errors: &mut Errors) -> Option<String> {
     let attr = parser_utils::remove_attr(attrs, "vcl_rename")?;
-    if let Ok(ident) = attr.parse_args::<Ident>() {
-        Some(ident.to_string())
-    } else {
-        errors.add(
-            &attr,
-            "#[vcl_rename] expects a single identifier argument, e.g. #[vcl_rename(my_name)]",
-        );
-        None
+    match attr.parse_args_with(Ident::parse_any) {
+        // `parse_any` because a Rust keyword can be a fine name in VCL, but it takes `_` too
+        Ok(ident) if ident != "_" => Some(ident.unraw().to_string()),
+        _ => {
+            errors.add(
+                &attr,
+                "#[vcl_rename] expects a single identifier argument, e.g. #[vcl_rename(my_name)]",
+            );
+            None
+        }
     }
 }

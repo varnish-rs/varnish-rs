@@ -22,9 +22,12 @@ mod event2 {
             __ev: VclEvent,
         ) -> VCL_INT {
             let mut __ctx = Ctx::from_ptr(__ctx);
-            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+            let mut __call_user_func = || -> ::std::result::Result<
+                _,
+                ::varnish::vcl::VclError,
+            > {
                 super::on_event(&__ctx, __ev)?;
-                Ok(VCL_INT(0))
+                ::std::result::Result::Ok(VCL_INT(0))
             };
             __call_user_func()
                 .unwrap_or_else(|err| {
@@ -34,7 +37,7 @@ mod event2 {
         }
         #[repr(C)]
         pub struct VmodExports {
-            vmod_c_on_event: Option<
+            vmod_c_on_event: ::std::option::Option<
                 unsafe extern "C" fn(
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
@@ -43,7 +46,7 @@ mod event2 {
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {
-            vmod_c_on_event: Some(vmod_c_on_event),
+            vmod_c_on_event: ::std::option::Option::Some(vmod_c_on_event),
         };
         #[allow(non_upper_case_globals)]
         #[no_mangle]

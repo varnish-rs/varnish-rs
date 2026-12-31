@@ -2,7 +2,7 @@
 
 See also: [workspace root](../AGENTS.md) · [varnish/](../varnish/AGENTS.md) · [backend subsystem](../varnish-sys/src/vcl/backend/AGENTS.md)
 
-16 minimal VMODs + `stat_tree` binary, all workspace members. Each demonstrates one framework feature in isolation — read the matching one before implementing similar functionality elsewhere.
+18 minimal VMODs + `stat_tree` binary, all workspace members. Each demonstrates one framework feature in isolation — read the matching one before implementing similar functionality elsewhere.
 
 ## Shared skeleton (most vmod_* crates)
 
@@ -27,6 +27,7 @@ See also: [workspace root](../AGENTS.md) · [varnish/](../varnish/AGENTS.md) · 
 | `vmod_error` | error handling patterns (`Result<T, VclError/&str/String>`), workspace overflow. `tests-vrt/*.vtc` hold vrt-only expectations, run by `just check-vrt-abi` |
 | `vmod_infiniteloop` | ignoring restart/retry limits — VCL control-flow edge case |
 | `vmod_restricted_callsites` | `#[restrict(...)]` — limits which VCL subs may call a fn, enforced at load time |
+| `vmod_enum` | VCL `ENUM` arguments: `pub enum` inside the `#[vmod]` mod, `#[vcl_rename]` on variants, default and optional values |
 | `vmod_native_backend`, `vmod_simple_backend` | custom backend/director impls (`VclBackend`/`VclResponse`) |
 | `vmod_echo_backend` | reads `bereq`'s body (`Ctx::req_body`/`req_body_state`) and echoes it back — streamed, cached, short-read-error, and retry-without-cache cases |
 | `vmod_round_robin` | round-robin director, load balancing across backends |

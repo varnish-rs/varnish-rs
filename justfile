@@ -13,7 +13,7 @@ supported_varnish_vers := '9.0 9.1'
 
 # Examples confirmed to build without the `full` Cargo feature (i.e. under the vrt-only $ABI
 # surface). Update this list whenever an example gains/loses that property.
-vrt_compatible_examples := '-p vmod_timestamp -p vmod_error -p vmod_object -p vmod_restricted_callsites -p vmod_blobutils'
+vrt_compatible_examples := '-p vmod_timestamp -p vmod_error -p vmod_object -p vmod_restricted_callsites -p vmod_blobutils -p vmod_enum'
 
 # if running in CI, treat warnings as errors by setting RUSTFLAGS and RUSTDOCFLAGS to '-D warnings' unless they are already set
 # Use `CI=true just ci-test` to run the same tests as in GitHub CI.

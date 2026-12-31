@@ -1,0 +1,289 @@
+---
+source: varnish-macros/src/tests.rs
+---
+VMOD_JSON_SPEC
+[
+  [
+    "$VMOD",
+    "2.0",
+    "enums",
+    "Vmod_vmod_enums_Func",
+    "efdb4a10b47dd73d9fdf8f2f60d908970555940f1242ea1580c8130c177b450e",
+    "Varnish (version) (hash)",
+    "0",
+    "0"
+  ],
+  [
+    "$CPROTO",
+    "
+struct vmod_enums_Logger;
+
+typedef VCL_VOID td_vmod_enums_arg_enum(
+    VRT_CTX,
+    VCL_ENUM
+);
+
+typedef VCL_VOID td_vmod_enums_arg_enum_docs(
+    VRT_CTX,
+    VCL_ENUM
+);
+
+typedef VCL_VOID td_vmod_enums_dflt_enum(
+    VRT_CTX,
+    VCL_ENUM
+);
+
+struct arg_vmod_enums_opt_enum {
+  char valid_arg__v;
+  VCL_ENUM arg__v;
+};
+
+typedef VCL_VOID td_vmod_enums_opt_enum(
+    VRT_CTX,
+    struct arg_vmod_enums_opt_enum *
+);
+
+struct arg_vmod_enums_two_enums {
+  VCL_ENUM arg_level;
+  char valid_arg_kind;
+  VCL_ENUM arg_kind;
+};
+
+typedef VCL_VOID td_vmod_enums_two_enums(
+    VRT_CTX,
+    struct arg_vmod_enums_two_enums *
+);
+
+typedef VCL_VOID td_vmod_enums_Logger_new(
+    VRT_CTX,
+    struct vmod_enums_Logger **,
+    const char *,
+    VCL_ENUM
+);
+
+typedef VCL_VOID td_vmod_enums_Logger__fini(
+    struct vmod_enums_Logger **
+);
+
+struct arg_vmod_enums_Logger_log {
+  VCL_STRING arg_msg;
+  char valid_arg_level;
+  VCL_ENUM arg_level;
+};
+
+typedef VCL_VOID td_vmod_enums_Logger_log(
+    VRT_CTX,
+    struct vmod_enums_Logger *,
+    struct arg_vmod_enums_Logger_log *
+);
+
+struct Vmod_vmod_enums_Func {
+  td_vmod_enums_arg_enum *f_arg_enum;
+  td_vmod_enums_arg_enum_docs *f_arg_enum_docs;
+  td_vmod_enums_dflt_enum *f_dflt_enum;
+  td_vmod_enums_opt_enum *f_opt_enum;
+  td_vmod_enums_two_enums *f_two_enums;
+  td_vmod_enums_Logger_new *f_Logger_new;
+  td_vmod_enums_Logger__fini *f_Logger__fini;
+  td_vmod_enums_Logger_log *f_Logger_log;
+  VCL_ENUM *enum_Debug;
+  VCL_ENUM *enum_ERROR;
+  VCL_ENUM *enum_Info;
+  VCL_ENUM *enum_match;
+  VCL_ENUM *enum_static;
+};
+
+static struct Vmod_vmod_enums_Func Vmod_vmod_enums_Func;"
+  ],
+  [
+    "$FUNC",
+    "arg_enum",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enums_Func.f_arg_enum",
+      "",
+      [
+        "ENUM",
+        "_v",
+        "arg__v",
+        null,
+        [
+          "Debug",
+          "Info",
+          "ERROR"
+        ]
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "arg_enum_docs",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enums_Func.f_arg_enum_docs",
+      "",
+      [
+        "ENUM",
+        "_v",
+        "arg__v",
+        null,
+        [
+          "Debug",
+          "Info",
+          "ERROR"
+        ]
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "dflt_enum",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enums_Func.f_dflt_enum",
+      "",
+      [
+        "ENUM",
+        "_v",
+        "arg__v",
+        "ERROR",
+        [
+          "Debug",
+          "Info",
+          "ERROR"
+        ]
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "opt_enum",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enums_Func.f_opt_enum",
+      "struct arg_vmod_enums_opt_enum",
+      [
+        "ENUM",
+        "_v",
+        "arg__v",
+        null,
+        [
+          "Debug",
+          "Info",
+          "ERROR"
+        ],
+        true
+      ]
+    ]
+  ],
+  [
+    "$FUNC",
+    "two_enums",
+    [
+      [
+        "VOID"
+      ],
+      "Vmod_vmod_enums_Func.f_two_enums",
+      "struct arg_vmod_enums_two_enums",
+      [
+        "ENUM",
+        "level",
+        "arg_level",
+        null,
+        [
+          "Debug",
+          "Info",
+          "ERROR"
+        ]
+      ],
+      [
+        "ENUM",
+        "kind",
+        "arg_kind",
+        "static",
+        [
+          "Debug",
+          "match",
+          "static"
+        ],
+        true
+      ]
+    ]
+  ],
+  [
+    "$OBJ",
+    "new",
+    {
+      "NULL_OK": false
+    },
+    "struct vmod_enums_Logger",
+    [
+      "$INIT",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_enums_Func.f_Logger_new",
+        "",
+        [
+          "ENUM",
+          "level",
+          "arg_level",
+          null,
+          [
+            "Debug",
+            "Info",
+            "ERROR"
+          ]
+        ]
+      ]
+    ],
+    [
+      "$FINI",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_enums_Func.f_Logger__fini",
+        ""
+      ]
+    ],
+    [
+      "$METHOD",
+      "log",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_enums_Func.f_Logger_log",
+        "struct arg_vmod_enums_Logger_log",
+        [
+          "STRING",
+          "msg",
+          "arg_msg"
+        ],
+        [
+          "ENUM",
+          "level",
+          "arg_level",
+          null,
+          [
+            "Debug",
+            "Info",
+            "ERROR"
+          ],
+          true
+        ]
+      ]
+    ]
+  ]
+]
+

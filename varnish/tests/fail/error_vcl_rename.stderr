@@ -3,3 +3,15 @@ error: #[vcl_rename] is not allowed on impl blocks
   |
 7 |     #[vcl_rename(foo)]
   |     ^
+
+error: #[vcl_rename] expects a single identifier argument, e.g. #[vcl_rename(my_name)]
+  --> tests/fail/error_vcl_rename.rs:17:5
+   |
+17 |     #[vcl_rename("foo")]
+   |     ^
+
+error: #[vcl_rename] expects a single identifier argument, e.g. #[vcl_rename(my_name)]
+  --> tests/fail/error_vcl_rename.rs:19:5
+   |
+19 |     #[vcl_rename(_)]
+   |     ^

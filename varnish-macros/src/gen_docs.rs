@@ -4,7 +4,9 @@ use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
-use crate::model::{FuncInfo, FuncType, ParamInfo, ParamKind, ParamType, ParamTypeInfo, VmodInfo};
+use crate::model::{
+    FuncInfo, FuncType, ParamInfo, ParamKind, ParamTy, ParamType, ParamTypeInfo, VmodInfo,
+};
 
 // Small helpers to write to a string without checking the result
 
@@ -122,23 +124,70 @@ fn write_function(
     write_docs(docs, &func.docs, prefix);
 
     // List of arguments are printed only if any of them have documentation
-    if user_args.iter().any(|(arg, _)| !arg.docs.is_empty()) {
+    let args_docs: Vec<_> = user_args
+        .iter()
+        .map(|(arg, ty)| arg_docs(arg, ty, prefix))
+        .collect();
+    if args_docs.iter().any(|v| !v.is_empty()) {
         ln!(docs, "");
-        for (arg, ty) in &user_args {
-            wrt!(docs, "* `{} {}`", ty.ty_info.to_vcc_type(), arg.ident);
-            if !ty.default.is_null() {
-                wrt!(docs, " (optional, default: `{}`)", ty.default);
+        for ((arg, ty), arg_docs) in user_args.iter().zip(&args_docs) {
+            wrt!(docs, "* `{} {}`", ty.ty_info.to_vcc_doc(), arg.ident);
+            if let Some(default) = ty.default_vcl() {
+                wrt!(docs, " (optional, default: `{default}`)");
             } else if matches!(ty.kind, ParamKind::Optional) {
                 wrt!(docs, " (optional)");
             }
             wrt!(docs, ":");
-            if arg.docs.is_empty() {
-                ln!(docs, "");
-            } else {
-                write_docs(docs, &arg.docs, prefix);
+            if !arg_docs.is_empty() {
+                wrt!(docs, "\n{arg_docs}");
             }
+            ln!(docs, "");
         }
     }
+}
+
+/// The documentation of an argument. For an enum, it is completed with the documentation of its
+/// values, and the one of the enum itself is used if the argument has none.
+fn arg_docs(arg: &ParamTypeInfo, ty: &ParamInfo, prefix: &str) -> String {
+    let ParamTy::Enum(info) = &ty.ty_info else {
+        return shift_headings(&arg.docs, prefix);
+    };
+    let mut lines = Vec::new();
+    let docs = if arg.docs.is_empty() {
+        &info.docs
+    } else {
+        &arg.docs
+    };
+    if !docs.is_empty() {
+        lines.push(indent_next_lines(&shift_headings(docs, prefix), "  "));
+    }
+    if info.variants.iter().any(|v| !v.docs.is_empty()) {
+        for v in &info.variants {
+            let mut line = format!("  * `{}`", v.vcl_name);
+            if !v.docs.is_empty() {
+                let docs = indent_next_lines(&shift_headings(&v.docs, prefix), "    ");
+                wrt!(line, ": {docs}");
+            }
+            lines.push(line);
+        }
+    }
+    lines.join("\n")
+}
+
+/// Indent all the lines but the first one, to keep them in the same list item.
+/// Otherwise, the list of the values ends up in the one of the arguments.
+fn indent_next_lines(text: &str, indent: &str) -> String {
+    let mut res = String::new();
+    for (idx, line) in text.split('\n').enumerate() {
+        if idx > 0 {
+            res.push('\n');
+            if !line.is_empty() {
+                res.push_str(indent);
+            }
+        }
+        res.push_str(line);
+    }
+    res
 }
 
 /// Print a note listing the VCL subroutine scopes a `#[restrict(...)]`-decorated
@@ -179,8 +228,8 @@ fn fn_sig(
             wrt!(res, ", ");
         }
         res.push_str(&bracketed_name(arg, ty));
-        if !ty.default.is_null() {
-            wrt!(res, " = {}", ty.default);
+        if let Some(default) = ty.default_vcl() {
+            wrt!(res, " = {default}");
         }
     }
     wrt!(res, ")");
@@ -201,7 +250,7 @@ fn get_user_args(func: &FuncInfo) -> Vec<(&ParamTypeInfo, &ParamInfo)> {
 }
 
 fn bracketed_name(arg: &ParamTypeInfo, ty: &ParamInfo) -> String {
-    let vcc = ty.ty_info.to_vcc_type();
+    let vcc = ty.ty_info.to_vcc_doc();
     let ident = &arg.ident;
     if matches!(ty.kind, ParamKind::Optional) {
         format!("[{vcc} {ident}]")
@@ -213,15 +262,15 @@ fn bracketed_name(arg: &ParamTypeInfo, ty: &ParamInfo) -> String {
 /// Print user provided documentation, indenting the `## ...` subsections with a prefix
 fn write_docs(docs: &mut String, user_doc: &str, prefix: &str) {
     if !user_doc.is_empty() {
-        if user_doc.contains('#') {
-            // If the user provided documentation contains a `#`, we need to indent the subsections
-            let mut user_doc = user_doc.replace("\n#", &format!("\n#{prefix}"));
-            if user_doc.starts_with('#') {
-                user_doc.insert_str(0, prefix);
-            }
-            ln!(docs, "\n{user_doc}");
-        } else {
-            ln!(docs, "\n{user_doc}");
-        }
+        ln!(docs, "\n{}", shift_headings(user_doc, prefix));
     }
+}
+
+/// If the user provided documentation contains a `#`, we need to indent the subsections
+fn shift_headings(user_doc: &str, prefix: &str) -> String {
+    let mut user_doc = user_doc.replace("\n#", &format!("\n#{prefix}"));
+    if user_doc.starts_with('#') {
+        user_doc.insert_str(0, prefix);
+    }
+    user_doc
 }

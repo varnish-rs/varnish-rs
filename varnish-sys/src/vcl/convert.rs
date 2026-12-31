@@ -27,6 +27,7 @@
 //! | `&str` | <-> | `VCL_STRING` |
 //! | `String` | -> | `VCL_STRING` |
 //! | `&[u8]` | <- | `VCL_BLOB` |
+//! | an enum declared in the `#[vmod]` module | <- | `VCL_ENUM` |
 //! | `Option<CowProbe>` | <-> | `VCL_PROBE` |
 //! | `Option<Probe>` | <-> | `VCL_PROBE` |
 //! | `Option<std::net::SocketAddr>` | -> | `VCL_IP` |

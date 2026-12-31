@@ -1,0 +1,42 @@
+varnishtest "enum arguments"
+
+server s1 {
+    rxreq
+    txresp
+} -start
+
+varnish v1 -vcl+backend {
+    import enums from "${vmod}";
+
+    sub vcl_init {
+        new upper = enums.new(UPPER);
+    }
+
+    sub vcl_deliver {
+        # mandatory, by position and by name
+        set resp.http.lower = enums.change_case("Foo Bar", LOWER);
+        set resp.http.upper = enums.change_case("Foo Bar", to=UPPER);
+
+        # with a default value
+        set resp.http.both = "[" + enums.trim(" foo ") + "]";
+        set resp.http.start = "[" + enums.trim(" foo ", START) + "]";
+        set resp.http.end = "[" + enums.trim(" foo ", side=END) + "]";
+
+        # optional, on an object that also got one
+        set resp.http.obj-none = upper.format("Foo Bar");
+        set resp.http.obj-some = upper.format("Foo Bar", LOWER);
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+    expect resp.http.lower == "foo bar"
+    expect resp.http.upper == "FOO BAR"
+    expect resp.http.both == "[foo]"
+    expect resp.http.start == "[foo ]"
+    expect resp.http.end == "[ foo]"
+    expect resp.http.obj-none == "FOO BAR"
+    expect resp.http.obj-some == "foo bar"
+} -run

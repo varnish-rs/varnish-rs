@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$ABI vrt` support: building without the `full` feature produces a vmod restricted to the `vrt.h` API, loadable by any `varnishd` sharing the VRT major version.
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
 - `VCL_DURATION` can be used as an argument type, to receive the raw value of a duration, negative and NaN included ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
+- `ENUM` arguments: a `pub enum` declared inside the `#[vmod]` module can be used as an argument type. VCL compilation fails if it is given anything but one of the variants, which `#[vcl_rename]` can rename.
+- `#[vcl_rename]` accepts Rust keywords, like `match`
 - `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - `Probe` implements `Default`, with the same values as an empty VCL `probe {}`. Set only the fields you need and end with `..Default::default()`: that code also keeps compiling when `Probe` gets a new field
 
@@ -33,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep doc comment lines in source order when `#[restrict]`, `#[vcl_rename]`, `#[event]` or an argument attribute (`#[default]`, `#[required]`, `#[shared_per_task]`...) is written above them: the last line took the place of the attribute, in the generated VMOD docs and in the item's rustdoc ([#370](https://github.com/varnish-rs/varnish-rs/issues/370))
 - An argument named with a raw identifier, like `r#type`, is now `type` in VCL and in the generated VMOD docs. It kept its `r#`: VCL could not give it by name, and the macro panicked if it was optional
 - A function with an optional argument no longer breaks every VCL that imports the vmod if one of its arguments has a name that C can't use, like `default`, `linux` or `r#type` ([#394](https://github.com/varnish-rs/varnish-rs/issues/394))
+- A `#[vmod]` module can now have names like `Result`, `Option` or `Box`, declared or imported. The generated code took them for the standard ones: with `use std::io::Result` in the module, a function with a `&str` argument didn't compile, for instance
 - Accept a VCL probe with neither `.url` nor `.request` as a `Probe` argument, treating it as a `GET /` like Varnish does, instead of panicking
 - A negative (`-1s`) or NaN VCL duration given to a `Duration` argument now fails the VCL with an error instead of panicking the child. One too large becomes `Duration::MAX` ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
 - Keep `Probe::threshold` when converting a `Probe` to a `VCL_PROBE`; it was dropped, so Varnish fell back to its default of 3
