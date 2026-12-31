@@ -56,7 +56,7 @@ TokenStream (attr args, ItemMod)
 
 ## Gotchas
 
-- Any codegen change touches insta snapshots under `varnish/snapshots*` — expect large diffs. `varnish/snapshots*` has more entries than this, but only `snapshots8.0.0`, `snapshots9.0.0`, `snapshotstrunk` are real directories holding actual snapshot data — every other entry is a symlink to one of those three (see [varnish/tests/AGENTS.md](../varnish/tests/AGENTS.md)), so you don't need to bless each one separately per patch release.
+- Any codegen change touches insta snapshots under `varnish/snapshots*` — expect large diffs. `varnish/snapshots*` has more entries than this, but only `snapshotstrunk` and one `snapshotsX.Y.0` per supported Varnish minor version are real directories holding actual snapshot data — every other entry is a symlink to the `X.Y.0` directory of its minor version (see [varnish/tests/AGENTS.md](../varnish/tests/AGENTS.md)), so you don't need to bless each one separately per patch release.
 - Generated code must name what's in the prelude by its full path, like `::std::option::Option::Some` or `::std::mem::drop`: it does `use super::*`, so any item, import or enum variant of the user's module hides the prelude. `varnish/tests/pass_no_snapshot/enum_names.rs` has such names; when you generate new code, make sure that it goes through it.
 - Debug generated code with `cargo expand` (see root CONTRIBUTING.md for the exact recipe).
 - `run_vtc_tests!` needs `CARGO_MANIFEST_DIR` at compile time — errors outside cargo build.

@@ -1,5 +1,5 @@
 fn main() {
-    // Only 8.0+ and trunk supported
+    // Only 9.0+ and trunk supported
     let ver = std::env::var("DEP_VARNISHAPI_VERSION_NUMBER")
         .expect("DEP_VARNISHAPI_VERSION_NUMBER not set");
     if ver == "trunk" {

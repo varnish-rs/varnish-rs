@@ -208,7 +208,8 @@ ci-test-all-versions:
     set -euo pipefail
     for ver in {{supported_varnish_vers}}; do
         echo "--------- Running ci-test for Varnish $ver"
-        {{just_executable()}} docker-run $ver "just ci-test"
+        # The container doesn't inherit CI from the host: set it, so that warnings fail like in CI
+        {{just_executable()}} docker-run $ver "env CI=true just ci-test"
     done
 
 # Clean all build artifacts

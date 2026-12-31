@@ -12,7 +12,7 @@ This is **varnish-rs**, a Rust framework for building Varnish Cache VMODs (modul
 
 ### Multi-Version Varnish Support
 
-This project supports Varnish 8.0+ and trunk. Version detection happens at build time:
+The supported Varnish versions are listed in the [README](../README.md#requirements); trunk is tested too. Version detection happens at build time:
 
 - `varnish-sys/build.rs` detects installed libvarnish version via `pkg-config` and sets `DEP_VARNISHAPI_VERSION_NUMBER`
 - For non-standard installs, use `VARNISH_INCLUDE_PATHS=/path1:/path2` (assumes latest version)
@@ -33,7 +33,7 @@ Generated code is validated against version-specific snapshots in `varnish/snaps
 ```bash
 just test          # Build + run all tests (must build before test for proc-macro reasons)
 just bless         # Update test snapshots for current Varnish version
-just docker-run 7.6 "just test"   # Test against specific Varnish version
+just docker-run 9.0 "just test"   # Test against specific Varnish version
 just ci-test       # Run full CI suite (fmt, clippy, test, check git clean)
 just fmt           # Format code (uses nightly if available for import sorting)
 ```

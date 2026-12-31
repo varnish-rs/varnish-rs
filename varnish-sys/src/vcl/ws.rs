@@ -125,7 +125,7 @@ impl Workspace<'_> {
         };
         // `h` must be non-NULL: with `h == NULL` and a single non-empty strand,
         // `VRT_StrandsWS` may return that strand's pointer as-is instead of copying it
-        // (Varnish 9.1 does so unconditionally; 8.0/9.0 only when it is already in the
+        // (Varnish 9.1 does so unconditionally; 9.0 only when it is already in the
         // workspace), leaving the caller with a pointer into Rust-owned memory. An empty
         // `h` adds nothing to the result but always forces a copy of a non-empty string.
         unsafe {
