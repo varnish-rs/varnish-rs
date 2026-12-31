@@ -71,7 +71,10 @@ impl ParamTypeInfo {
                     let is_plain_ref =
                         matches!(&recv.kind, syn::ReceiverKind::Reference(_, _, None));
                     if idx != 0 || !is_plain_ref {
-                        Err(error(&recv, "First method arg must be `&self`"))?;
+                        Err(error(
+                            &recv,
+                            "First method arg must be `&self` or `this: Option<&Self>`",
+                        ))?;
                     }
                     Ok(Self {
                         ident: "self".to_string(),
@@ -82,7 +85,7 @@ impl ParamTypeInfo {
                 _ => Err(error(&arg, "`self` is not allowed for this function"))?,
             },
             FnArg::Typed(pat_ty) => {
-                let ty = ParamType::parse(shared_types, pat_ty, status)?;
+                let ty = ParamType::parse(shared_types, pat_ty, status, idx)?;
                 // compute arg name
                 let Pat::Ident(ident) = pat_ty.pat.as_ref() else {
                     Err(error(&pat_ty, "unsupported argument pattern"))?
@@ -104,6 +107,7 @@ impl ParamType {
         shared_types: &mut SharedTypes,
         pat_ty: &mut PatType,
         status: &mut FuncStatus,
+        idx: usize,
     ) -> ProcResult<Self> {
         // Make param validation a bit more readable
         macro_rules! error {
@@ -254,6 +258,15 @@ impl ParamType {
                 error! { "`DeliveryFilters` requires the `full` feature of the `varnish` crate" }
             }
             Self::DeliveryFilters
+        } else if as_option_type(arg_ty)
+            .and_then(as_ref_ty)
+            .and_then(as_simple_ty)
+            .is_some_and(|ident| *ident == "Self")
+        {
+            if idx != 0 || !matches!(status.func_type, Method) {
+                error! { "`Option<&Self>` is only allowed as the first argument of an object method" }
+            }
+            Self::OptionalSelfType
         } else {
             // Only standard types left, possibly optional
             not_in! { Event, "Event functions can only have `Ctx`, `#[event] Event`, and `#[shared_per_vcl] &mut Option<Box<T>>` arguments." }

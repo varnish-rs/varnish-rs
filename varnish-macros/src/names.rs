@@ -8,7 +8,7 @@ use quote::{format_ident, quote, IdentFragment};
 use syn::visit_mut::{self, VisitMut};
 use syn::{Path, Type};
 
-use crate::model::FuncType;
+use crate::model::{FuncInfo, FuncType};
 
 /// A struct to generate all types of names for the generated code.
 /// An instance of this struct is held by each type of items - modules, functions/methods, and objects.
@@ -74,16 +74,22 @@ impl Names {
             .as_str()
     }
 
-    pub fn fn_callable_name(&self, func: FuncType) -> TokenStream {
+    pub fn fn_callable_name(&self, info: &FuncInfo) -> TokenStream {
         let name = self.fn_name_user().to_ident();
-        match func {
-            FuncType::Constructor => {
-                let obj = self.obj_access();
-                quote! { #obj::#name }
-            }
+        match info.func_type {
+            FuncType::Constructor => self.assoc_fn_name(),
+            // Without a `self` receiver, a method is called like a constructor
+            FuncType::Method if info.takes_optional_self() => self.assoc_fn_name(),
             FuncType::Method => quote! { __obj.#name },
             _ => quote! { super::#name },
         }
+    }
+
+    /// Path to an associated function of the object: a constructor, or a method without `self`
+    fn assoc_fn_name(&self) -> TokenStream {
+        let obj = self.obj_access();
+        let name = self.fn_name_user().to_ident();
+        quote! { #obj::#name }
     }
 
     pub fn obj_access(&self) -> TokenStream {

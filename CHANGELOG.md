@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `assert_abi_vrt!`: compile-time check that a vmod crate is built as `$ABI vrt`, for when feature unification turns `full` back on.
 - `VCL_DURATION` can be used as an argument type, to receive the raw value of a duration, negative and NaN included ([#374](https://github.com/varnish-rs/varnish-rs/issues/374))
 - `ENUM` arguments: a `pub enum` declared inside the `#[vmod]` module can be used as an argument type. VCL compilation fails if it is given anything but one of the variants, which `#[vcl_rename]` can rename.
+- An object can let VCL skip its constructor, e.g. a `new` inside an `if` in `vcl_init`: write all its methods with `this: Option<&Self>` instead of `&self`, and they get `None` if it wasn't created. Other objects still refuse to load ([#408](https://github.com/varnish-rs/varnish-rs/issues/408))
 - `#[vcl_rename]` accepts Rust keywords, like `match`
 - `FetchProcCtx::error()` and `DeliveryProcCtx::error()`: fail the fetch or delivery with a custom message (`FetchError` / `Error`) instead of the generic one logged for `PullResult::Err` / `PushResult::Err`. Processing fails even if the processor then returns `Ok` ([#355](https://github.com/varnish-rs/varnish-rs/issues/355))
 - `Probe` implements `Default`, with the same values as an empty VCL `probe {}`. Set only the fields you need and end with `..Default::default()`: that code also keeps compiling when `Probe` gets a new field

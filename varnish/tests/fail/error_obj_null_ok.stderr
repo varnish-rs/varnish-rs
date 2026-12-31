@@ -1,0 +1,47 @@
+error: Another method of this object takes `this: Option<&Self>`, so this one must too: VCL can skip the constructor of the whole object, not of one method
+  --> tests/fail/error_obj_null_ok.rs:18:16
+   |
+18 |         pub fn required(&self) {}
+   |                ^^^^^^^^
+
+error: Another method of this object takes `this: Option<&Self>`, so this one must too: VCL can skip the constructor of the whole object, not of one method
+  --> tests/fail/error_obj_null_ok.rs:25:16
+   |
+25 |         pub fn required(&self) {}
+   |                ^^^^^^^^
+
+error: `Option<&Self>` is only allowed as the first argument of an object method
+  --> tests/fail/error_obj_null_ok.rs:33:31
+   |
+33 |         pub fn method(a: i64, this: Option<&Self>) {}
+   |                               ^^^^
+
+error: `Option<&Self>` is only allowed as the first argument of an object method
+  --> tests/fail/error_obj_null_ok.rs:37:20
+   |
+37 |         pub fn new(this: Option<&Self>) -> Self {
+   |                    ^^^^
+
+error: Object must have a constructor (a public method returning `Self` or `Result<Self, _>`)
+  --> tests/fail/error_obj_null_ok.rs:36:10
+   |
+36 |     impl InConstructor {
+   |          ^^^^^^^^^^^^^
+
+error: unsupported argument type. If this is an enum, declare it inside this `mod`, and use it as `MyEnum` or `Option<MyEnum>`
+  --> tests/fail/error_obj_null_ok.rs:46:23
+   |
+46 |         pub fn method(this: Option<&mut Self>) {}
+   |                       ^^^^
+
+error: First method arg must be `&self` or `this: Option<&Self>`
+  --> tests/fail/error_obj_null_ok.rs:53:23
+   |
+53 |         pub fn method(self: Option<&Self>) {}
+   |                       ^^^^
+
+error: First method arg must be `&self` or `this: Option<&Self>`
+  --> tests/fail/error_obj_null_ok.rs:60:16
+   |
+60 |         pub fn method(a: i64) {}
+   |                ^^^^^^

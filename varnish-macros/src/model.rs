@@ -131,6 +131,25 @@ impl FuncInfo {
     pub fn vcl_ident(&self) -> &str {
         self.vcl_name.as_deref().unwrap_or(&self.ident)
     }
+
+    /// Is this a method taking `this: Option<&Self>`?
+    pub fn takes_optional_self(&self) -> bool {
+        matches!(
+            self.args.first(),
+            Some(ParamTypeInfo {
+                ty: ParamType::OptionalSelfType,
+                ..
+            })
+        )
+    }
+}
+
+impl ObjInfo {
+    /// Can VCL skip the constructor of this object? All its methods must expect it, and an object
+    /// without methods keeps the default.
+    pub fn null_ok(&self) -> bool {
+        !self.funcs.is_empty() && self.funcs.iter().all(FuncInfo::takes_optional_self)
+    }
 }
 
 /// What kind of function is this?
@@ -175,6 +194,8 @@ pub enum ParamType {
     Workspace { is_mut: bool },
     /// For object methods, the first argument is always a reference to the object
     SelfType,
+    /// Same, as `this: Option<&Self>`: `None` if VCL skipped the constructor
+    OptionalSelfType,
     /// An argument is an event type
     Event,
     /// A `&str` or `&CStr` argument automatically passed for object creation representing a VCL name.

@@ -481,6 +481,26 @@ mod blobs {
 ///
 /// Any function that returns `Self` will instantly become a constructor in the vmod. An `impl` can contain multiple constructors, and a `vmod` block can contain multiple `impl`.
 ///
+/// ## Objects that VCL may skip
+///
+/// By default, a VCL that doesn't call the constructor of an object it declares, e.g. because the `new` is inside an `if`, fails to load with `Object ... not initialized`. To allow it, write all the methods of the object with `this: Option<&Self>` as their first argument, instead of `&self`. They get `None` if the object wasn't created:
+///
+/// ```rust,ignore
+/// impl MyObject {
+///     pub fn new(val: i64) -> Self {
+///         Self { val }
+///     }
+///
+///     pub fn get(this: Option<&Self>) -> i64 {
+///         this.map_or(0, |obj| obj.val)
+///     }
+/// }
+/// ```
+///
+/// This is a property of the whole object, so mixing `&self` and `this: Option<&Self>` methods doesn't compile, and an object without methods must always be created.
+///
+/// Unlike with `&self`, a returned reference may need an explicit lifetime: `fn name<'a>(this: Option<&'a Self>, ctx: &Ctx) -> &'a str`.
+///
 /// # Metrics
 ///
 /// Vmods can expose new counters to `varnishstat` (and other VSC readers) with [`Vsc`] and [`VscMetric`]. In your code, create a new struct, and tag it with `#[derive(VscMetric)]`:

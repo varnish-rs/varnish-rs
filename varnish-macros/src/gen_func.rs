@@ -83,6 +83,7 @@ impl FuncProcessor {
 
     fn init(&mut self, info: &FuncInfo, shared_types: &SharedTypes) {
         if matches!(info.func_type, Destructor) {
+            // VCC only calls `$FINI` for an object that was created, `NULL_OK` or not
             self.func_pre_call
                 .push(quote! { drop(Box::from_raw(*__objp)); *__objp = ::std::ptr::null_mut(); });
         } else {
@@ -237,6 +238,9 @@ impl FuncProcessor {
             ParamType::SelfType => {
                 self.func_pre_call
                     .push(quote! { let __obj = __obj.as_ref().expect("object pointer must not be null"); });
+            }
+            ParamType::OptionalSelfType => {
+                self.func_call_vars.push(quote! { __obj.as_ref() });
             }
             ParamType::Event => {
                 self.func_call_vars.push(quote! { __ev });
@@ -544,7 +548,7 @@ impl FuncProcessor {
         let mut result_stmt = if matches!(info.func_type, Destructor) {
             quote! {}
         } else {
-            let user_fn_name = self.names.fn_callable_name(info.func_type);
+            let user_fn_name = self.names.fn_callable_name(info);
             let var_args = &self.func_call_vars;
 
             let mut func_call = quote! { #user_fn_name(#(#var_args),*) };

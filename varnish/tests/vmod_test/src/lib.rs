@@ -211,6 +211,27 @@ mod rustest {
         }
     }
 
+    use super::NullOkTest;
+
+    /// An object that VCL may leave uncreated, to test `this: Option<&Self>`
+    impl NullOkTest {
+        pub fn new_null_ok(name: &str) -> Self {
+            NullOkTest(name.to_string())
+        }
+
+        /// The object's name, the number of calls made in this task, and `suffix`
+        pub fn describe(
+            this: Option<&Self>,
+            #[shared_per_task] calls: &mut Option<Box<i64>>,
+            suffix: Option<&str>,
+        ) -> String {
+            let calls = calls.get_or_insert_with(Default::default);
+            **calls += 1;
+            let name = this.map(|obj| obj.0.as_str());
+            format!("{name:?} {calls} {suffix:?}")
+        }
+    }
+
     pub fn set_hdr(ctx: &mut Ctx, name: &str, value: &str) -> Result<(), VclError> {
         if let Some(ref mut req) = ctx.http_req {
             Ok(req.set_header(name, value)?)
@@ -1217,3 +1238,5 @@ impl VclDirector for DefaultReportDirector {
         }
     }
 }
+
+struct NullOkTest(String);

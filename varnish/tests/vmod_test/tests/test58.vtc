@@ -1,0 +1,56 @@
+varnishtest "vmod: VCL can skip the constructor of an object taking `this: Option<&Self>`"
+
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        if (false) {
+            new skipped = rustest.new_null_ok("a");
+        }
+        new created = rustest.new_null_ok("b");
+    }
+
+    sub vcl_recv {
+        return (synth(200));
+    }
+
+    sub vcl_synth {
+        set resp.http.skipped = skipped.describe();
+        set resp.http.created = created.describe("x");
+    }
+} -start
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+    expect resp.http.skipped == {None 1 None}
+    expect resp.http.created == {Some("b") 2 Some("x")}
+} -run
+
+# Unloading a VCL must not try to destroy the object that was never created
+varnish v1 -vcl {
+    backend default none;
+}
+varnish v1 -cliok "vcl.discard vcl1"
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 503
+} -run
+
+# Any other object must still be created
+varnish v1 -errvcl "Object skipped not initialized" {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        if (false) {
+            new skipped = rustest.new_vsc("skipped");
+        }
+    }
+}

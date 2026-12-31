@@ -227,3 +227,15 @@ How many response objects of this backend have been dropped
 A director that keeps the default `report*()` callbacks, to test `backend.list`
 
 ### Constructor `rustest.new_default_report_director()`
+
+## Object `NullOkTest`
+
+An object that VCL may leave uncreated, to test `this: Option<&Self>`
+
+VCL can skip the constructor of this object: its methods can still be called.
+
+### Constructor `rustest.new_null_ok(STRING name)`
+
+### Method `STRING <object>.describe([STRING suffix])`
+
+The object's name, the number of calls made in this task, and `suffix`
