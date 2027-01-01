@@ -102,6 +102,9 @@ impl<'a> Ctx<'a> {
     ///
     /// Once the control goes back to Varnish, it will see that the transaction was marked as fail
     /// and will return a synthetic error to the client.
+    ///
+    /// Don't call it from an `#[event]` function on `Warm` or `Cold`: it panics the child. Return
+    /// an `Err` instead.
     pub fn fail(&mut self, msg: impl Into<VclError>) {
         let msg = msg.into();
         let msg = msg.as_str();
@@ -222,6 +225,34 @@ impl Req<'_> {
     /// Wrap a raw pointer into an object we can use.
     pub(crate) unsafe fn from_ptr(p: *mut ffi::req) -> Option<Self> {
         Some(Req { raw: p.as_mut()? })
+    }
+}
+
+impl Ctx<'_> {
+    /// Report the error of an `#[event]` function, and give the value to return to Varnish
+    #[doc(hidden)]
+    pub fn event_error(&mut self, event: ffi::VclEvent, err: VclError) -> c_int {
+        if event == ffi::VclEvent::Load {
+            self.fail(err);
+            return 1;
+        }
+        // `VRT_fail()` would panic the child on `Warm` and `Cold`
+        let msg = format!("Event function failed on {event:?}: {}\n", err.as_str());
+        #[cfg(feature = "full")]
+        if event != ffi::VclEvent::Warm {
+            self.log(crate::vcl::LogTag::VclError, msg.trim_end());
+        } else if !self.raw.msg.is_null() {
+            unsafe { ffi::VSB_bcat(self.raw.msg, msg.as_ptr().cast(), msg.len() as isize) };
+        }
+        // vrt.h has no function to write to `ctx.msg` or to the VSL: stderr ends up in the log
+        // of the manager
+        #[cfg(not(feature = "full"))]
+        {
+            use std::io::Write as _;
+            let _ = std::io::stderr().write_all(msg.as_bytes());
+        }
+        // `Cold` and `Discard` can't fail
+        c_int::from(event == ffi::VclEvent::Warm)
     }
 }
 

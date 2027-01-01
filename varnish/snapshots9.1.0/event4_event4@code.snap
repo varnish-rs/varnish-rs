@@ -27,7 +27,7 @@ mod event4 {
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
             __ev: VclEvent,
-        ) -> VCL_INT {
+        ) -> c_int {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = {
                 use super::*;
@@ -36,7 +36,7 @@ mod event4 {
             super::on_event(
                 &mut __ctx.raw.delivery_filters(&mut __obj_per_vcl.delivery_filters),
             );
-            let __result = VCL_INT(0);
+            let __result = 0;
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
             __result
         }
@@ -47,7 +47,7 @@ mod event4 {
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
-                ) -> VCL_INT,
+                ) -> c_int,
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 default-members = ["varnish", "varnish-macros", "varnish-sys"]
-members = ["varnish", "varnish-macros", "varnish-sys", "varnish/tests/vmod_test", "examples/vmod_*", "examples/stat_tree"]
+members = ["varnish", "varnish-macros", "varnish-sys", "varnish/tests/vmod_test", "varnish/tests/vmod_test_vrt", "examples/vmod_*", "examples/stat_tree"]
 
 [workspace.package]
 # These fields are used by multiple crates, so it's defined here.

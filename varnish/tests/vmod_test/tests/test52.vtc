@@ -1,0 +1,53 @@
+varnishtest "event: an error fails Load and Warm, and is only logged for Cold and Discard"
+
+server s1 {
+    rxreq
+    txresp
+} -start
+
+varnish v1 -arg "-p feature=+no_coredump" -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_init {
+        rustest.fail_on("Cold,Discard");
+    }
+} -start
+
+# the Cold and Discard errors are buffered, so the drop is logged before the last one: each
+# order gets its own logexpect
+logexpect l1 -v v1 -g raw {
+    expect * 0 VCL_Error "^Event function failed on Cold: asked to fail on Cold$"
+    expect * 0 VCL_Error "^Event function failed on Discard: asked to fail on Discard$"
+} -start
+
+logexpect l2 -v v1 -g raw {
+    expect * 0 VCL_Log "^dropped, was failing on Cold,Discard$"
+} -start
+
+# no request went to vcl1: a busy VCL would only get Cold later
+varnish v1 -vcl+backend { }
+
+# both events run before the CLI command returns
+varnish v1 -cliok "vcl.state vcl1 cold"
+varnish v1 -cliok "vcl.discard vcl1"
+
+logexpect l1 -wait
+logexpect l2 -wait
+
+varnish v1 -errvcl "Event function failed on Warm: asked to fail on Warm" {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        rustest.fail_on("Warm");
+    }
+}
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+} -run
+
+varnish v1 -expect MGT.child_panic == 0

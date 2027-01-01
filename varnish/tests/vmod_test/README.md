@@ -154,6 +154,11 @@ the copy of it in `work_dir` is NUL-terminated
 Build a `MetricsReader` on `work_dir` and drop it, `n` times. Returns how many of them
 attached to a running Varnish, and how many file descriptors each one left open.
 
+### Function `VOID rustest.fail_on(STRING events)`
+
+Make the event function of this VCL return an error on the listed events, e.g.
+`"Cold,Discard"`
+
 ## Object `PipeTest`
 
 A backend whose `pipe()` answers on the client connection itself, to

@@ -19,9 +19,9 @@ mod event {
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
             __ev: VclEvent,
-        ) -> VCL_INT {
+        ) -> c_int {
             super::on_event(__ev);
-            VCL_INT(0)
+            0
         }
         #[repr(C)]
         pub struct VmodExports {
@@ -30,7 +30,7 @@ mod event {
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
-                ) -> VCL_INT,
+                ) -> c_int,
             >,
         }
         pub static VMOD_EXPORTS: VmodExports = VmodExports {

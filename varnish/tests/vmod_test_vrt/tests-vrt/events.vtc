@@ -1,0 +1,41 @@
+varnishtest "event: an error fails Warm, but not Cold and Discard, $ABI vrt build"
+
+# Only valid for a build without the `full` feature. `just check-vrt-abi` runs it, and looks for the
+# three errors in its output: they go to stderr, which varnishtest can't check by itself. With `full`,
+# see varnish/tests/vmod_test/tests/test52.vtc.
+server s1 {
+    rxreq
+    txresp
+} -start
+
+varnish v1 -arg "-p feature=+no_coredump" -vcl+backend {
+    import vrtest from "${vmod}";
+
+    sub vcl_init {
+        vrtest.fail_on("Cold,Discard");
+    }
+} -start
+
+varnish v1 -vcl+backend { }
+
+# both events run before the CLI command returns
+varnish v1 -cliok "vcl.state vcl1 cold"
+varnish v1 -cliok "vcl.discard vcl1"
+
+varnish v1 -errvcl "Failed warmup" {
+    import vrtest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        vrtest.fail_on("Warm");
+    }
+}
+
+client c1 {
+    txreq
+    rxresp
+    expect resp.status == 200
+} -run
+
+varnish v1 -expect MGT.child_panic == 0

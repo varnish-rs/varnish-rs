@@ -27,7 +27,7 @@ mod event3 {
             __ctx: *mut vrt_ctx,
             __vp: *mut vmod_priv,
             __ev: VclEvent,
-        ) -> VCL_INT {
+        ) -> c_int {
             let mut __ctx = Ctx::from_ptr(__ctx);
             let mut __obj_per_vcl = {
                 use super::*;
@@ -41,15 +41,11 @@ mod event3 {
                     &mut __ctx.raw.delivery_filters(&mut __obj_per_vcl.delivery_filters),
                     &mut __ctx.raw.fetch_filters(&mut __obj_per_vcl.fetch_filters),
                 )?;
-                Ok(VCL_INT(0))
+                Ok(0)
             };
             let __result = __call_user_func();
             (*__vp).put(__obj_per_vcl, &PRIV_VCL_METHODS);
-            __result
-                .unwrap_or_else(|err| {
-                    __ctx.fail(err);
-                    VCL_INT(1)
-                })
+            __result.unwrap_or_else(|err| __ctx.event_error(__ev, err))
         }
         unsafe extern "C" fn vmod_c_access(
             __ctx: *mut vrt_ctx,
@@ -131,7 +127,7 @@ mod event3 {
                     __ctx: *mut vrt_ctx,
                     __vp: *mut vmod_priv,
                     __ev: VclEvent,
-                ) -> VCL_INT,
+                ) -> c_int,
             >,
             vmod_c_access: Option<
                 unsafe extern "C" fn(__ctx: *mut vrt_ctx, arg_vcl: *const vmod_priv),
