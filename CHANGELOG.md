@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0](https://github.com/varnish-rs/varnish-rs/compare/v0.8.0...v0.9.0) - 2027-01-01
+
+### Fixed
+
+- fail fetch/delivery when a processor returns an error ([#360](https://github.com/varnish-rs/varnish-rs/pull/360))
+- fix comment ([#326](https://github.com/varnish-rs/varnish-rs/pull/326))
+
+### Other
+
+- Don't panic the child when an event function fails on Warm or Cold ([#418](https://github.com/varnish-rs/varnish-rs/pull/418))
+- Correct documentation ([#417](https://github.com/varnish-rs/varnish-rs/pull/417))
+- Don't panic on an oversized count or a refused filter ([#420](https://github.com/varnish-rs/varnish-rs/pull/420))
+- Read the Varnish version from the headers, fix dev scripts ([#423](https://github.com/varnish-rs/varnish-rs/pull/423))
+- Accept `VclResult<T>` and `Result<T>` in `#[vmod]` ([#422](https://github.com/varnish-rs/varnish-rs/pull/422))
+- Fail the VCL on values vmod_counters cannot hold ([#421](https://github.com/varnish-rs/varnish-rs/pull/421))
+- Drop the response object when its body can't be set up ([#419](https://github.com/varnish-rs/varnish-rs/pull/419))
+- Fix the vmod lookup, test names and errors of the VTC harness ([#412](https://github.com/varnish-rs/varnish-rs/pull/412))
+- Guard Ctx against a missing subroutine and a null body chunk ([#411](https://github.com/varnish-rs/varnish-rs/pull/411))
+- Export `VdpAction` from `varnish::vcl` ([#410](https://github.com/varnish-rs/varnish-rs/pull/410))
+- Fix misleading output of the `#[vmod]` macro ([#414](https://github.com/varnish-rs/varnish-rs/pull/414))
+- Fix three small bugs in the VSC reader and publisher ([#413](https://github.com/varnish-rs/varnish-rs/pull/413))
+- Give an omitted `Option` argument its `#[default(...)]` ([#407](https://github.com/varnish-rs/varnish-rs/pull/407))
+- Don't mix up the types of a vmod with the ones of the generated code ([#403](https://github.com/varnish-rs/varnish-rs/pull/403))
+- Drop the last Varnish 8.0 code, and fail the build below Varnish 9.0 ([#401](https://github.com/varnish-rs/varnish-rs/pull/401))
+- Accept enums as VMOD function arguments ([#396](https://github.com/varnish-rs/varnish-rs/pull/396))
+- Stop aborting on counters whose name or description isn't valid UTF-8 ([#400](https://github.com/varnish-rs/varnish-rs/pull/400))
+- Free the VSM handle when a `MetricsReader` or its builder is dropped ([#399](https://github.com/varnish-rs/varnish-rs/pull/399))
+- Make `MetricsReader::update()` see counters created or destroyed after `build()` ([#398](https://github.com/varnish-rs/varnish-rs/pull/398))
+- Add `Probe::expect_close` so VCL probes keep their `.expect_close` ([#369](https://github.com/varnish-rs/varnish-rs/pull/369))
+- Set the magic of blobs built with `Workspace::vcl_blob_builder()` ([#372](https://github.com/varnish-rs/varnish-rs/pull/372))
+- Fix vmod arguments named like Rust or C keywords ([#397](https://github.com/varnish-rs/varnish-rs/pull/397))
+- Fail the VCL on a negative or NaN `Duration` argument instead of panicking ([#376](https://github.com/varnish-rs/varnish-rs/pull/376))
+- Fix the `getip` callback and the partly initialized `http_conn` of Rust backends ([#381](https://github.com/varnish-rs/varnish-rs/pull/381))
+- Pass the `Vsc::new()` prefix as a printf argument, not as the format ([#380](https://github.com/varnish-rs/varnish-rs/pull/380))
+- Emit valid JSON from the default `backend.list` callbacks ([#377](https://github.com/varnish-rs/varnish-rs/pull/377))
+- 0.8+ supports libvarnish 9.0 and 9.1 ([#348](https://github.com/varnish-rs/varnish-rs/pull/348))
+- add snapshots link for Varnish 9.1.1 ([#357](https://github.com/varnish-rs/varnish-rs/pull/357))
+- Fix the double close in VclBackend::pipe() ([#345](https://github.com/varnish-rs/varnish-rs/pull/345))
+- Treat a probe with no .url or .request as GET / ([#335](https://github.com/varnish-rs/varnish-rs/pull/335))
+- Add `full` Cargo feature for $ABI vrt VMOD support ([#324](https://github.com/varnish-rs/varnish-rs/pull/324))
+- Fix soundness bugs around the workspace and raw pointers ([#415](https://github.com/varnish-rs/varnish-rs/pull/415))
+- Pass an int as the precision of a `%.*s` argument ([#409](https://github.com/varnish-rs/varnish-rs/pull/409))
+- Fix clippy lints that break CI on Rust 1.101 ([#363](https://github.com/varnish-rs/varnish-rs/pull/363))
+- *(deps)* update bindgen_helpers to 0.8.0 ([#354](https://github.com/varnish-rs/varnish-rs/pull/354))
+- post release tweaks ([#328](https://github.com/varnish-rs/varnish-rs/pull/328))
+- Accept `#[default(1f64)]` on an `f64` argument ([#406](https://github.com/varnish-rs/varnish-rs/pull/406))
+- Describe a VSC segment with the doc comment of its struct ([#404](https://github.com/varnish-rs/varnish-rs/pull/404))
+- Report unusable `#[default(...)]` strings on the argument ([#405](https://github.com/varnish-rs/varnish-rs/pull/405))
+- Read numeric `#[default(...)]` values as Rust literals ([#385](https://github.com/varnish-rs/varnish-rs/pull/385))
+- Keep doc lines in source order below a `#[vmod]` helper attribute ([#373](https://github.com/varnish-rs/varnish-rs/pull/373))
+- Keep every line of a VSC counter's long description ([#383](https://github.com/varnish-rs/varnish-rs/pull/383))
+- Keep the indentation of doc comments in generated VMOD docs ([#349](https://github.com/varnish-rs/varnish-rs/pull/349))
+- Fix clippy lints that break CI on Rust 1.99 ([#334](https://github.com/varnish-rs/varnish-rs/pull/334))
+
 ### Changed
 
 - **Breaking**: most of the API now sits behind the new `full` feature, enabled by default. Builds using `default-features = false` now get the `$ABI vrt` subset; add `features = ["full"]` to keep the previous API.
