@@ -27,14 +27,22 @@ import stats from "path/to/libstats.so";
 
 ### Method `VOID <object>.update_temperature(INT value)`
 
+Fails the VCL if `value` is negative: the gauge is unsigned.
+
 ### Method `INT <object>.get_temperature()`
 
 ### Method `INT <object>.get_memory()`
 
 ### Method `VOID <object>.update_memory(INT value)`
 
+Fails the VCL if `value` is negative: the gauge is unsigned.
+
 ### Method `VOID <object>.set_flag(INT bit)`
 
+Fails the VCL if `bit` is not between 0 and 62.
+
 ### Method `VOID <object>.clear_flag(INT bit)`
+
+Fails the VCL if `bit` is not between 0 and 62.
 
 ### Method `INT <object>.get_flags()`

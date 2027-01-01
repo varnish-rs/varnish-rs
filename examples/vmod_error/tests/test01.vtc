@@ -39,7 +39,7 @@ varnish v1 -vcl {
         rxresp
         expect resp.http.cannot == 123456
         expect resp.http.manual == 123456
-        #expect resp.http.result == 123456
+        expect resp.http.result == 123456
     } -run
 
 # can't fail, we get 0

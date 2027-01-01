@@ -1,5 +1,6 @@
 use std::sync::atomic::AtomicU64;
 
+use varnish::vcl::VclError;
 use varnish::{Vsc, VscMetric};
 
 varnish::run_vtc_tests!("tests/*.vtc");
@@ -30,11 +31,23 @@ pub struct Stats {
     stats: Vsc<VariousStats>,
 }
 
+/// `get_flags()` returns an `i64`, whose last bit is the sign: only bits 0 to 62 can be used.
+fn flag_mask(bit: i64) -> Result<u64, VclError> {
+    if (0..=62).contains(&bit) {
+        Ok(1 << bit)
+    } else {
+        Err(VclError::new(format!(
+            "bit must be between 0 and 62, got {bit}"
+        )))
+    }
+}
+
 #[varnish::vmod(docs = "README.md")]
 mod stats {
+    use varnish::vcl::VclError;
     use varnish::Vsc;
 
-    use super::{Stats, VariousStats};
+    use super::{flag_mask, Stats, VariousStats};
 
     impl Stats {
         #[allow(clippy::new_without_default)]
@@ -57,13 +70,14 @@ mod stats {
                 .expect("counter value must fit in i64")
         }
 
-        pub fn update_temperature(&self, value: i64) {
-            self.stats.temperature.store(
-                value
-                    .try_into()
-                    .expect("temperature value must be non-negative"),
-                std::sync::atomic::Ordering::Relaxed,
-            );
+        /// Fails the VCL if `value` is negative: the gauge is unsigned.
+        pub fn update_temperature(&self, value: i64) -> Result<(), VclError> {
+            let value = u64::try_from(value)
+                .map_err(|_| format!("temperature can't be negative, got {value}"))?;
+            self.stats
+                .temperature
+                .store(value, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
         }
 
         pub fn get_temperature(&self) -> i64 {
@@ -82,25 +96,32 @@ mod stats {
                 .expect("memory value must fit in i64")
         }
 
-        pub fn update_memory(&self, value: i64) {
-            self.stats.memory.store(
-                value.try_into().expect("memory value must be non-negative"),
-                std::sync::atomic::Ordering::Relaxed,
-            );
+        /// Fails the VCL if `value` is negative: the gauge is unsigned.
+        pub fn update_memory(&self, value: i64) -> Result<(), VclError> {
+            let value = u64::try_from(value)
+                .map_err(|_| format!("memory can't be negative, got {value}"))?;
+            self.stats
+                .memory
+                .store(value, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
         }
 
-        pub fn set_flag(&self, bit: i64) {
-            let mask = 1u64 << bit;
+        /// Fails the VCL if `bit` is not between 0 and 62.
+        pub fn set_flag(&self, bit: i64) -> Result<(), VclError> {
+            let mask = flag_mask(bit)?;
             self.stats
                 .flags
                 .fetch_or(mask, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
         }
 
-        pub fn clear_flag(&self, bit: i64) {
-            let mask = !(1u64 << bit);
+        /// Fails the VCL if `bit` is not between 0 and 62.
+        pub fn clear_flag(&self, bit: i64) -> Result<(), VclError> {
+            let mask = !flag_mask(bit)?;
             self.stats
                 .flags
                 .fetch_and(mask, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
         }
 
         pub fn get_flags(&self) -> i64 {

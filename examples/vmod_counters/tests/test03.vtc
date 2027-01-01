@@ -1,0 +1,158 @@
+varnishtest "Test counter vmod: values the metrics cannot hold"
+
+server s1 {
+    rxreq
+    txresp
+} -start
+
+varnish v1 -vcl+backend {
+    import stats from "${vmod}";
+    import std;
+
+    sub vcl_init {
+        new c = stats.new();
+    }
+
+    sub vcl_deliver {
+        if (req.http.x-set-flag) {
+            c.set_flag(std.integer(req.http.x-set-flag, 0));
+        }
+        if (req.http.x-clear-flag) {
+            c.clear_flag(std.integer(req.http.x-clear-flag, 0));
+        }
+        if (req.http.x-temperature) {
+            c.update_temperature(std.integer(req.http.x-temperature, 0));
+        }
+        if (req.http.x-memory) {
+            c.update_memory(std.integer(req.http.x-memory, 0));
+        }
+
+        # The flags are only compared: VCL cannot turn an INT above 999999999999999 into a string
+        set resp.http.x-has-flags = (c.get_flags() > 0);
+        set resp.http.x-temperature = c.get_temperature();
+        set resp.http.x-memory = c.get_memory();
+    }
+} -start
+
+# Valid values, up to the last usable bit
+client c1 {
+    txreq -hdr "X-Set-Flag: 62" -hdr "X-Temperature: 17" -hdr "X-Memory: 1024"
+    rxresp
+    expect resp.status == 200
+    expect resp.http.x-temperature == "17"
+    expect resp.http.x-memory == "1024"
+    expect resp.http.x-has-flags == "true"
+} -run
+varnish v1 -expect mystats.default.flags == 4611686018427387904
+varnish v1 -expect mystats.default.temperature == 17
+varnish v1 -expect mystats.default.memory == 1024
+
+client c2 {
+    txreq -hdr "X-Clear-Flag: 62" -hdr "X-Set-Flag: 0"
+    rxresp
+    expect resp.status == 200
+} -run
+varnish v1 -expect mystats.default.flags == 1
+
+# Each bad value fails the VCL, and leaves the metrics alone
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "bit must be between 0 and 62, got 64"
+} -start
+
+client c3 {
+    txreq -hdr "X-Set-Flag: 64"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "bit must be between 0 and 62, got -1"
+} -start
+
+client c4 {
+    txreq -hdr "X-Set-Flag: -1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "bit must be between 0 and 62, got 63"
+} -start
+
+client c5 {
+    txreq -hdr "X-Set-Flag: 63"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "bit must be between 0 and 62, got 64"
+} -start
+
+client c6 {
+    txreq -hdr "X-Clear-Flag: 64"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "bit must be between 0 and 62, got -1"
+} -start
+
+client c7 {
+    txreq -hdr "X-Clear-Flag: -1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "bit must be between 0 and 62, got 63"
+} -start
+
+client c8 {
+    txreq -hdr "X-Clear-Flag: 63"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "temperature can't be negative, got -1"
+} -start
+
+client c9 {
+    txreq -hdr "X-Temperature: -1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+logexpect l1 -v v1 -g raw {
+    expect * * VCL_Error "memory can't be negative, got -1"
+} -start
+
+client c10 {
+    txreq -hdr "X-Memory: -1"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+varnish v1 -expect mystats.default.flags == 1
+varnish v1 -expect mystats.default.temperature == 17
+varnish v1 -expect mystats.default.memory == 1024
+varnish v1 -expect MGT.child_panic == 0
