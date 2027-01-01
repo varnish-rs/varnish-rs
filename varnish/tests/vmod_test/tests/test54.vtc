@@ -1,0 +1,79 @@
+varnishtest "vfp/backend: returning more bytes than the buffer holds fails the fetch"
+
+# Only for the valid counts: relayed by vfp_forward, a long body ended by closing the connection
+# normally gives Ok(buf.len()) and then End(0)
+server s1 {
+    rxreq
+    txresp -nolen -bodylen 40000
+} -start
+
+# The processors never pull, so the body of the backend is not read. With too_long, the backend's
+# read() is the one returning too much.
+# VfpAcct is masked by default
+varnish v1 -arg "-p vsl_mask=+VfpAcct" -vcl+backend {
+    import rustest from "${vmod}";
+
+    sub vcl_init {
+        new fb = rustest.new_fail_body_backend();
+        new fb_too_long = rustest.new_fail_body_backend(too_long = true);
+    }
+
+    sub vcl_backend_fetch {
+        if (bereq.url == "/backend") {
+            set bereq.backend = fb_too_long.backend();
+        } else if (bereq.url != "/valid") {
+            set bereq.backend = fb.backend();
+        }
+    }
+
+    sub vcl_backend_response {
+        set beresp.filters = bereq.http.filters;
+        set beresp.do_stream = false;
+    }
+} -start
+
+logexpect l1 -v v1 -g raw {
+    expect * * FetchError "^Fetch filter vfp_too_long_end returned 32769 bytes for a buffer of 32768$"
+    expect * = VfpAcct "^vfp_too_long_end 1 0$"
+    expect * * FetchError "^Fetch filter vfp_too_long returned 16385 bytes for a buffer of 16384$"
+    expect * = VfpAcct "^vfp_too_long 1 0$"
+    expect * * FetchError "^Fetch filter vfp_too_long_end returned 16385 bytes for a buffer of 16384$"
+    expect * = VfpAcct "^vfp_too_long_end 1 0$"
+    expect * * FetchError "^fail_body_test: read[(][)] returned 16385 bytes for a buffer of 16384$"
+} -start
+
+# under gzip, which compressed what follows its own input buffer
+client c1 {
+    txreq -url "/gzip" -hdr "filters: vfp_too_long_end gzip"
+    rxresp
+    expect resp.status == 503
+} -run
+
+client c2 {
+    txreq -url "/ok" -hdr "filters: vfp_too_long"
+    rxresp
+    expect resp.status == 503
+} -run
+
+client c3 {
+    txreq -url "/end" -hdr "filters: vfp_too_long_end"
+    rxresp
+    expect resp.status == 503
+} -run
+
+client c4 {
+    txreq -url "/backend"
+    rxresp
+    expect resp.status == 503
+} -run
+
+logexpect l1 -wait
+
+client c5 {
+    txreq -url "/valid" -hdr "filters: vfp_forward"
+    rxresp
+    expect resp.status == 200
+    expect resp.bodylen == 40000
+} -run
+
+varnish v1 -expect MGT.child_panic == 0

@@ -1,0 +1,27 @@
+varnishtest "vfp/vdp: registering a name already used refuses the VCL"
+
+varnish v1 -vcl {
+    backend default none;
+} -start
+
+varnish v1 -errvcl "VFP_FORWARD: VFP name already used (per-vcl)" {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new dup = rustest.new_dup_filter(delivery = false);
+    }
+}
+
+varnish v1 -errvcl "gunzip: VDP name already used (global)" {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new dup = rustest.new_dup_filter(delivery = true);
+    }
+}
+
+varnish v1 -expect MGT.child_panic == 0

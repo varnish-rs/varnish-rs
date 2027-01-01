@@ -188,12 +188,18 @@ has no response object at all, to test `beresp.backend.ip`
 
 ### Method `BACKEND <object>.backend()`
 
+## Object `DupFilterTest`
+
+Registers a filter under a name that is already used, to test that the VCL is refused
+
+### Constructor `rustest.new_dup_filter(BOOL delivery)`
+
 ## Object `FailBodyTest`
 
-A backend whose response body fails after the first chunk, to test that an error
-from `VclResponse::read()` fails the fetch
+A backend whose response body fails after the first chunk, or whose `read()` returns more
+than its buffer holds, to test that the fetch fails
 
-### Constructor `rustest.new_fail_body_backend()`
+### Constructor `rustest.new_fail_body_backend(BOOL too_long = 0)`
 
 ### Method `BACKEND <object>.backend()`
 
