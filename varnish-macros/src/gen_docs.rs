@@ -83,6 +83,12 @@ import {ident} from "path/to/lib{ident}.so";
     for obj in &info.objects {
         ln!(docs, "\n## Object `{}`", obj.ident);
         write_docs(&mut docs, &obj.docs, "##");
+        if obj.null_ok() {
+            ln!(
+                docs,
+                "\nVCL can skip the constructor of this object: its methods can still be called."
+            );
+        }
         for constructor in &obj.constructors {
             let vcl_name = constructor.vcl_ident();
             ln!(

@@ -1,0 +1,283 @@
+---
+source: varnish-macros/src/tests.rs
+---
+VMOD_JSON_SPEC
+[
+  [
+    "$VMOD",
+    "2.0",
+    "null_ok",
+    "Vmod_vmod_null_ok_Func",
+    "1bff51057ead14968df3d64b03b7ffe89a149880cb4fc6e360a42a788bc5b975",
+    "Varnish (version) (hash)",
+    "0",
+    "0"
+  ],
+  [
+    "$CPROTO",
+    "
+struct vmod_null_ok_kv;
+
+struct arg_vmod_null_ok_kv_new {
+  char valid_arg_cap;
+  VCL_INT arg_cap;
+};
+
+typedef VCL_VOID td_vmod_null_ok_kv_new(
+    VRT_CTX,
+    struct vmod_null_ok_kv **,
+    const char *,
+    struct arg_vmod_null_ok_kv_new *
+);
+
+typedef VCL_VOID td_vmod_null_ok_kv_new_fixed(
+    VRT_CTX,
+    struct vmod_null_ok_kv **,
+    const char *
+);
+
+typedef VCL_VOID td_vmod_null_ok_kv__fini(
+    struct vmod_null_ok_kv **
+);
+
+typedef VCL_STRING td_vmod_null_ok_kv_get(
+    VRT_CTX,
+    struct vmod_null_ok_kv *,
+    VCL_STRING
+);
+
+struct arg_vmod_null_ok_kv_set {
+  struct vmod_priv * arg_tsk;
+  VCL_STRING arg_key;
+  char valid_arg_value;
+  VCL_STRING arg_value;
+};
+
+typedef VCL_VOID td_vmod_null_ok_kv_set(
+    VRT_CTX,
+    struct vmod_null_ok_kv *,
+    struct arg_vmod_null_ok_kv_set *
+);
+
+typedef VCL_VOID td_vmod_null_ok_kv_check(
+    VRT_CTX,
+    struct vmod_null_ok_kv *
+);
+
+typedef VCL_STRING td_vmod_null_ok_kv_name(
+    VRT_CTX,
+    struct vmod_null_ok_kv *
+);
+
+struct Vmod_vmod_null_ok_Func {
+  td_vmod_null_ok_kv_new *f_kv_new;
+  td_vmod_null_ok_kv_new_fixed *f_kv_new_fixed;
+  td_vmod_null_ok_kv__fini *f_kv__fini;
+  td_vmod_null_ok_kv_get *f_kv_get;
+  td_vmod_null_ok_kv_set *f_kv_set;
+  td_vmod_null_ok_kv_check *f_kv_check;
+  td_vmod_null_ok_kv_name *f_kv_name;
+};
+
+static struct Vmod_vmod_null_ok_Func Vmod_vmod_null_ok_Func;"
+  ],
+  [
+    "$OBJ",
+    "new",
+    {
+      "NULL_OK": true
+    },
+    "struct vmod_null_ok_kv",
+    [
+      "$INIT",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_new",
+        "struct arg_vmod_null_ok_kv_new",
+        [
+          "INT",
+          "cap",
+          "arg_cap",
+          null,
+          null,
+          true
+        ]
+      ]
+    ],
+    [
+      "$FINI",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv__fini",
+        ""
+      ]
+    ],
+    [
+      "$METHOD",
+      "get",
+      [
+        [
+          "STRING"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_get",
+        "",
+        [
+          "STRING",
+          "key",
+          "arg_key"
+        ]
+      ]
+    ],
+    [
+      "$METHOD",
+      "set",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_set",
+        "struct arg_vmod_null_ok_kv_set",
+        [
+          "PRIV_TASK",
+          "arg_tsk",
+          "arg_tsk"
+        ],
+        [
+          "STRING",
+          "key",
+          "arg_key"
+        ],
+        [
+          "STRING",
+          "value",
+          "arg_value",
+          null,
+          null,
+          true
+        ]
+      ]
+    ],
+    [
+      "$METHOD",
+      "check",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_check",
+        ""
+      ]
+    ],
+    [
+      "$METHOD",
+      "name",
+      [
+        [
+          "STRING"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_name",
+        ""
+      ]
+    ]
+  ],
+  [
+    "$OBJ",
+    "new_fixed",
+    {
+      "NULL_OK": true
+    },
+    "struct vmod_null_ok_kv",
+    [
+      "$INIT",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_new_fixed",
+        ""
+      ]
+    ],
+    [
+      "$FINI",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv__fini",
+        ""
+      ]
+    ],
+    [
+      "$METHOD",
+      "get",
+      [
+        [
+          "STRING"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_get",
+        "",
+        [
+          "STRING",
+          "key",
+          "arg_key"
+        ]
+      ]
+    ],
+    [
+      "$METHOD",
+      "set",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_set",
+        "struct arg_vmod_null_ok_kv_set",
+        [
+          "PRIV_TASK",
+          "arg_tsk",
+          "arg_tsk"
+        ],
+        [
+          "STRING",
+          "key",
+          "arg_key"
+        ],
+        [
+          "STRING",
+          "value",
+          "arg_value",
+          null,
+          null,
+          true
+        ]
+      ]
+    ],
+    [
+      "$METHOD",
+      "check",
+      [
+        [
+          "VOID"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_check",
+        ""
+      ]
+    ],
+    [
+      "$METHOD",
+      "name",
+      [
+        [
+          "STRING"
+        ],
+        "Vmod_vmod_null_ok_Func.f_kv_name",
+        ""
+      ]
+    ]
+  ]
+]
+

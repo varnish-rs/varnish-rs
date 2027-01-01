@@ -45,7 +45,7 @@ impl ObjProcessor {
                 let mut obj_json: Vec<Value> = vec![
                     "$OBJ".into(),
                     constructor_info.vcl_ident().into(),
-                    json! {{ "NULL_OK": false }},
+                    json! {{ "NULL_OK": info.null_ok() }},
                     names.struct_obj_name().into(),
                 ];
                 obj_json.push(constructor_fp.json.clone());

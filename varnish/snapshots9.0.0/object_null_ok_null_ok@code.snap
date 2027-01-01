@@ -1,0 +1,243 @@
+---
+source: varnish-macros/src/tests.rs
+---
+mod null_ok {
+    #[allow(non_snake_case, unused_imports, unused_qualifications, unused_variables)]
+    #[allow(clippy::needless_question_mark, clippy::new_without_default)]
+    #[automatically_derived]
+    mod varnish_generated {
+        use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
+        use std::ptr::null;
+        use varnish::ffi::{
+            VCL_ACL, VCL_BACKEND, VCL_BLOB, VCL_BOOL, VCL_DURATION, VCL_INT, VCL_IP,
+            VCL_PROBE, VCL_REAL, VCL_STRING, VCL_SUB, VCL_TIME, VCL_VOID,
+            VMOD_ABI_Version, VclEvent, vmod_data, vmod_priv, vrt_ctx,
+            VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods,
+        };
+        use varnish::vcl::{Ctx, IntoVCL, PerVclState, Workspace};
+        static PRIV_TASK_METHODS: vmod_priv_methods = vmod_priv_methods {
+            magic: VMOD_PRIV_METHODS_MAGIC,
+            type_: c"i64".as_ptr(),
+            fini: Some({
+                use super::*;
+                ::varnish::ffi::vmod_priv::on_fini::<i64>
+            }),
+        };
+        #[repr(C)]
+        struct arg_vmod_null_ok_kv_new {
+            valid_arg_cap: c_char,
+            arg_cap: VCL_INT,
+        }
+        unsafe extern "C" fn vmod_c_kv_new(
+            __ctx: *mut vrt_ctx,
+            __objp: *mut *mut super::kv,
+            __vcl_name: *const c_char,
+            __args: *const arg_vmod_null_ok_kv_new,
+        ) {
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let __result = Box::new(
+                super::kv::new(
+                    if __args.valid_arg_cap != 0 { __args.arg_cap.into() } else { None },
+                ),
+            );
+            *__objp = Box::into_raw(__result);
+        }
+        unsafe extern "C" fn vmod_c_kv_new_fixed(
+            __ctx: *mut vrt_ctx,
+            __objp: *mut *mut super::kv,
+            __vcl_name: *const c_char,
+        ) {
+            let __result = Box::new(super::kv::new_fixed());
+            *__objp = Box::into_raw(__result);
+        }
+        unsafe extern "C" fn vmod_c_kv__fini(__objp: *mut *mut super::kv) {
+            drop(Box::from_raw(*__objp));
+            *__objp = ::std::ptr::null_mut();
+        }
+        unsafe extern "C" fn vmod_c_kv_get(
+            __ctx: *mut vrt_ctx,
+            __obj: *const super::kv,
+            arg_key: VCL_STRING,
+        ) -> VCL_STRING {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::kv::get(__obj.as_ref(), arg_key.try_into()?)
+                        .into_vcl(&mut __ctx.ws)?,
+                )
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                    Default::default()
+                })
+        }
+        #[repr(C)]
+        struct arg_vmod_null_ok_kv_set {
+            arg_tsk: *mut vmod_priv,
+            arg_key: VCL_STRING,
+            valid_arg_value: c_char,
+            arg_value: VCL_STRING,
+        }
+        unsafe extern "C" fn vmod_c_kv_set(
+            __ctx: *mut vrt_ctx,
+            __obj: *const super::kv,
+            __args: *const arg_vmod_null_ok_kv_set,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let __args = __args
+                .as_ref()
+                .expect("optional args pointer must not be null");
+            let mut __obj_per_task = {
+                use super::*;
+                (*__args.arg_tsk).take::<i64>()
+            };
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(
+                    super::kv::set(
+                        __obj.as_ref(),
+                        &mut __obj_per_task,
+                        __args.arg_key.try_into()?,
+                        if __args.valid_arg_value != 0 {
+                            __args.arg_value.try_into()?
+                        } else {
+                            None
+                        },
+                    ),
+                )
+            };
+            let __result = __call_user_func();
+            if let Some(obj) = __obj_per_task {
+                (*__args.arg_tsk).put(obj, &PRIV_TASK_METHODS);
+            }
+            __result
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_kv_check(
+            __ctx: *mut vrt_ctx,
+            __obj: *const super::kv,
+        ) {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::kv::check(__obj.as_ref())?)
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                })
+        }
+        unsafe extern "C" fn vmod_c_kv_name(
+            __ctx: *mut vrt_ctx,
+            __obj: *const super::kv,
+        ) -> VCL_STRING {
+            let mut __ctx = Ctx::from_ptr(__ctx);
+            let mut __call_user_func = || -> Result<_, ::varnish::vcl::VclError> {
+                Ok(super::kv::name(__obj.as_ref(), &__ctx).into_vcl(&mut __ctx.ws)?)
+            };
+            __call_user_func()
+                .unwrap_or_else(|err| {
+                    __ctx.fail(err);
+                    Default::default()
+                })
+        }
+        #[repr(C)]
+        pub struct VmodExports {
+            vmod_c_kv_new: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __objp: *mut *mut super::kv,
+                    __vcl_name: *const c_char,
+                    __args: *const arg_vmod_null_ok_kv_new,
+                ),
+            >,
+            vmod_c_kv_new_fixed: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __objp: *mut *mut super::kv,
+                    __vcl_name: *const c_char,
+                ),
+            >,
+            vmod_c_kv__fini: Option<unsafe extern "C" fn(__objp: *mut *mut super::kv)>,
+            vmod_c_kv_get: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __obj: *const super::kv,
+                    arg_key: VCL_STRING,
+                ) -> VCL_STRING,
+            >,
+            vmod_c_kv_set: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __obj: *const super::kv,
+                    __args: *const arg_vmod_null_ok_kv_set,
+                ),
+            >,
+            vmod_c_kv_check: Option<
+                unsafe extern "C" fn(__ctx: *mut vrt_ctx, __obj: *const super::kv),
+            >,
+            vmod_c_kv_name: Option<
+                unsafe extern "C" fn(
+                    __ctx: *mut vrt_ctx,
+                    __obj: *const super::kv,
+                ) -> VCL_STRING,
+            >,
+        }
+        pub static VMOD_EXPORTS: VmodExports = VmodExports {
+            vmod_c_kv_new: Some(vmod_c_kv_new),
+            vmod_c_kv_new_fixed: Some(vmod_c_kv_new_fixed),
+            vmod_c_kv__fini: Some(vmod_c_kv__fini),
+            vmod_c_kv_get: Some(vmod_c_kv_get),
+            vmod_c_kv_set: Some(vmod_c_kv_set),
+            vmod_c_kv_check: Some(vmod_c_kv_check),
+            vmod_c_kv_name: Some(vmod_c_kv_name),
+        };
+        #[allow(non_upper_case_globals)]
+        #[no_mangle]
+        pub static Vmod_null_ok_Data: vmod_data = vmod_data {
+            vrt_major: 0,
+            vrt_minor: 0,
+            file_id: c"1bff51057ead14968df3d64b03b7ffe89a149880cb4fc6e360a42a788bc5b975"
+                .as_ptr(),
+            name: c"null_ok".as_ptr(),
+            func_name: c"Vmod_vmod_null_ok_Func".as_ptr(),
+            func_len: ::std::mem::size_of::<VmodExports>() as c_int,
+            func: &VMOD_EXPORTS as *const _ as *const c_void,
+            abi: VMOD_ABI_Version.as_ptr(),
+            json: JSON.as_ptr(),
+            proto: null(),
+            vcs: c"".as_ptr(),
+            version: c"".as_ptr(),
+        };
+        const JSON: &CStr = c"(moved to @json.snap files)";
+    }
+    use super::kv;
+    use varnish::vcl::Ctx;
+    /// An object that VCL may leave uncreated
+    impl kv {
+        pub fn new(cap: Option<i64>) -> Self {
+            Self
+        }
+        pub fn new_fixed() -> Self {
+            Self
+        }
+        pub fn get(this: Option<&Self>, key: &str) -> String {
+            String::default()
+        }
+        pub fn set(
+            this: Option<&Self>,
+            tsk: &mut Option<Box<i64>>,
+            key: &str,
+            value: Option<&str>,
+        ) {}
+        pub fn check(this: Option<&Self>) -> Result<(), &'static str> {
+            Ok(())
+        }
+        pub fn name<'a>(this: Option<&'a Self>, ctx: &Ctx) -> &'a str {
+            ""
+        }
+    }
+}

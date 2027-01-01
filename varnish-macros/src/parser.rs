@@ -343,6 +343,8 @@ impl ObjInfo {
 
         let mut funcs = Vec::new();
         let mut constructors = Vec::new();
+        // Rust name of each of the `funcs`, to point errors at
+        let mut method_names = Vec::new();
         for item in &mut item_impl.items {
             if let ImplItem::Fn(fn_item) = item {
                 let Some(func) = errors.on_err(FuncInfo::parse(
@@ -359,6 +361,7 @@ impl ObjInfo {
                     constructors.push(func);
                 } else {
                     funcs.push(func);
+                    method_names.push(fn_item.sig.ident.clone());
                 }
             }
         }
@@ -368,6 +371,22 @@ impl ObjInfo {
                 &item_impl.self_ty,
                 "Object must have a constructor (a public method returning `Self` or `Result<Self, _>`)",
             );
+        } else {
+            let any_optional = funcs.iter().any(FuncInfo::takes_optional_self);
+            for (name, func) in method_names.iter().zip(&funcs) {
+                match func.args.first().map(|arg| &arg.ty) {
+                    Some(ParamType::OptionalSelfType) => {}
+                    Some(ParamType::SelfType) => {
+                        if any_optional {
+                            errors.add(name, "Another method of this object takes `this: Option<&Self>`, so this one must too: VCL can skip the constructor of the whole object, not of one method");
+                        }
+                    }
+                    _ => errors.add(
+                        name,
+                        "First method arg must be `&self` or `this: Option<&Self>`",
+                    ),
+                }
+            }
         }
 
         errors.into_result()?;
