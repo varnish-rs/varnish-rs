@@ -172,8 +172,8 @@ impl VmodInfo {
 
     /// Check the names that must be unique, in VCL and in the generated code
     fn check_names(&self, item: &ItemMod, errors: &mut Errors) {
-        // Scope, VCL name, is it a constructor, description
-        let mut vcl_names = Vec::<(&str, &str, bool, String)>::new();
+        // Scope and lowercase VCL name, description
+        let mut vcl_names = HashMap::<(&str, String), String>::new();
         let mut code_names = HashMap::<String, (String, &Ident)>::new();
         let funcs = self.funcs.iter().map(|f| (None, f));
         let obj_funcs = self.objects.iter().flat_map(|o| {
@@ -210,22 +210,13 @@ impl VmodInfo {
             };
             if let Some(scope) = scope {
                 let name = func.vcl_ident();
-                let is_ctor = matches!(func.func_type, FuncType::Constructor);
-                // The VCL compiler ignores the case of these names, and crashes if two are the same.
-                // But with `vcl 4.0`, a function and a constructor can differ by case only.
-                let prev = vcl_names.iter().find(|(s, n, ctor, _)| {
-                    *s == scope
-                        && if *ctor == is_ctor {
-                            n.eq_ignore_ascii_case(name)
-                        } else {
-                            *n == name
-                        }
-                });
-                if let Some((.., prev)) = prev {
+                // The VCL compiler ignores the case of these names, and crashes if two are the same
+                let key = (scope, name.to_ascii_lowercase());
+                if let Some(prev) = vcl_names.get(&key) {
                     errors.add(place, &format!("VCL name `{name}` collision: {prev} and {desc} have the same VCL name (VCL ignores case)"));
                     continue;
                 }
-                vcl_names.push((scope, name, is_ctor, desc.clone()));
+                vcl_names.insert(key, desc.clone());
             }
             let code_name = names.to_func(func.func_type, &func.ident).wrapper_fn_name();
             if let Some((prev, prev_place)) = code_names.insert(code_name, (desc.clone(), place)) {

@@ -9,3 +9,9 @@ error: VCL name `GET` collision: function `get` and function `get2` have the sam
    |
 25 |     pub fn get2() {}
    |            ^^^^
+
+error: VCL name `Kv` collision: function `kv` and `Foo` constructor `new` have the same VCL name (VCL ignores case)
+  --> tests/fail/error_vcl_name_collision.rs:37:16
+   |
+37 |         pub fn new() -> Self {
+   |                ^^^

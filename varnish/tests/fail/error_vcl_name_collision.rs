@@ -25,4 +25,19 @@ mod case_only_collision {
     pub fn get2() {}
 }
 
+// This one works with `vcl 4.0`, but crashes the VCL compiler with `vcl 4.1`
+#[varnish::vmod]
+mod function_constructor_case {
+    use super::*;
+
+    pub fn kv() {}
+
+    impl Foo {
+        #[vcl_rename(Kv)]
+        pub fn new() -> Self {
+            Self
+        }
+    }
+}
+
 fn main() {}
