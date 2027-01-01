@@ -1,11 +1,11 @@
-error: VCL name `new` collision: `Foo` constructor `new` and `Bar` constructor `new` have the same VCL name
- --> tests/fail/error_name_collision.rs:5:1
-  |
-5 | mod constructor_constructor_collision {
-  | ^^^
-
-error: VCL name `new` collision: function `new` and `Foo` constructor `new` have the same VCL name
-  --> tests/fail/error_name_collision.rs:22:1
+error: VCL name `new` collision: `Foo` constructor `new` and `Bar` constructor `new` have the same VCL name (VCL ignores case)
+  --> tests/fail/error_name_collision.rs:15:16
    |
-22 | mod constructor_function_collision {
-   | ^^^
+15 |         pub fn new() -> Self {
+   |                ^^^
+
+error: VCL name `new` collision: function `new` and `Foo` constructor `new` have the same VCL name (VCL ignores case)
+  --> tests/fail/error_name_collision.rs:30:16
+   |
+30 |         pub fn new() -> Self {
+   |                ^^^

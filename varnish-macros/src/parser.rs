@@ -2,6 +2,8 @@
 //! The model describes the functions, objects, and events that should be exposed to Varnish.
 //! The model should be thoroughly validated before generating the output, and is treated as the source of truth.
 
+use std::collections::HashMap;
+
 use darling::ast::NestedMeta;
 use darling::FromMeta;
 use proc_macro2::TokenStream;
@@ -18,6 +20,7 @@ use crate::model::{
     EnumInfo, EnumVariantInfo, FuncInfo, FuncType, ObjInfo, OutputTy, ParamKind, ParamType,
     ParamTypeInfo, SharedTypes, VmodInfo, VmodParams,
 };
+use crate::names::Names;
 use crate::parser_args::FuncStatus;
 use crate::{parser_utils, ProcResult};
 
@@ -37,6 +40,8 @@ impl VmodInfo {
         let mut funcs = Vec::<FuncInfo>::new();
         let mut objects = Vec::<ObjInfo>::new();
         let mut shared_types = SharedTypes::default();
+        // Objects of all the `impl` blocks, even the ones in error
+        let mut impl_names = Vec::<String>::new();
 
         if let Some((_, content)) = &mut item.content {
             // Functions can use an enum declared below them, so parse all the enums first
@@ -59,9 +64,9 @@ impl VmodInfo {
                     }
                     Item::Impl(impl_item) => {
                         // an object
-                        if let Some(obj) =
-                            errors.on_err(ObjInfo::parse(impl_item, &enums, &mut shared_types))
-                        {
+                        let obj =
+                            ObjInfo::parse(impl_item, &enums, &mut shared_types, &mut impl_names);
+                        if let Some(obj) = errors.on_err(obj) {
                             objects.push(obj);
                         }
                     }
@@ -136,34 +141,7 @@ impl VmodInfo {
             );
         }
 
-        // Functions and constructors share a flat VCL namespace; methods are per-object so excluded.
-        let mut seen_vcl_names = std::collections::HashMap::<String, String>::new();
-        for func in &self.funcs {
-            let name = func.vcl_ident().to_string();
-            let desc = format!("function `{}`", func.ident);
-            if let Some(prev) = seen_vcl_names.insert(name.clone(), desc.clone()) {
-                errors.add(
-                    item,
-                    &format!(
-                        "VCL name `{name}` collision: {prev} and {desc} have the same VCL name"
-                    ),
-                );
-            }
-        }
-        for obj in &self.objects {
-            for constructor in &obj.constructors {
-                let name = constructor.vcl_ident().to_string();
-                let desc = format!("`{}` constructor `{}`", obj.ident, constructor.ident);
-                if let Some(prev) = seen_vcl_names.insert(name.clone(), desc.clone()) {
-                    errors.add(
-                        item,
-                        &format!(
-                            "VCL name `{name}` collision: {prev} and {desc} have the same VCL name"
-                        ),
-                    );
-                }
-            }
-        }
+        self.check_names(item, errors);
         let per_vcl_mut = self.count_args(|v| matches!(v.ty, ParamType::SharedPerVclMut));
         let per_vcl_ref = self.count_args(|v| matches!(v.ty, ParamType::SharedPerVclRef));
         if per_vcl_ref > 0 && per_vcl_mut == 0 {
@@ -191,10 +169,94 @@ impl VmodInfo {
             }
         }
     }
+
+    /// Check the names that must be unique, in VCL and in the generated code
+    fn check_names(&self, item: &ItemMod, errors: &mut Errors) {
+        // Scope and lowercase VCL name, description
+        let mut vcl_names = HashMap::<(&str, String), String>::new();
+        let mut code_names = HashMap::<String, (String, &Ident)>::new();
+        let funcs = self.funcs.iter().map(|f| (None, f));
+        let obj_funcs = self.objects.iter().flat_map(|o| {
+            o.constructors
+                .iter()
+                .chain([&o.destructor])
+                .chain(&o.funcs)
+                .map(move |f| (Some(o.ident.as_str()), f))
+        });
+        for (obj, func) in funcs.chain(obj_funcs) {
+            let kind = match func.func_type {
+                FuncType::Function => "function",
+                FuncType::Event => "event function",
+                FuncType::Constructor => "constructor",
+                FuncType::Destructor => "destructor",
+                FuncType::Method => "method",
+            };
+            let names = Names::new(&self.ident);
+            let (names, desc) = match obj {
+                Some(obj) => (
+                    names.to_obj(obj),
+                    format!("`{obj}` {kind} `{}`", func.ident),
+                ),
+                None => (names, format!("{kind} `{}`", func.ident)),
+            };
+            let place = find_fn(item, obj, &func.ident).unwrap_or(&item.ident);
+
+            // Functions and constructors share a namespace, each object has its own for its
+            // methods. VCL can't call the others.
+            let scope = match func.func_type {
+                FuncType::Function | FuncType::Constructor => Some(""),
+                FuncType::Method => obj,
+                FuncType::Event | FuncType::Destructor => None,
+            };
+            if let Some(scope) = scope {
+                let name = func.vcl_ident();
+                // The VCL compiler ignores the case of these names, and crashes if two are the same
+                let key = (scope, name.to_ascii_lowercase());
+                if let Some(prev) = vcl_names.get(&key) {
+                    errors.add(place, &format!("VCL name `{name}` collision: {prev} and {desc} have the same VCL name (VCL ignores case)"));
+                    continue;
+                }
+                vcl_names.insert(key, desc.clone());
+            }
+            let code_name = names.to_func(func.func_type, &func.ident).wrapper_fn_name();
+            if let Some((prev, prev_place)) = code_names.insert(code_name, (desc.clone(), place)) {
+                // The destructor is generated: point at the other one, which the user can rename
+                let is_destructor = matches!(func.func_type, FuncType::Destructor);
+                let place = if is_destructor { prev_place } else { place };
+                errors.add(place, &format!("Name collision: {prev} and {desc} have the same name in the generated code. Rename one of them, `#[vcl_rename]` can keep its name in VCL"));
+            }
+        }
+    }
+}
+
+/// Find where a function, or a method of `obj`, is declared. If there are several, it's the last one.
+fn find_fn<'a>(item: &'a ItemMod, obj: Option<&str>, name: &str) -> Option<&'a Ident> {
+    let mut found = None;
+    for item in item.content.iter().flat_map(|(_, items)| items) {
+        match (item, obj) {
+            (Item::Fn(f), None) if f.sig.ident == name => found = Some(&f.sig.ident),
+            (Item::Impl(i), Some(obj))
+                if i.trait_.is_none()
+                    && parser_utils::as_simple_ty(&i.self_ty).is_some_and(|t| t == obj) =>
+            {
+                for f in &i.items {
+                    if let ImplItem::Fn(f) = f {
+                        if f.sig.ident == name {
+                            found = Some(&f.sig.ident);
+                        }
+                    }
+                }
+                // Any other `impl` block of this object is refused
+                return found;
+            }
+            _ => {}
+        }
+    }
+    found
 }
 
 fn err_msg_item_not_allowed(typ: &str) -> String {
-    format!("{typ} are not allowed inside a `mod` tagged with `#[varnish::vmod]`.  Move it to an outer scope and keep just the `impl` block. More than one `impl` blocks are allowed.")
+    format!("{typ} are not allowed inside a `mod` tagged with `#[varnish::vmod]`.  Move it to an outer scope and keep just the `impl` block. Each object must have only one `impl` block.")
 }
 
 /// Parse all the enums of the `mod`
@@ -305,6 +367,7 @@ impl ObjInfo {
         item_impl: &mut ItemImpl,
         enums: &[EnumInfo],
         shared_types: &mut SharedTypes,
+        impl_names: &mut Vec<String>,
     ) -> ProcResult<Self> {
         let mut errors = Errors::new();
         let ident = parser_utils::as_simple_ty(item_impl.self_ty.as_ref()).map(ToString::to_string);
@@ -322,6 +385,18 @@ impl ObjInfo {
                 &item_impl.self_ty,
                 "An enum declared inside this mod can't be an object. Move this `impl` block outside of this mod",
             ))?;
+        }
+        if let Some(ident) = parser_utils::as_simple_ty(&item_impl.self_ty) {
+            if impl_names
+                .iter()
+                .any(|name| parser_utils::is_same_name(ident, name))
+            {
+                Err(error(
+                    &item_impl.self_ty,
+                    &format!("Object `{ident}` has more than one `impl` block. Put all its functions in the first one, even if the blocks have a `#[cfg]`"),
+                ))?;
+            }
+            impl_names.push(ident.to_string());
         }
 
         // Add only one error per object impl declaration

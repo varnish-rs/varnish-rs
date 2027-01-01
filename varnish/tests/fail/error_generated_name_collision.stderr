@@ -1,0 +1,23 @@
+error: Name collision: function `kv1_set` and `kv1` method `set` have the same name in the generated code. Rename one of them, `#[vcl_rename]` can keep its name in VCL
+  --> tests/fail/error_generated_name_collision.rs:19:16
+   |
+19 |         pub fn set(&self) {}
+   |                ^^^
+
+error: Name collision: `obj` destructor `_fini` and `obj` method `_fini` have the same name in the generated code. Rename one of them, `#[vcl_rename]` can keep its name in VCL
+  --> tests/fail/error_generated_name_collision.rs:32:16
+   |
+32 |         pub fn _fini(&self) {}
+   |                ^^^^^
+
+error: Name collision: `kv` method `a_b` and `kv_a` method `b` have the same name in the generated code. Rename one of them, `#[vcl_rename]` can keep its name in VCL
+  --> tests/fail/error_generated_name_collision.rs:54:16
+   |
+54 |         pub fn b(&self) {}
+   |                ^
+
+error: Name collision: function `obj2__fini` and `obj2` destructor `_fini` have the same name in the generated code. Rename one of them, `#[vcl_rename]` can keep its name in VCL
+  --> tests/fail/error_generated_name_collision.rs:64:12
+   |
+64 |     pub fn obj2__fini() {}
+   |            ^^^^^^^^^^
