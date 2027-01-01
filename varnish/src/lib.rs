@@ -420,7 +420,7 @@
 ///
 /// You can also omit the return value entirely.
 ///
-/// In addition, you can wrap the return value in a `Result<T, ::varnish::vcl::VclError>`, `Result<T, &'static str>` or `Result<T, String>`. Doing so and returning an `Err` will create a VCL failure that will stop the processing of the current task which is useful for unrecoverable failures.
+/// In addition, you can wrap the return value in a `Result<T, ::varnish::vcl::VclError>`, `Result<T, &'static str>` or `Result<T, String>`, or in an alias of one of these called `VclResult<T>` or `Result<T>`. Doing so and returning an `Err` will create a VCL failure that will stop the processing of the current task which is useful for unrecoverable failures.
 ///
 /// VCL types can also be returned as-is, at the cost of marking the function `unsafe`.
 ///

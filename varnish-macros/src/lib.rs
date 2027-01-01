@@ -40,7 +40,7 @@ mod tests;
 ///   - `#[shared_per_task]` attribute on a function argument will treat it as a `PRIV_TASK` object.
 ///   - `#[shared_per_vcl]` attribute on a function argument will treat it as a `PRIV_VCL` object.
 /// - `impl` blocks' public methods are exported as VMOD object methods. The object itself may reside outside the module.
-///   - A public method returning `Self` or `Result<Self, _>` is treated as the object constructor.
+///   - A public method returning `Self`, `Result<Self, _>`, `Result<Self>` or `VclResult<Self>` is treated as the object constructor.
 ///   - `#[vcl_name]` attribute on an object constructor's argument will set it to the VCL name.
 /// - Public enums are VCL `ENUM`s, to be used as argument types: `MyEnum` or `Option<MyEnum>`.
 ///   - Each variant is a value of the `ENUM`, and can't have fields or a `#[cfg]`.
