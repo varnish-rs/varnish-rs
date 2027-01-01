@@ -386,14 +386,17 @@ impl ObjInfo {
                 "An enum declared inside this mod can't be an object. Move this `impl` block outside of this mod",
             ))?;
         }
-        if let Some(ident) = &ident {
-            if impl_names.contains(ident) {
+        if let Some(ident) = parser_utils::as_simple_ty(&item_impl.self_ty) {
+            if impl_names
+                .iter()
+                .any(|name| parser_utils::is_same_name(ident, name))
+            {
                 Err(error(
                     &item_impl.self_ty,
                     &format!("Object `{ident}` has more than one `impl` block. Put all its functions in the first one, even if the blocks have a `#[cfg]`"),
                 ))?;
             }
-            impl_names.push(ident.clone());
+            impl_names.push(ident.to_string());
         }
 
         // Add only one error per object impl declaration

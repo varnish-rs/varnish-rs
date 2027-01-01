@@ -33,6 +33,25 @@ mod second_block_without_constructor {
     }
 }
 
+// `r#Foo` is the same type
+#[varnish::vmod]
+mod raw_name {
+    use super::*;
+
+    impl Foo {
+        pub fn new() -> Self {
+            Self
+        }
+    }
+
+    impl r#Foo {
+        #[vcl_rename(other)]
+        pub fn other() -> Self {
+            Self
+        }
+    }
+}
+
 #[varnish::vmod]
 mod struct_in_mod {
     pub struct Bar;

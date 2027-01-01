@@ -10,8 +10,14 @@ error: Object `Foo` has more than one `impl` block. Put all its functions in the
 31 |     impl Foo {
    |          ^^^
 
-error: Structs are not allowed inside a `mod` tagged with `#[varnish::vmod]`.  Move it to an outer scope and keep just the `impl` block. Each object must have only one `impl` block.
-  --> tests/fail/error_obj_two_impls.rs:38:5
+error: Object `r#Foo` has more than one `impl` block. Put all its functions in the first one, even if the blocks have a `#[cfg]`
+  --> tests/fail/error_obj_two_impls.rs:47:10
    |
-38 |     pub struct Bar;
+47 |     impl r#Foo {
+   |          ^^^^^
+
+error: Structs are not allowed inside a `mod` tagged with `#[varnish::vmod]`.  Move it to an outer scope and keep just the `impl` block. Each object must have only one `impl` block.
+  --> tests/fail/error_obj_two_impls.rs:57:5
+   |
+57 |     pub struct Bar;
    |     ^^^
