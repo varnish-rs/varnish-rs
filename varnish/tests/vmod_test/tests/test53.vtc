@@ -1,0 +1,117 @@
+varnishtest "vmod: the response object is dropped when its body can't be set up"
+
+# `d0` to `d4` leave room for that many of the allocations needed to set up the body: the first
+# four fetches fail, each one a step further, and the last one succeeds
+varnish v1 -vcl {
+    import rustest from "${vmod}";
+
+    backend default none;
+
+    sub vcl_init {
+        new d0 = rustest.new_drop_backend(0);
+        new d1 = rustest.new_drop_backend(1);
+        new d2 = rustest.new_drop_backend(2);
+        new d3 = rustest.new_drop_backend(3);
+        new d4 = rustest.new_drop_backend(4);
+    }
+
+    sub vcl_recv {
+        if (req.url == "/drops") {
+            return (synth(200));
+        }
+        return (pass);
+    }
+
+    sub vcl_backend_fetch {
+        if (bereq.url == "/0") {
+            set bereq.backend = d0.backend();
+        } else if (bereq.url == "/1") {
+            set bereq.backend = d1.backend();
+        } else if (bereq.url == "/2") {
+            set bereq.backend = d2.backend();
+        } else if (bereq.url == "/3") {
+            set bereq.backend = d3.backend();
+        } else {
+            set bereq.backend = d4.backend();
+        }
+    }
+
+    sub vcl_backend_response {
+        set beresp.do_stream = false;
+    }
+
+    sub vcl_backend_error {
+        return (abandon);
+    }
+
+    sub vcl_synth {
+        set resp.http.d0 = d0.drops();
+        set resp.http.d1 = d1.drops();
+        set resp.http.d2 = d2.drops();
+        set resp.http.d3 = d3.drops();
+        set resp.http.d4 = d4.drops();
+    }
+} -start
+
+# Each fetch must fail where it is meant to
+logexpect l0 -v v1 -g vxid -q {BereqURL eq "/0"} {
+    expect * * VCL_Error "^drop_test: insufficient workspace for the http_conn$"
+} -start
+
+logexpect l1 -v v1 -g vxid -q {BereqURL eq "/1"} {
+    expect * * VCL_Error "^drop_test: insufficient workspace for the vfp$"
+} -start
+
+logexpect l2 -v v1 -g vxid -q {BereqURL eq "/2"} {
+    expect * * VCL_Error "^drop_test: insufficient workspace for the vfp name$"
+} -start
+
+logexpect l3 -v v1 -g vxid -q {BereqURL eq "/3"} {
+    expect * * VCL_Error "^drop_test: couldn't insert vfp$"
+} -start
+
+# The response of a successful fetch is dropped by `wrap_finish()`, which may run after the client
+# got its answer. The log of a fetch is flushed after that, so wait for it
+logexpect l4 -v v1 -g vxid -q {BereqURL eq "/4"} {
+    expect * * End
+} -start
+
+client c1 {
+    txreq -url "/0"
+    rxresp
+    expect resp.status == 503
+
+    txreq -url "/1"
+    rxresp
+    expect resp.status == 503
+
+    txreq -url "/2"
+    rxresp
+    expect resp.status == 503
+
+    txreq -url "/3"
+    rxresp
+    expect resp.status == 503
+
+    txreq -url "/4"
+    rxresp
+    expect resp.status == 200
+} -run
+
+logexpect l0 -wait
+logexpect l1 -wait
+logexpect l2 -wait
+logexpect l3 -wait
+logexpect l4 -wait
+
+client c2 {
+    txreq -url "/drops"
+    rxresp
+    expect resp.http.d0 == 1
+    expect resp.http.d1 == 1
+    expect resp.http.d2 == 1
+    expect resp.http.d3 == 1
+    expect resp.http.d4 == 1
+} -run
+
+varnish v1 -expect MGT.child_panic == 0

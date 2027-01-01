@@ -824,7 +824,10 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                 .cast::<ffi::http_conn>()
                 .as_mut()
             else {
-                ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
+                ctx.fail(format!(
+                    "{}: insufficient workspace for the http_conn",
+                    bep.get_type()
+                ));
                 return -1;
             };
             // `WS_Alloc()` doesn't zero the memory, so set every field, like `INIT_OBJ()` in C:
@@ -853,7 +856,7 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                             htc.content_length = l as isize;
                         }
                     }
-                    htc.priv_ = Box::into_raw(Box::new(transfer)).cast::<c_void>();
+                    let mut vfe = None;
                     // build a vfp to wrap the VclResponse object if there's something to push
                     if htc.body_status != ffi::BS_NONE.as_ptr() {
                         let Some(vfp) =
@@ -861,13 +864,19 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                                 .cast::<ffi::vfp>()
                                 .as_mut()
                         else {
-                            ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
+                            ctx.fail(format!(
+                                "{}: insufficient workspace for the vfp",
+                                bep.get_type()
+                            ));
                             return -1;
                         };
                         let Ok(t) = Workspace::from_ptr(bo.ws.as_mut_ptr())
                             .copy_bytes_with_null(bep.get_type())
                         else {
-                            ctx.fail(format!("{}: insufficient workspace", bep.get_type()));
+                            ctx.fail(format!(
+                                "{}: insufficient workspace for the vfp name",
+                                bep.get_type()
+                            ));
                             return -1;
                         };
 
@@ -877,14 +886,20 @@ unsafe extern "C" fn wrap_gethdrs<S: VclBackend<T>, T: VclResponse>(
                         vfp.fini = None;
                         vfp.priv1 = null();
 
-                        let Some(vfe) = ffi::VFP_Push(bo.vfc, vfp).as_mut() else {
+                        vfe = ffi::VFP_Push(bo.vfc, vfp).as_mut();
+                        if vfe.is_none() {
                             ctx.fail(format!("{}: couldn't insert vfp", bep.get_type()));
                             return -1;
-                        };
-                        // we don't need to clean vfe.priv1 at the vfp level, the backend will
-                        // do it in wrap_finish
-                        vfe.priv1 = htc.priv_;
+                        }
                     }
+                    // Box the response last: Varnish doesn't call `wrap_finish()` if we fail, so
+                    // until here an early return must drop it
+                    let priv_ = Box::into_raw(Box::new(transfer)).cast::<c_void>();
+                    if let Some(vfe) = vfe {
+                        // freed by `wrap_finish()`, not at the vfp level
+                        vfe.priv1 = priv_;
+                    }
+                    htc.priv_ = priv_;
                 }
             }
 

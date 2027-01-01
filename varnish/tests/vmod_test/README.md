@@ -197,6 +197,20 @@ from `VclResponse::read()` fails the fetch
 
 ### Method `BACKEND <object>.backend()`
 
+## Object `DropTest`
+
+A backend that leaves room in the workspace for only `allocs` of the allocations needed
+to set up a response body, to test that the response object is dropped when they fail.
+With 4 or more, the workspace is left alone
+
+### Constructor `rustest.new_drop_backend(INT allocs)`
+
+### Method `BACKEND <object>.backend()`
+
+### Method `INT <object>.drops()`
+
+How many response objects of this backend have been dropped
+
 ## Object `DefaultReportDirectorTest`
 
 A director that keeps the default `report*()` callbacks, to test `backend.list`
