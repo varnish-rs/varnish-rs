@@ -14,7 +14,7 @@ use crate::names::{parse_user_type, with_user_names, Names, ToIdent};
 pub struct FuncProcessor {
     names: Names,
 
-    /// For fn with optional args, the name of the struct that holds all arguments, i.e. `arg_simple_void_to_void`
+    /// For fn with optional args, the name of the struct that holds all arguments, i.e. `arg_vmod_simple_void_to_void`
     opt_args_ty_name: String,
 
     /// Rust wrapper steps before calling user fn, e.g. create temp vars from C values. `[ {let ctx = &mut ctx; }, {let __var1 = args.foo;} ]`
@@ -49,14 +49,14 @@ pub struct FuncProcessor {
     /// VCC types as used in the .vcc file, e.g. `INT`, `STRING`, `VOID`, ...
     output_vcc: String,
 
-    /// `typedef VCL_VOID td_simple_void_to_void(VRT_CTX, VCL_STRING, ...);` C code
+    /// `typedef VCL_VOID td_vmod_simple_void_to_void(VRT_CTX, VCL_STRING, ...);` C code
     pub cproto_typedef_decl: String,
-    /// `td_simple_void_to_void *f_void_to_void;` - part of the `struct Vmod_something { ... }` C code
+    /// `td_vmod_simple_void_to_void *f_void_to_void;` - part of the `struct Vmod_something { ... }` C code
     pub cproto_typedef_init: String,
 
-    /// `rust_fn_name: Option< unsafe extern "C" fn name_c_fn(c_args) -> c_output_type >`
+    /// `vmod_c_void_to_void: Option<unsafe extern "C" fn(c_args) -> c_output_type>`
     pub export_decl: TokenStream,
-    /// `rust_fn_name: Some(name_c_fn)`
+    /// `vmod_c_void_to_void: Some(vmod_c_void_to_void)`
     pub export_init: TokenStream,
     /// Full body of the export "C" function
     pub wrapper_function_body: TokenStream,

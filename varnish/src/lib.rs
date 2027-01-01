@@ -44,7 +44,7 @@
 /// edition = "2024"
 ///
 /// [dependencies]
-/// varnish = "0.6.0"       # add this line
+#[doc = concat!("varnish = \"", env!("CARGO_PKG_VERSION"), "\"       # add this line")]
 ///
 /// [lib]
 /// crate-type = ["cdylib"] # and this line
@@ -226,22 +226,22 @@
 /// | `std::time::Duration` | `VCL_DURATION` |
 /// | `std::time::SystemTime` | `VCL_TIME` |
 /// | `&str` | `VCL_STRING` |
+/// | `&CStr` | `VCL_STRING` |
 /// | `&[u8]` | `VCL_BLOB` |
 /// | [an enum of your vmod](#enums) | `VCL_ENUM` |
 /// | `Option<CowProbe>` | `VCL_PROBE` (`full` only) |
 /// | `Option<Probe>` | `VCL_PROBE` (`full` only) |
 /// | `Option<std::net::SocketAddr>` | `VCL_IP` (`full` only) |
+/// | `Acl` | `VCL_ACL` |
+/// | `Option<BackendRef>` | `VCL_BACKEND` (`full` only) |
 /// | `Subroutine` | `VCL_SUB` |
 ///
 /// Types marked `full` only need the [`full` feature](#the-full-feature-and-abi). Without it,
 /// `#[vmod]` rejects them with a "requires the `full` feature" error.
 ///
-/// All types can in addition be wrapped in an `Option` to make the argument optional.
+/// The types of this table that aren't in an `Option`, except `Subroutine`, can be wrapped in one to make the argument optional. A nested `Option` isn't supported.
 ///
-/// **Note:** some types, like `VCL_PROBE` are nullable (they can be a `NULL` pointer in C), so `Option<Option<Probe>>` is valid, meaning your function can receive three different values:
-/// - `None`: the VCL code didn't provide a `VCL_PROBE`
-/// - `Some(None)`: the VCL code provided a `NULL` `VCL_PROBE`
-/// - `Some(Some(probe))`: the VCL code provided a non-`NULL` `VCL_PROBE`
+/// **Note:** `VCL_BACKEND`, `VCL_PROBE` and `VCL_IP` can be `NULL`, so their Rust types must be in an `Option`. `None` means that VCL gave a `NULL`, or left the argument out. Add `#[required]` to the argument to forbid leaving it out.
 ///
 /// `VCL_ACL`, `VCL_BACKEND`, `VCL_BLOB`, `VCL_DURATION` and `VCL_SUB` can also be used as argument types, to receive the value as is, without any conversion.
 ///
@@ -308,7 +308,7 @@
 ///
 /// ## Per-task shared data
 ///
-/// Vmods routinely need to store data for the duration of a task. This can be accomplished with the `#[shared_per_task]` attribute on an argument of type `&mut Option<Box<T>>` for mutable access, or `Option<&T>` for read-only access.
+/// Vmods routinely need to store data for the duration of a task. This can be accomplished with the `#[shared_per_task]` attribute on an argument of type `&mut Option<Box<T>>` for mutable access, `Option<&T>` for read-only access, or `&RefCell<Option<T>>` if the function calls VCL subroutines.
 ///
 /// All calls to the vmod functions within a same VCL task will share the same reference, with the first call pointing to `None`.
 ///
@@ -337,7 +337,7 @@
 /// }
 /// ```
 ///
-/// For relatively obvious reasons, the `#[shared_per_task]` object type must be the same across the vmod.
+/// For relatively obvious reasons, the `#[shared_per_task]` object type must be the same across the vmod. The `RefCell` form can't be mixed with the other two.
 ///
 /// ## Per-VCL shared data
 ///
@@ -410,13 +410,35 @@
 /// | `std::time::SystemTime` | `VCL_TIME` |
 /// | `&str` | `VCL_STRING` |
 /// | `String` | `VCL_STRING` |
-/// | `&[u8]` | `VCL_BLOB` |
-/// | `Option<CowProbe>` | `VCL_PROBE` (`full` only) |
-/// | `Option<Probe>` | `VCL_PROBE` (`full` only) |
-/// | `Option<std::net::SocketAddr>` | `VCL_IP` (`full` only) |
+/// | `&CStr` | `VCL_STRING` |
+/// | `CowProbe` | `VCL_PROBE` (`full` only) |
+/// | `Probe` | `VCL_PROBE` (`full` only) |
+/// | `std::net::SocketAddr` | `VCL_IP` (`full` only) |
+/// | `Acl` | `VCL_ACL` |
+/// | `BackendRef`, `Option<BackendRef>` | `VCL_BACKEND` (`full` only) |
 /// | `Subroutine` | `VCL_SUB` |
 ///
 /// As for arguments, types marked `full` only need the `full` feature.
+///
+#[cfg_attr(
+    feature = "full",
+    doc = r"
+To return a `BLOB`, build a `VCL_BLOB` in the workspace:
+
+```rust,no_run
+#[varnish::vmod]
+mod blobs {
+    use varnish::ffi::VCL_BLOB;
+    use varnish::vcl::{VclError, Workspace};
+
+    /// Convert a string to a blob
+    pub unsafe fn to_blob(ws: &mut Workspace, s: &str) -> Result<VCL_BLOB, VclError> {
+        ws.copy_blob(s)
+    }
+}
+```
+"
+)]
 ///
 /// You can also omit the return value entirely.
 ///

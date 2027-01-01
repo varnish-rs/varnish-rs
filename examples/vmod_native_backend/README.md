@@ -22,7 +22,7 @@ import native_backend from "path/to/libnative_backend.so";
 Create a dynamic backend from a socket address.
 
 This function demonstrates creating native backends at runtime.
-The backend is stored per-task and reused within the same request.
+Each call creates a new backend, kept until the next one or the end of the task.
 
 Example:
 ```vcl

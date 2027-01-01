@@ -31,11 +31,11 @@ Crate name `varnish_sys`, `links = "varnishapi"`. Bottom layer: raw bindgen bind
 
 ## Testing
 
-No `tests/` dir here. Unit tests inline (`#[cfg(test)] mod tests`) in `src/vcl/ctx.rs`, `src/vcl/ws.rs`, `src/vcl/ws_str_buffer.rs`, `src/vcl/backend/backend_main.rs`. Real e2e/VCL-behavior tests live in `varnish/tests/vmod_test` and `examples/`, not here.
+No `tests/` dir here. Unit tests inline (`#[cfg(test)] mod tests`) in `src/extensions.rs`, `src/vcl/convert.rs`, `src/vcl/ctx.rs`, `src/vcl/probe.rs`, `src/vcl/ws.rs`, `src/vcl/ws_str_buffer.rs`, `src/vcl/backend/backend_main.rs`. Real e2e/VCL-behavior tests live in `varnish/tests/vmod_test` and `examples/`, not here.
 
 ## Known limitation
 
-`src/vcl/http.rs` assumes UTF-8 headers, **panics** otherwise — tracked as issue #4. Real limitation, not a silent-fix target.
+`src/vcl/http.rs`: header values may be non-UTF-8 (`StrOrBytes`); a non-UTF-8 name **panics** (issue #4). Real limitation, not a silent-fix target.
 
 ## Consumers
 

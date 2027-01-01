@@ -37,7 +37,7 @@ impl<Item, Suffix, Output> AsRef<[Item]> for WsBuffer<'_, Item, Suffix, Output> 
 }
 
 impl<Item, Suffix, Output> AsMut<[Item]> for WsBuffer<'_, Item, Suffix, Output> {
-    /// Get the writable buffer as a slice
+    /// Get the written data as a mutable slice
     fn as_mut(&mut self) -> &mut [Item] {
         unsafe { from_raw_parts_mut(self.start_items, self.len()) }
     }

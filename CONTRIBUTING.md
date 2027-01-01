@@ -17,7 +17,8 @@ Docker). A single local Varnish install only exercises one cfg combination —
 e.g. an import used on Varnish 9.1+ but unused (and thus a hard error in CI)
 on 9.0 won't show up otherwise.
 
-CI's macOS job can't be reproduced locally. If it's the only failure and your
+CI's macOS job runs `just build` and `just test`; without a Mac, you can't
+reproduce it. If it's the only failure and your
 diff doesn't plausibly touch platform-specific code, rerun it
 (`gh run rerun --failed`) before spending time investigating — it may just be
 a flake.
@@ -27,18 +28,18 @@ a flake.
 There are two types of tests in this project:
 
 ## `trybuild` tests
-[trybuild](https://docs.rs/trybuild/latest/trybuild/) tests, which verify that the macro code can be compiled, or when there is a problem, the compiler errors are properly reported. The test cases are in the `varnish/tests` -- `pass/*.rs` work by default, `pass-ffi/*.rs` work only with the `ffi` feature is enabled, and `fail/*.rs` should fail. The expected errors are in the `fail/*.stderr` files. To update the expected output, run `just bless`.
+[trybuild](https://docs.rs/trybuild/latest/trybuild/) tests, which verify that the macro code can be compiled, or when there is a problem, the compiler errors are properly reported. The test cases are in `varnish/tests`. These must compile: `pass/*.rs` and `pass_no_snapshot/*.rs`, `pass_full/*.rs` with the `full` feature, `pass_ffi/*.rs` with the `ffi` feature, and `pass_vrt/*.rs` without `full`. These should fail: `fail/*.rs`, `fail_vrt/*.rs` without `full`, and `fail_full/*.rs` with it. The expected errors are in the `.stderr` files next to them. To update the expected output, run `just bless`.
 
 ## `insta` tests
-[insta](https://insta.rs/docs/cli/) tests, which verify that the macros produce the correct output when used correctly, and also that the output is stable. The test uses the same `pass` and `pass-ffi` files, and the expected output is in the `varnish/snapshots/*.snap` files. The test runner must be part of the crate itself due to it being proc-macro, so it is located in `varnish-macros/src/tests.rs`. To update the snapshots, use the same `just bless` command. Make sure to install insta first.
+[insta](https://insta.rs/docs/cli/) tests, which verify that the macros produce the correct output when used correctly, and also that the output is stable. The test uses the same `pass`, `pass_full` and `pass_ffi` files, and the expected output is in the `varnish/snapshots<version>/*.snap` files. The test runner must be part of the crate itself due to it being proc-macro, so it is located in `varnish-macros/src/tests.rs`. To update the snapshots, use the same `just bless` command. Make sure to install insta first.
 
 ## Debugging Macro-Generated Code
 
-The simplest way to observe generated code is to examine `varnish/snapshots*/*@code.snap` files. They contain code generated from the `varnish/test/pass/*.rs` files. Additionally, the model file describes intermediate parse result of the test file, json files shows the data given to the Varnish vmod compiler, and docs contain the generated documentation.
+The simplest way to observe generated code is to examine `varnish/snapshots*/*@code.snap` files. They contain code generated from the `varnish/tests/pass/*.rs` files. Additionally, the model file describes intermediate parse result of the test file, json files shows the data given to the Varnish vmod compiler, and docs contain the generated documentation.
 
 For a more in-depth look, use `cargo expand` command.  You will need to run `cargo install cargo-expand` to install it first. You can copy/paste the expanded code into the same file, removing some boilerplate before and after the expanded code, and then run `cargo check` to see the errors.  Note that some expansions cannot be compiled - e.g. anything expanded from `format!` or `panic!` - so you may need compare the generated code with the original, and keep all the original parts for anything unrelated to the generated code.
 
-Note that the test cases in `varnish/tests` will not work with cargo expand unless you make it part of the regular compilation. For example, let's say we want to debug `varnish/test/pass/object.rs`.  Modify `varnish/tests/compiler.rs` like this:
+Note that the test cases in `varnish/tests` will not work with cargo expand unless you make it part of the regular compilation. For example, let's say we want to debug `varnish/tests/pass/object.rs`.  Modify `varnish/tests/compile.rs` like this:
 
 ```rust
 #[path = "pass/object.rs"]
@@ -51,7 +52,7 @@ Once you have done that, you can run the following command to save generated cod
 cargo expand -p varnish --test compile --tests try_to_build > varnish/tests/pass/object.expanded.rs
 ```
 
-Delete the top 2 lines with `mod try_to_build {` and the last `}`,  and reformat `object.expanded.rs`  before comparing it with `object.rs` to see the resulting code.  Now, modify the `path` in the `compiler.rs` to point to the expanded file, and you should be able to run `cargo check --tests` to see the errors.
+Delete the top 2 lines with `mod try_to_build {` and the last `}`,  and reformat `object.expanded.rs`  before comparing it with `object.rs` to see the resulting code.  Now, modify the `path` in the `compile.rs` to point to the expanded file, and you should be able to run `cargo check --tests` to see the errors.
 
 # Using Docker
 
@@ -68,4 +69,4 @@ This repo's `.cargo/config.toml` already sets this for in-tree builds (workspace
 rustflags = ["-C", "link-arg=-Wl,-undefined,dynamic_lookup"]
 ```
 
-Install Varnish via Homebrew (`brew install varnish`). The `just` recipes (`just ci-test`, `just install-varnish`, ...) are currently Debian-specific; on macOS use `cargo build` and `cargo test` directly.
+Install Varnish via Homebrew (`brew install varnish`). `just build` and `just test` work on macOS; `just install-varnish` is Debian-specific.

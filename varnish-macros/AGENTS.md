@@ -22,13 +22,13 @@ TokenStream (attr args, ItemMod)
 
 ## src/ map
 
-- `lib.rs` — 3 macro entry points + full `#[vmod]` attribute reference in doc comments (`#[event]`, `#[restrict(...)]`, `#[shared_per_task]`, `#[shared_per_vcl]`, `#[vcl_name]`, `docs = "..."`).
+- `lib.rs` — 3 macro entry points + full `#[vmod]` attribute reference in doc comments (`#[event]`, `#[restrict(...)]`, `#[shared_per_task]`, `#[shared_per_vcl]`, `#[vcl_name]`, `#[default]`, `#[required]`, `#[vcl_rename]`, `docs = "..."`).
 - `parser.rs` — `tokens_to_model`: walks `ItemMod`, rejects disallowed items (structs/consts/macros/nested mods/statics/traits/type aliases outside allowed shape, enums not used as an argument type), builds `VmodInfo`.
 - `parser_args.rs` — function-signature parsing (`FuncStatus`, arg kinds, dedup checks, shared-state detection).
 - `parser_utils.rs` — low-level `syn` helpers (`remove_attr`, `has_attr`, `find_attr`, type-shape checks).
 - `model.rs` — validated data model: `VmodInfo`, `ObjInfo`, `FuncInfo`, `VmodParams{docs}`, `ParamType`. Treat as source of truth.
 - `generator.rs` — `render_model`, top-level codegen driver.
-- `gen_func.rs` (671 lines, largest) — per-function/method wrapper + C proto/JSON generation.
+- `gen_func.rs` (largest) — per-function/method wrapper + C proto/JSON generation.
 - `gen_objects.rs` — per-object (impl block) codegen, delegates to `gen_func.rs`.
 - `gen_enums.rs` — `ENUM` arguments: one `enum_<value>` pointer per value in the C struct and in `VmodExports` (same order in both), `TryFrom<VCL_ENUM>` for each enum. It compares these pointers, like `VENUM()` in C, not the strings.
 - `gen_docs.rs` — writes markdown doc file when `#[vmod(docs = "…")]` set (build-time side effect).
@@ -37,7 +37,7 @@ TokenStream (attr args, ItemMod)
 - `errors.rs` — `Errors` accumulator, combines `syn::Error`s.
 - `vtc_tests.rs` — `run_vtc_tests!` generator: glob → `#[test]` fns, collision-suffixes names (`vtc_foo_bar`, `vtc_foo_bar_1`).
 - `tests.rs` (`#[cfg(test)]`) — the actual test harness. **Lives inside crate** because proc-macro crates can't export non-macro fns for external test binaries to call.
-- `snapshots/*.snap` — insta snapshots, but only for `vtc_tests!` expansion tests (collision/error/no_matches/invalid_glob/populated) and `sanitize_ident` unit test.
+- `snapshots/*.snap` — insta snapshots, but only for `run_vtc_tests!` expansion tests (collision/error/no_matches/invalid_glob/populated) and `sanitize_ident` unit test.
 
 ## Key deps
 

@@ -11,8 +11,8 @@
 //! to possibly store the returned value into the task request. This allows vmod writes to just return
 //! easy-to-work-with strings, and let the boilerplate handle the allocation, copy and error handling.
 //!
-//! If one wants to handle things manually, all `VCL_*` types implement [`IntoVCL`] as a no-op. It
-//! can be useful to avoid extra memory allocations by the boilerplate, if that is a worry.
+//! To handle things manually, for instance to avoid a copy, return a `VCL_*` type: see the note
+//! below.
 //!
 //! Here's a table of the type correspondences:
 //!
@@ -28,20 +28,24 @@
 //! | `String` | -> | `VCL_STRING` |
 //! | `&[u8]` | <- | `VCL_BLOB` |
 //! | an enum declared in the `#[vmod]` module | <- | `VCL_ENUM` |
-//! | `Option<CowProbe>` | <-> | `VCL_PROBE` |
-//! | `Option<Probe>` | <-> | `VCL_PROBE` |
-//! | `Option<std::net::SocketAddr>` | -> | `VCL_IP` |
+//! | `Option<CowProbe>` | <- | `VCL_PROBE` |
+//! | `CowProbe` | -> | `VCL_PROBE` |
+//! | `Option<Probe>` | <- | `VCL_PROBE` |
+//! | `Probe` | -> | `VCL_PROBE` |
+//! | `Option<std::net::SocketAddr>` | <- | `VCL_IP` |
+//! | `std::net::SocketAddr` | -> | `VCL_IP` |
 //! | `Subroutine` | <-> | `VCL_SUB` |
 //!
-//! For all the other types, which are pointers, you will need to use the native types.
+//! For the other pointer types, except `Acl` and `BackendRef`, use the native types.
 //!
 //! *Note:* It is possible to simply return a `VCL_*` type (or a Result<VCL_*, _>), in which case
 //! the boilerplate will just skip the conversion.
 //!
 //! # Result
 //!
-//! It's possible for a vmod writer to return a bare value, or a `Result<_, E: AsRef<str>>` to
-//! potentially abort VCL processing in case the vmod hit an unrecoverable error.
+//! It's possible for a vmod writer to return a bare value, or a `Result<_, E>` to potentially abort
+//! VCL processing in case the vmod hit an unrecoverable error. `E` is `VclError`, or a type it can be
+//! made from (`VclError: From<E>`), like `String` or `&'static str`.
 //!
 //! If a vmod function returns `Err(msg)`, the boilerplate will log `msg`, mark the current task as
 //! failed and will return a default value to the VCL. In turn, the VCL will stop its processing
@@ -228,7 +232,7 @@ default_null_ptr!(VCL_HEADER);
 // VCL_HTTP
 default_null_ptr!(mut VCL_HTTP);
 impl From<*mut http> for VCL_HTTP {
-    // This is needed because pre-v7 vrt_ctx used http instead of VCL_HTTP
+    // Not needed by this crate: `vrt_ctx` already holds `VCL_HTTP`s
     fn from(value: *mut http) -> Self {
         Self(value)
     }

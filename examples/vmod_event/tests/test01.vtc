@@ -1,4 +1,4 @@
-varnishtest "kv"
+varnishtest "event"
 
 server s1 {} -start
 

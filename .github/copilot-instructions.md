@@ -52,7 +52,7 @@ varnish::run_vtc_tests!("tests/*.vtc");
 mod my_vmod_name {
     /// Docstring becomes VCL documentation
     pub fn my_function(
-        /// Param docs shown in generated VCC file
+        /// Param docs shown in the generated docs
         arg: i64
     ) -> String {
         format!("result: {}", arg)
@@ -106,7 +106,7 @@ Look at `varnish/snapshots<version>/*@code.snap` files for current generated out
 ### Cargo Expand Method
 ```bash
 # Make a test case part of regular compilation
-# Edit varnish/tests/compiler.rs to add:
+# Edit varnish/tests/compile.rs to add:
 #[path = "pass/object.rs"]
 mod debug_this;
 
@@ -130,7 +130,7 @@ VTC tests use varnishtest utility and require `${vmod}` placeholder in VCL impor
 ### Workspace Structure
 - All crates share version/metadata defined in root `Cargo.toml` `[workspace.package]`
 - Versions updated via `release-plz` (see [release-plz.toml](../release-plz.toml))
-- MSRV: Rust 1.82+ (tracked in workspace, verified via `just msrv`)
+- MSRV: Rust 1.90+ (tracked in workspace, verified via `just msrv`)
 
 ### Clippy Configuration
 Pedantic lints enabled with specific allows (see [Cargo.toml](../Cargo.toml) `[workspace.lints.clippy]`):

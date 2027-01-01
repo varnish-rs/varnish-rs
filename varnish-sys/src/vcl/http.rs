@@ -7,9 +7,8 @@
 //! `HTTP` implements `IntoIterator` that will expose the headers only (not the `method`, `status`,
 //! etc.)
 //!
-//! **Note:** at this stage, headers are assumed to be utf8, and you will get a panic if it's not
-//! the case. Future work needs to sanitize the headers to make this safer to use. It is tracked in
-//! this [issue](https://github.com/varnish-rs/varnish-rs/issues/4).
+//! **Note:** values that aren't UTF-8 are given as [`StrOrBytes::Bytes`], but a header whose name
+//! isn't UTF-8 causes a panic. See this [issue](https://github.com/varnish-rs/varnish-rs/issues/4).
 
 use std::mem::transmute;
 use std::slice::from_raw_parts_mut;
@@ -177,7 +176,7 @@ impl HttpHeaders<'_> {
     /// ```ignore
     /// // Change the URL of the current request before it is processed further.
     /// http.set_url("/new/path?foo=bar")?;
-    /// assert_eq!(http.url().unwrap().as_str(), "/new/path?foo=bar");
+    /// assert_eq!(http.url().unwrap().as_ref(), b"/new/path?foo=bar");
     /// ```
     pub fn set_url(&mut self, value: &str) -> VclResult<()> {
         self.change_header(HDR_URL, value)

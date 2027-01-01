@@ -65,7 +65,7 @@ bless-all:
     echo "--------- Updating test results for Varnish trunk"
     {{just_executable()}} docker-run trunk "just bless"
 
-# Build the project with just the default and all features
+# Build the project with all features
 build:
     cargo build {{packages}} {{features}}
     cargo build {{packages}} {{features}} {{targets}}

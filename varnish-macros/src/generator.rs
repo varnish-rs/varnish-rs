@@ -277,7 +277,7 @@ impl Generator {
         let enum_conversions = &self.enums.conversions;
         let exports = self.gen_exports();
 
-        // WARNING: This list must match the list in varnish-macros/src/lib.rs
+        // WARNING: `varnish::ffi` in varnish/src/lib.rs must export at least these items
         let mut use_ffi_items = quote![
             VCL_ACL,
             VCL_BACKEND,
@@ -302,7 +302,7 @@ impl Generator {
             use_ffi_items.append_all(quote![VCL_ENUM,]);
         }
         use_ffi_items.append_all(quote![VMOD_PRIV_METHODS_MAGIC, vmod_priv_methods]);
-        // WARNING: This list must match the list in varnish-macros/src/lib.rs
+        // WARNING: `varnish::ffi` in varnish/src/lib.rs must export at least these items
 
         let c_func_name = self.names.func_struct_name().force_cstr();
         let func_name = quote! { func_name: #c_func_name.as_ptr(), };

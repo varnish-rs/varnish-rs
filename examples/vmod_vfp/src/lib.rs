@@ -4,9 +4,9 @@ use varnish::vcl::{Ctx, FetchProcCtx, FetchProcessor, InitResult, PullResult};
 
 varnish::run_vtc_tests!("tests/*.vtc");
 
-/// Manipulate `resp.body`
+/// Manipulate `beresp.body`
 ///
-/// Varnish Fetch Processors allow a vmod writer to insert themselves into a delivery
+/// Varnish Fetch Processors allow a vmod writer to insert themselves into a fetch
 /// pipeline and alter an object body as it is being received from the backend.
 /// In this vmod, we simply lowercase the ascii letters using a filter processor (VFP) named "lower".
 #[varnish::vmod(docs = "README.md")]
@@ -17,7 +17,7 @@ mod vfp {
 
     /// We need the event function here to declare our VFP.
     /// However, there's no "manual" VCL function for us to implement here,
-    /// loading the vmod is sufficient to add the VDP to the list of available processors,
+    /// loading the vmod is sufficient to add the VFP to the list of available processors,
     /// and we'll set it on a per-request basis using `beresp.filters` in VCL.
     #[event]
     pub fn event(vfp: &mut FetchFilters, event: Event) {

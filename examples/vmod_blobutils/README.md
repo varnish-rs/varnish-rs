@@ -13,13 +13,14 @@ This example VMOD provides several functions that work with BLOB data:
 - `blob_length(data: &[u8]) -> i64` - Returns the length of a BLOB
 - `blob_length_opt(data: Option<&[u8]>) -> i64` - Handles optional BLOBs
 - `is_empty(data: &[u8]) -> bool` - Checks if BLOB is empty
-- `checksum(data: &[u8]) -> i64` - Computes a simple checksum
+- `checksum(data: &[u8]) -> String` - Computes the SHA-256 checksum, in hexadecimal
 
 ## Usage in VCL
 
 ```vcl
 vcl 4.1;
 
+import blob;
 import blobutils;
 
 backend default {

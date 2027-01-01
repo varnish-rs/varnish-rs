@@ -98,7 +98,7 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// Log an error message and fail the current VSL task.
+    /// Log an error message and fail the current VCL task.
     ///
     /// Once the control goes back to Varnish, it will see that the transaction was marked as fail
     /// and will return a synthetic error to the client.
@@ -118,8 +118,8 @@ impl<'a> Ctx<'a> {
     /// Return the name of the listener socket that received the current request.
     ///
     /// This corresponds to the VCL variable `local.socket` and returns the `-a` socket
-    /// name (e.g., `"a0"`, `"http-80"`). Returns an `Err` in backend context where the
-    /// session isn't available, or if the name is non-UTF-8.
+    /// name (e.g., `"a0"`, `"http-80"`). Returns an `Err` if there is neither a client nor a
+    /// backend request (e.g. in `vcl_init`), or if the name is non-UTF-8.
     pub fn local_socket(&self) -> Result<&'a str, VclError> {
         // we're breaking abstraction here, but the other ways are to just reimplement the
         // whole logic in rust (which is admittedly short), or to let the user crash
@@ -134,8 +134,9 @@ impl<'a> Ctx<'a> {
     /// Return the address of the local endpoint that received the current request.
     ///
     /// This corresponds to the VCL variable `local.endpoint` and returns the address
-    /// string (e.g., `"127.0.0.1:8080"`, `"/var/run/varnish.sock"`). Returns an `Err` in
-    /// backend context where the session isn't available, or if the value is non-UTF-8.
+    /// string (e.g., `"127.0.0.1:8080"`, `"/var/run/varnish.sock"`). Returns an `Err` if there
+    /// is neither a client nor a backend request (e.g. in `vcl_init`), or if the value is
+    /// non-UTF-8.
     // same notes as for local_socket
     pub fn local_endpoint(&self) -> Result<&'a str, VclError> {
         if self.raw.req.is_null() && self.raw.bo.is_null() {
@@ -421,7 +422,7 @@ mod full {
 
         /// Retrieve the cached request body as a list of byte slices.
         ///
-        /// Returns slices pointing into the workspace; each slice is a contiguous chunk of the body.
+        /// Returns slices pointing into the cached body object; each slice is a contiguous chunk of the body.
         /// Chunks are never empty: an empty body gives an empty `Vec`.
         /// Fails if the body has not been cached (i.e. `std.cache_req_body()` was not called in VCL
         /// before this subroutine ran).
