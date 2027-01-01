@@ -7,7 +7,7 @@ if [ ! -d /app/.github ] || [ ! -d ~/.cache ]; then
     exit 1
 fi
 
-export PATH="$PATH:~/.local/bin/"
+export PATH="$PATH:$HOME/.local/bin/"
 
 export CARGO_TARGET_DIR=~/.cache/target
 if [ ! -f "$CARGO_HOME/env" ]; then

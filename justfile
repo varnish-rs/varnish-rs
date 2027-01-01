@@ -200,7 +200,7 @@ ci-test-trunk install_dir:
     set -euo pipefail
     export "PKG_CONFIG_PATH={{install_dir}}/lib/pkgconfig/"
     export LD_LIBRARY_PATH={{install_dir}}/lib/
-    export "PATH=$PATH:{{install_dir}}/bin/:{{install_dir}}/sbin/"
+    export "PATH={{install_dir}}/bin/:{{install_dir}}/sbin/:$PATH"
     just build
     just clippy
     just test
@@ -412,7 +412,7 @@ docker-build-ver version=default_varnish_ver:
            --progress=plain \
            -t "varnish-img-{{version}}" \
            --build-arg "VARNISH_VERSION={{version}}" \
-           "${EXTRA_ARGS[@]}" \
+           ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
            --build-arg USER_UID=$(id -u) \
            --build-arg USER_GID=$(id -g) \
            -f docker/Dockerfile \

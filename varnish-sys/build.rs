@@ -1,5 +1,5 @@
 use std::fmt::{Display, Formatter};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use bindgen_helpers as bindgen;
@@ -186,17 +186,24 @@ fn generate_bindings(info: &VarnishInfo) {
     }
 }
 
+/// Reads the version from `#define VMOD_ABI_Version "Varnish 9.1.0 <commit>"` in `vmod_abi.h`.
+fn version_from_headers(dir: &Path) -> Option<String> {
+    let header = fs::read_to_string(dir.join("vmod_abi.h")).ok()?;
+    let (_, rest) = header.split_once("#define VMOD_ABI_Version \"Varnish ")?;
+    let version = rest.split_whitespace().next()?;
+    (version == "trunk" || semver::Version::parse(version).is_ok()).then(|| version.to_string())
+}
+
 fn find_include_dir(out_path: &PathBuf) -> Option<(Vec<PathBuf>, String)> {
     if let Ok(s) = env::var("VARNISH_INCLUDE_PATHS") {
-        // FIXME: If the user has set the VARNISH_INCLUDE_PATHS environment variable, use that.
-        //    At the moment we have no way to detect which version it is.
-        //    vmod_abi.h  seems to have this line, which can be used in the future.
-        //    #define VMOD_ABI_Version "Varnish 7.5.0 eef25264e5ca5f96a77129308edb83ccf84cb1b1"
-        println!("cargo::warning=Using VARNISH_INCLUDE_PATHS='{s}' env var, and assume it is the latest supported version {BINDINGS_FILE_VER}");
-        return Some((
-            s.split(':').map(PathBuf::from).collect(),
-            BINDINGS_FILE_VER.into(), // Assume manual version is the latest supported
-        ));
+        // An empty path would give a bare `-I`, which swallows the next argument of clang
+        let paths = s.split(':').filter(|p| !p.is_empty());
+        let paths: Vec<PathBuf> = paths.map(PathBuf::from).collect();
+        let version = paths.iter().find_map(|p| version_from_headers(p)).unwrap_or_else(|| {
+            println!("cargo::warning=No Varnish version found in VARNISH_INCLUDE_PATHS='{s}', assuming the latest supported one, {BINDINGS_FILE_VER}");
+            BINDINGS_FILE_VER.into()
+        });
+        return Some((paths, version));
     }
 
     let pkg = pkg_config::Config::new();
